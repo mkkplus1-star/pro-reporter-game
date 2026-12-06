@@ -2129,7 +2129,8 @@
             },
             toss: {
                 bannerAdGroupId: '',                       // 콘솔 발급 배너 광고 그룹 ID
-                rewardedAdGroupId: 'ait-ad-test-rewarded-id', // 테스트 ID → 출시 전 실제 ID로 교체
+                rewardedAdGroupId: 'ait-ad-test-rewarded-id', // 테스트 ID → 출시 전 실제 ID로 교체 (유형별 ID가 없을 때 사용)
+                rewardedAdGroupIds: { exp: '', stamina: '', money: '' }, // 보상 유형별 리워드 광고 그룹 ID (권장)
                 bannerTestId: 'ait-ad-test-banner-id'
             },
             rewards: {
@@ -2197,8 +2198,14 @@
         const AdBridge = (function () {
             let envCache = null;
             let sdkCache = null;
-            let rewardedLoaded = false;
-            let rewardedWaiters = [];
+            const rewardedLoaded = {};    // 보상 유형별 로드 완료 여부
+            const rewardedWaiters = {};   // 보상 유형별 대기열
+
+            // 보상 유형에 맞는 리워드 광고 그룹 ID. 유형별 ID가 없으면 공통 ID로 넘어간다.
+            function adGroupIdFor(type) {
+                const m = (AD_CONFIG.toss && AD_CONFIG.toss.rewardedAdGroupIds) || {};
+                return (type && m[type]) || AD_CONFIG.toss.rewardedAdGroupId;
+            }
 
             function isToss() {
                 if (AD_CONFIG.mode === 'toss') return true;
@@ -2292,26 +2299,27 @@
                 });
             }
 
-            function preloadRewarded() {
+            function preloadRewarded(type) {
+                const key = type || 'default';
                 sdk().then(s => {
                     if (!s || !s.loadFullScreenAd) return;
                     if (s.loadFullScreenAd.isSupported && !s.loadFullScreenAd.isSupported()) return;
-                    const adGroupId = AD_CONFIG.toss.rewardedAdGroupId;
+                    const adGroupId = adGroupIdFor(type);
                     if (!adGroupId) return;
-                    rewardedLoaded = false;
+                    rewardedLoaded[key] = false;
                     try {
                         s.loadFullScreenAd({
                             options: { adGroupId },
                             onEvent: (ev) => {
                                 if (ev && ev.type === 'loaded') {
-                                    rewardedLoaded = true;
-                                    const w = rewardedWaiters; rewardedWaiters = [];
+                                    rewardedLoaded[key] = true;
+                                    const w = rewardedWaiters[key] || []; rewardedWaiters[key] = [];
                                     w.forEach(fn => fn(true));
                                 }
                             },
                             onError: () => {
-                                rewardedLoaded = false;
-                                const w = rewardedWaiters; rewardedWaiters = [];
+                                rewardedLoaded[key] = false;
+                                const w = rewardedWaiters[key] || []; rewardedWaiters[key] = [];
                                 w.forEach(fn => fn(false));
                             }
                         });
@@ -2319,24 +2327,25 @@
                 });
             }
 
-            function waitRewarded(ms) {
-                if (rewardedLoaded) return Promise.resolve(true);
+            function waitRewarded(type, ms) {
+                const key = type || 'default';
+                if (rewardedLoaded[key]) return Promise.resolve(true);
                 return new Promise((resolve) => {
                     let done = false;
                     const finish = (ok) => { if (!done) { done = true; resolve(ok); } };
-                    rewardedWaiters.push(finish);
-                    setTimeout(() => finish(rewardedLoaded), ms || 8000);
+                    (rewardedWaiters[key] = rewardedWaiters[key] || []).push(finish);
+                    setTimeout(() => finish(rewardedLoaded[key]), ms || 8000);
                 });
             }
 
             async function tossRewarded(type) {
                 const s = await sdk();
                 if (!s || !s.showFullScreenAd) return { ok: false, reason: 'unsupported' };
-                if (!AD_CONFIG.toss.rewardedAdGroupId) return { ok: false, reason: 'no-ad-group' };
-                preloadRewarded();
-                const ready = await waitRewarded(8000);
+                const adGroupId = adGroupIdFor(type);
+                if (!adGroupId) return { ok: false, reason: 'no-ad-group' };
+                preloadRewarded(type);
+                const ready = await waitRewarded(type, 8000);
                 if (!ready) return { ok: false, reason: 'no-fill' };
-                const adGroupId = AD_CONFIG.toss.rewardedAdGroupId;
                 return await new Promise((resolve) => {
                     let earned = false, settled = false, cleanupShow = null;
                     const done = (r) => { if (!settled) { settled = true; resolve(r); } };
@@ -2354,7 +2363,7 @@
                         });
                     } catch (e) { done({ ok: false, reason: 'error' }); }
                     setTimeout(() => done({ ok: false, reason: 'timeout' }), 60000);
-                }).then(r => { rewardedLoaded = false; setTimeout(preloadRewarded, 400); return r; });
+                }).then(r => { rewardedLoaded[type || 'default'] = false; setTimeout(() => preloadRewarded(type), 400); return r; });
             }
 
             function h5Rewarded(type) {
@@ -2383,6 +2392,7 @@
                 if (env() === 'toss') {
                     if (badge) badge.innerHTML = '<span class="text-sky-400">토스 앱인토스 · 리워드 광고</span>';
                     initTossBanners();
+                    Object.keys(AD_CONFIG.rewards || {}).forEach(t => preloadRewarded(t));
                     preloadRewarded();
                 } else {
                     if (badge) badge.textContent = (AD_CONFIG.web.adsenseClient || AD_CONFIG.web.adfitUnits.top) ? '웹 · 배너 광고' : '웹 · 광고 자리(승인 전)';

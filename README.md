@@ -61,6 +61,8 @@ toss: { bannerAdGroupId: '콘솔 발급 ID', rewardedAdGroupId: 'ait-ad-test-rew
 - `index.html` — 게임 본체(단일 파일 + Tailwind 런타임)
 - `assets/tailwind.js` — Tailwind Play 런타임 동봉본(CDN 미사용, 토스 WebView 오프라인 대응)
 - `docs/toss-launch-checklist.md` — 앱인토스 출시 절차·요건 정리
+- `docs/verification.md` — 라이브 검증 기록
+- `mobile-check.html` — 390·360px 뷰포트 확인용(iframe) 페이지
 - `toss/` — 앱인토스 WebView 번들용 어댑터/설정 템플릿
 
 ## 로컬 실행

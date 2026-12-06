@@ -2246,10 +2246,9 @@
             function placeholder(el, label, detail) {
                 if (!el) return;
                 el.innerHTML = `
-                    <div class="ad-slot-empty border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between text-[10px] text-slate-500">
-                        <span class="font-bold tracking-widest text-slate-400">AD</span>
-                        <span class="text-center leading-tight">${label}<br><span class="text-slate-600">${detail}</span></span>
-                        <span class="font-bold text-slate-600">광고</span>
+                    <div class="ad-slot-empty border border-slate-800 rounded-xl h-14 px-3 flex items-center justify-center gap-2 text-[11px] text-slate-500">
+                        <span class="font-bold tracking-[0.2em] text-slate-400 border border-slate-700 rounded px-1.5 py-0.5">AD</span>
+                        <span class="truncate">${label} · <span class="text-slate-600">${detail}</span></span>
                     </div>`;
             }
 
@@ -2270,7 +2269,7 @@
                         <ins class="kakao_ad_area" style="display:none" data-ad-unit="${unit}" data-ad-width="320" data-ad-height="100"></ins>`;
                     adfitLoader();
                 } else {
-                    placeholder(el, '광고 영역', '애드센스·애드핏 승인 후 자동 표시');
+                    placeholder(el, '광고 영역', '승인 후 자동 표시');
                 }
             }
 

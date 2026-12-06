@@ -162,7 +162,7 @@
     </footer>
 
     <!-- Tailwind Play 는 DOM 변경 시점에 클래스를 생성하므로, 동적 오버레이 클래스를 미리 등록해 둔다 -->
-    <div id="tw-class-seed" aria-hidden="true" class="hidden fixed inset-0 inset-x-0 bottom-24 top-auto z-50 w-full max-w-xs mx-auto bg-slate-900 bg-slate-950/85 bg-emerald-950/95 bg-emerald-500/60 border border-slate-700 border-slate-600 rounded-2xl p-5 py-3 px-4 shadow-2xl backdrop-blur-sm flex items-center justify-center text-center pointer-events-none mt-0.5 text-[10px] text-[11px] font-black font-bold underline text-slate-500 text-slate-300 text-emerald-300 text-amber-300 h-1.5 h-14 bg-slate-800 bg-amber-400 rounded-full overflow-hidden animate-float truncate"></div>
+    <div id="tw-class-seed" aria-hidden="true" class="hidden fixed inset-0 inset-x-0 bottom-24 top-auto z-50 w-full max-w-xs mx-auto bg-slate-900 bg-slate-950/90 bg-emerald-950/95 bg-emerald-500/60 border border-slate-700 border-slate-600 rounded-2xl p-5 py-3 px-4 shadow-2xl backdrop-blur-sm flex items-center justify-center text-center pointer-events-none mt-0.5 text-[10px] text-[11px] font-black font-bold underline text-slate-500 text-slate-300 text-emerald-300 text-amber-300 h-1.5 h-14 bg-slate-800 bg-amber-400 rounded-full overflow-hidden animate-float truncate"></div>
 
     <script>
         // ==========================================
@@ -2410,10 +2410,10 @@
                     const sec = AD_CONFIG.demoSeconds;
                     const overlay = document.createElement('div');
                     overlay.id = 'ad-demo-overlay';
-                    overlay.className = 'fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4';
+                    overlay.className = 'fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4';
                     overlay.innerHTML = `
                         <div class="w-full max-w-xs bg-slate-900 border border-slate-700 rounded-2xl p-5 text-center space-y-3 shadow-2xl">
-                            <div class="text-[10px] font-bold tracking-widest text-slate-500">AD · 광고 자리 (승인 전 데모)</div>
+                            <div class="text-[10px] font-bold tracking-widest text-slate-400">AD · 광고 자리 (승인 전 데모)</div>
                             <div class="text-4xl animate-float">📺</div>
                             <div class="text-sm font-black text-white">리워드 광고 준비 중</div>
                             <div class="text-[11px] text-slate-400">${AD_CONFIG.rewards[type].title} 지급까지 <b id="ad-demo-sec" class="text-amber-300">${sec}</b>초</div>

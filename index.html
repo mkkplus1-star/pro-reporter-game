@@ -122,25 +122,25 @@
 
         <!-- 하단 메인 액션 바 -->
         <footer class="bg-slate-900 border-t border-slate-800 p-2.5 sm:p-3 grid grid-cols-5 gap-1.5 sm:gap-2">
-            <button id="btn-patrol" onclick="startPatrol()" class="btn-game bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2.5 px-1 rounded-xl text-xs sm:text-sm flex flex-col items-center justify-center shadow-lg">
+            <button id="btn-patrol" onclick="startPatrol()" class="btn-game bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2.5 px-0.5 rounded-xl text-[10px] sm:text-sm whitespace-nowrap flex flex-col items-center justify-center shadow-lg">
                 <span>📸 순찰하기</span>
-                <span class="text-[10px] font-bold opacity-80">체력 -25</span>
+                <span class="text-[9px] sm:text-[10px] font-bold opacity-80 whitespace-nowrap">체력 -25</span>
             </button>
-            <button id="btn-broadcast" onclick="openSideJobModal()" class="btn-game bg-emerald-600 hover:bg-emerald-500 text-white font-black py-2.5 px-1 rounded-xl text-xs sm:text-sm flex flex-col items-center justify-center shadow-lg">
+            <button id="btn-broadcast" onclick="openSideJobModal()" class="btn-game bg-emerald-600 hover:bg-emerald-500 text-white font-black py-2.5 px-0.5 rounded-xl text-[10px] sm:text-sm whitespace-nowrap flex flex-col items-center justify-center shadow-lg">
                 <span>🎙️ 방송·정계</span>
-                <span class="text-[10px] opacity-80">출연/출마</span>
+                <span class="text-[9px] sm:text-[10px] opacity-80 whitespace-nowrap">출연/출마</span>
             </button>
-            <button id="btn-villain" onclick="openVillainBook()" class="btn-game bg-purple-600 hover:bg-purple-500 text-white font-black py-2.5 px-1 rounded-xl text-xs sm:text-sm flex flex-col items-center justify-center shadow-lg">
+            <button id="btn-villain" onclick="openVillainBook()" class="btn-game bg-purple-600 hover:bg-purple-500 text-white font-black py-2.5 px-0.5 rounded-xl text-[10px] sm:text-sm whitespace-nowrap flex flex-col items-center justify-center shadow-lg">
                 <span>👹 빌런도감</span>
-                <span id="btn-villain-count" class="text-[10px] opacity-80">0 / 12</span>
+                <span id="btn-villain-count" class="text-[9px] sm:text-[10px] opacity-80 whitespace-nowrap">0 / 12</span>
             </button>
-            <button id="btn-shop" onclick="openShopAndInvest()" class="btn-game bg-indigo-600 hover:bg-indigo-500 text-white font-black py-2.5 px-1 rounded-xl text-xs sm:text-sm flex flex-col items-center justify-center shadow-lg">
+            <button id="btn-shop" onclick="openShopAndInvest()" class="btn-game bg-indigo-600 hover:bg-indigo-500 text-white font-black py-2.5 px-0.5 rounded-xl text-[10px] sm:text-sm whitespace-nowrap flex flex-col items-center justify-center shadow-lg">
                 <span>💎 장비·투자</span>
-                <span class="text-[10px] opacity-80">상점/재단</span>
+                <span class="text-[9px] sm:text-[10px] opacity-80 whitespace-nowrap">상점/재단</span>
             </button>
-            <button id="btn-rest" onclick="nextDay()" class="btn-game bg-sky-600 hover:bg-sky-500 text-white font-black py-2.5 px-1 rounded-xl text-xs sm:text-sm flex flex-col items-center justify-center shadow-lg">
+            <button id="btn-rest" onclick="nextDay()" class="btn-game bg-sky-600 hover:bg-sky-500 text-white font-black py-2.5 px-0.5 rounded-xl text-[10px] sm:text-sm whitespace-nowrap flex flex-col items-center justify-center shadow-lg">
                 <span>🛌 하루마감</span>
-                <span class="text-[10px] opacity-80">취침/퀴즈</span>
+                <span class="text-[9px] sm:text-[10px] opacity-80 whitespace-nowrap">취침/퀴즈</span>
             </button>
         </footer>
     </div>
@@ -160,6 +160,9 @@
             </div>
         </details>
     </footer>
+
+    <!-- Tailwind Play 는 DOM 변경 시점에 클래스를 생성하므로, 동적 오버레이 클래스를 미리 등록해 둔다 -->
+    <div id="tw-class-seed" aria-hidden="true" class="hidden fixed inset-0 inset-x-0 bottom-24 top-auto z-50 w-full max-w-xs mx-auto bg-slate-900 bg-slate-950/85 bg-emerald-950/95 bg-emerald-500/60 border border-slate-700 border-slate-600 rounded-2xl p-5 py-3 px-4 shadow-2xl backdrop-blur-sm flex items-center justify-center text-center pointer-events-none mt-0.5 text-[10px] text-[11px] font-black font-bold underline text-slate-500 text-slate-300 text-emerald-300 text-amber-300 h-1.5 h-14 bg-slate-800 bg-amber-400 rounded-full overflow-hidden animate-float truncate"></div>
 
     <script>
         // ==========================================
@@ -296,8 +299,8 @@
             }
         }
 
-        function gainExp(amount) {
-            const mult = state.level <= 4 ? 0.85 : 1.15;
+        function gainExp(amount, raw) {
+            const mult = raw ? 1 : (state.level <= 4 ? 0.85 : 1.15);
             const gained = Math.round(amount * mult);
             state.exp += gained;
             while (state.exp >= state.maxExp) {
@@ -2461,21 +2464,21 @@
             const cfg = AD_CONFIG.rewards[type];
             let msg = '';
             if (cfg.kind === 'exp') {
-                const gained = gainExp(cfg.amount);
+                const gained = gainExp(cfg.amount, true);
                 msg = `정의 경험치 +${gained}`;
             } else if (cfg.kind === 'stamina') {
                 const before = state.stamina;
                 state.stamina = Math.min(state.maxStamina, state.stamina + cfg.amount);
-                msg = `체력 +${state.stamina - before} (${state.stamina}/${state.maxStamina})`;
+                msg = `체력 +${state.stamina - before} → ${state.stamina}/${state.maxStamina}`;
             } else if (cfg.kind === 'money') {
                 state.money += cfg.amount;
-                msg = `긴급 지원금 +${cfg.amount.toLocaleString()}원`;
+                msg = `긴급 지원금 +${cfg.amount.toLocaleString()}원 → 보유 ${state.money.toLocaleString()}원`;
             }
             adUsage.counts[type] = (adUsage.counts[type] || 0) + 1;
             adUsage.lastAt[type] = Date.now();
             adUsage.date = todayKey();
             saveAdUsage();
-            addLog(`${cfg.icon} <b>[광고 보상]</b> ${cfg.title} → <b>${msg}</b> 지급 완료! (오늘 ${adUsage.counts[type]}/${cfg.daily}회)`, "text-emerald-300 font-bold");
+            addLog(`${cfg.icon} <b>[광고 보상]</b> ${msg} (오늘 ${adUsage.counts[type]}/${cfg.daily}회)`, "text-emerald-300 font-bold");
             gtagEvent('ad_reward_granted', { reward_type: type, env: AdBridge.env() });
             updateHUD();
             return msg;

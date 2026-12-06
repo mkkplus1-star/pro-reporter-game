@@ -2444,6 +2444,8 @@
 
         // ---------- 리워드 지급 ----------
         function updateAdBar() {
+            // 자정을 넘긴 채 탭을 열어둔 경우에도 일일 한도가 초기화되도록
+            if (adUsage.date !== todayKey()) adUsage = loadAdUsage();
             const map = { exp: 'reward-exp', stamina: 'reward-stamina', money: 'reward-money' };
             Object.keys(map).forEach(type => {
                 const btn = document.getElementById(map[type]);

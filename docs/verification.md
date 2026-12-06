@@ -68,3 +68,52 @@
 | `/` (웹) | 순찰 → 신고 수용(자산 190,000원·명성 70·도감 1/12) 후 새로고침 → 이어하기 모달 → 이어서 하기 시 HUD·체력 75 그대로 복원 | `work/pro-reporter/evidence/save-resume/1-web-resume-modal.png`, `2-web-resumed.png` |
 | `/toss/dist/index.html` (토스 중립 빌드) | 같은 흐름: 새로 시작으로 초기화 → 순찰·신고(170,000원) → 새로고침 → 이어하기 모달 → 하루마감·퀴즈까지 진행 후 새로고침 → DAY 2·135,000원·명성 75 복원 | `3-toss-resume-modal.png`, `4-toss-reset-confirm.png`, `5-toss-resume-day2.png` |
 | 하단 '기록 삭제' | 확인 모달 표시 → 취소 시 기록 유지 | `4-toss-reset-confirm.png` |
+
+## 선출 유세·임기 문항·아침 퀴즈 중간 저장 — 2026-12-07 (커밋 `401c624`·`b861920`)
+
+이어하기가 "화면 중간"까지 이어지도록 저장 범위를 넓혔습니다. 스키마 `proReporterSave.v1`은 그대로 두고 필드만 추가했습니다.
+
+### 저장에 추가된 항목
+
+| 필드 | 내용 |
+| --- | --- |
+| `state.election` | 진행 중인 선출·임기 흐름. `kind`(mpCampaign 3단계 유세 / mpTerm 4년 활동 / presCampaign 4단계 안전국장 선출 / presTerm 5년 임기), `step`(현재 문항), `vote`(누적 득표·신뢰도), `term`, `score`(임기 통과 점수), `approval`(임기 신뢰도), `hadFailPenalty`, `seed` |
+| `state.quiz` | 아침 퀴즈 대기. 뽑힌 문항 `idx`와 선택지 표시 순서 `order` |
+| `state.screen` | 마지막으로 보던 화면(`election` / `quiz`). 유세 중 하루마감으로 퀴즈가 뜬 경우 어느 쪽을 먼저 되살릴지 정하는 기준 |
+
+- 선택지 섞기는 흐름별 `seed`로 재현합니다(`withFlowSeed`). 같은 저장본이면 문항도 선택지 순서도 동일합니다.
+- 아침 퀴즈 선택지는 화면에 그릴 때 한 번 섞어 `state.quiz.order`에 남깁니다(테이블 자체는 고정 순서).
+- 확정된 보상·차감(체력 -50/-70, 명성·자금 정산, 나이 증가)은 기존처럼 `state` 본문에 바로 반영되어 흐름을 되살려도 두 번 지급되지 않습니다.
+- 흐름이 끝나거나 중단(후보직 박탈·낙선·탄핵·엔딩)되면 `election`·`screen`을 함께 지웁니다.
+
+### 스키마 호환
+
+- `version`은 **1 유지**. `election`·`quiz`·`screen`은 추가 필드이고, 없으면 `null`로 채워 기존(v1) 저장본이 그대로 로드됩니다.
+- 알 수 없는 `kind`, 문항 수를 벗어난 `step`, 숫자가 아닌 값, 범위 밖 `score`/`approval`/`order`는 그 흐름만 버리고 시작 화면으로 갑니다(게임 진행 자체는 유지).
+
+### 헤드리스(QuickJS + DOM 스텁) — `toss/tests/save_test.py`
+
+| 항목 | 결과 |
+| --- | --- |
+| 유세 도중 저장 → 복원 | 같은 단계(2/3)·같은 누적 득표·같은 문항·같은 선택지 순서로 복원, 이어서 다음 단계 진행 |
+| 임기 문항 도중 저장 → 복원 | 3/4년 차 문항부터, 통과 점수 유지, 복원 후 완주 시 정산 지급 |
+| 안전국장 선출·5년 임기 도중 저장 → 복원 | 선출 3/4단계·임기 2/5년 차에서 각각 같은 화면 복원, 복원 후 엔딩까지 진행 |
+| 아침 퀴즈 도중 저장 → 복원 | 같은 문항·같은 선택지 순서, 정답 처리 후 대기 상태 해제 |
+| 마지막 화면 우선 | 유세 중 하루마감 → 퀴즈 복원 → 정답 후 다시 이어하기하면 유세 지점 복원 |
+| 구버전(v1) 저장본 | 새 필드 없이 로드, 시작 화면으로 복원, 저장본 덮어쓰지 않음 |
+| 이상한 흐름 값 | 모르는 종류·범위 밖 단계·시드 없음·문항 인덱스 범위 밖 → 무시하고 정상 시작 |
+| 회귀 | `toss/tests/logic_test.py` 전체 통과, `toss/check_neutral.py` OK(민감 0·비속어 0·dist==src), `static_check.py` 문법·핸들러 OK |
+
+실행: `python3 toss/tests/save_test.py [index.html]`
+
+### 라이브 (https://mkkplus1-star.github.io/pro-reporter-game/) — 커밋 `b861920`
+
+확인용으로 브라우저 콘솔에서 게임 상태(레벨·명성)만 올려 선출 화면에 진입시킨 뒤, 선택은 실제 버튼 클릭으로 진행했습니다.
+
+| URL | 확인 내용 | 스크린샷 |
+| --- | --- | --- |
+| `/` (웹) | 1선 유세 2단계(예상 득표 50.2%)에서 새로고침 → 모달 "🗳️ 1선 유세 2/3단계 진행 중" → 이어서 하기 시 같은 문항·같은 선택지 순서·같은 득표율 복원 | `work/pro-reporter/evidence/flow-save/1-web-campaign-stage2.png`, `2-web-resume-modal.png`, `3-web-resumed-stage2.png` |
+| `/` (웹) | 이어서 유세 중 하루마감 → 아침 퀴즈 → 새로고침 → 모달 "🌅 DAY 2 아침 퀴즈 대기 중" → 같은 퀴즈 복원 | `4-web-quiz.png`, `5-web-quiz-resume-modal.png`, `6-web-quiz-resumed.png` |
+| `/toss/dist/index.html` (토스 중립 빌드) | 안전국장 선출 2/4단계(시민 신뢰도 46.7%)에서 새로고침 → 복원 | `7-toss-campaign-stage2.png`, `8-toss-resumed-stage2.png` |
+| `/toss/dist/index.html` | 하루마감 → 퀴즈(스쿨존 일시정지) → 새로고침 → 모달 "🌅 DAY 2 아침 퀴즈 대기 중" → 같은 퀴즈 복원 | `9-toss-quiz.png`, `10-toss-quiz-resume-modal.png`, `11-toss-quiz-resumed.png` |
+| `/toss/dist/index.html` | 퀴즈 정답 처리 후 다시 새로고침 → 모달 "👑 선출 유세 2/4단계 진행 중"으로 유세 지점 재개 | `10-toss-quiz-resume-modal.png` |

@@ -12,7 +12,7 @@
 | `build.sh` | `src` → `dist` 번들 생성 |
 | `check_neutral.py` | 민감 표현·비속어 0건, dist 최신 여부, 광고 연결 점검 |
 | `tests/logic_test.py` | QuickJS 헤드리스 로직 테스트(선택, `pip install quickjs`) |
-| `tests/save_test.py` | 저장·이어하기 테스트(자동 저장, 이어하기/새로 시작/기록 삭제, 손상·버전 불일치·저장 실패·토스 Storage 경로) |
+| `tests/save_test.py` | 저장·이어하기 테스트(자동 저장, 이어하기/새로 시작/기록 삭제, 손상·버전 불일치·저장 실패·토스 Storage 경로, 유세·임기·아침 퀴즈 중간 복원) |
 
 > ⚠️ 웹 버전(`../index.html`)을 `dist/index.html` 로 복사하지 마세요. 웹 버전에는 풍자 문구가 그대로 남아 있어 토스 검수에서 문제가 될 수 있습니다.
 

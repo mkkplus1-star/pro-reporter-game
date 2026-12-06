@@ -189,10 +189,38 @@
             return Math.floor(Math.random() * (max - min + 1)) + min;
         }
 
+        // 선출·임기 흐름의 선택지 순서를 저장본에서도 똑같이 재현하기 위한 시드 난수.
+        // flowRng 가 null 이면 지금처럼 Math.random 으로 섞는다.
+        let flowRng = null;
+
+        function makeRng(seed) {
+            let s = (seed >>> 0) || 0x9e3779b9;
+            return function () {
+                s ^= s << 13; s >>>= 0;
+                s ^= s >>> 17;
+                s ^= s << 5; s >>>= 0;
+                return (s >>> 0) / 4294967296;
+            };
+        }
+
+        // build() 안에서 일어나는 shuffleArray 호출만 같은 시드로 재현한다
+        function withFlowSeed(seed, build) {
+            const prev = flowRng;
+            flowRng = makeRng(seed);
+            try { return build(); } finally { flowRng = prev; }
+        }
+
+        function newFlowSeed() {
+            return randInt(1, 2000000000);
+        }
+
+        // 선출 흐름 종류별 문항 수 (저장본 검증과 이어하기 표시에 함께 쓴다)
+        const FLOW_STAGES = { mpCampaign: 3, mpTerm: 4, presCampaign: 4, presTerm: 5 };
+
         function shuffleArray(arr) {
             const copy = [...arr];
             for (let i = copy.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
+                const j = flowRng ? Math.floor(flowRng() * (i + 1)) : Math.floor(Math.random() * (i + 1));
                 [copy[i], copy[j]] = [copy[j], copy[i]];
             }
             return copy;
@@ -245,7 +273,9 @@
                 claimedMilestones: [],
                 usedQuizIdx: [],
                 usedHistIdx: [],
-                usedBroadcastIdx: { youtube: [], lecture: [], tv: [] }
+                usedBroadcastIdx: { youtube: [], lecture: [], tv: [] },
+                election: null,     // 진행 중인 선출·임기 흐름 (없으면 null)
+                quiz: null          // 아침 퀴즈 대기 (뽑힌 문항 인덱스)
             };
         }
 
@@ -1330,23 +1360,37 @@
         // ==========================================
         // 6-A. 명예 시민대표 선출 과정 (직전 활동 평가 미달 시 다음 선출 패널티 적용)
         // ==========================================
-        function startMpElection() {
-            if (state.stamina < 50) return;
-            state.stamina -= 50;
-            updateHUD();
+        function startMpElection(resumeFlow) {
+            let flow;
+            if (resumeFlow) {
+                flow = resumeFlow;
+            } else {
+                if (state.stamina < 50) return;
+                state.stamina -= 50;
+                updateHUD();
+                const firstTerm = state.mpTerms + 1;
+                const baseVote0 = firstTerm === 1 ? 46.0 : Math.max(43.5, 46.0 - (firstTerm - 1) * 0.5);
+                flow = {
+                    kind: 'mpCampaign', term: firstTerm, hadFailPenalty: state.mpLastTermFailed,
+                    vote: state.mpLastTermFailed ? baseVote0 - 3.5 : baseVote0,
+                    step: 0, seed: newFlowSeed()
+                };
+                state.election = flow;
+                scheduleSave();
+            }
 
-            const nextTerm = state.mpTerms + 1;
+            const nextTerm = flow.term;
             const winThreshold = 50.0;
-            const hadFailPenalty = state.mpLastTermFailed;
-            const baseVote = nextTerm === 1 ? 46.0 : Math.max(43.5, 46.0 - (nextTerm - 1) * 0.5);
-            let voteShare = hadFailPenalty ? baseVote - 3.5 : baseVote;
-            let campaignStep = 0;
+            const hadFailPenalty = flow.hadFailPenalty;
+            let voteShare = flow.vote;
+            let campaignStep = flow.step;
+            const flowSeed = flow.seed;
 
-            if (hadFailPenalty) {
+            if (hadFailPenalty && campaignStep === 0) {
                 addLog(`⚠️ <b>[직전 활동 평가 미달 여파!]</b> ${nextTerm}선 선출에서 주민들의 심판론으로 초기 득표율이 3.5% 하락한 상태(${voteShare.toFixed(1)}%)로 출발합니다!`, "text-rose-300 font-bold");
             }
 
-            const campaignStages = nextTerm === 1 ? [
+            const campaignStages = withFlowSeed(flowSeed, () => (nextTerm === 1 ? [
                 {
                     phase: "1단계: 후보 등록 및 시민추천 심사",
                     q: "[초선 추천 면접] 시민추천위원회에서 '기존 활동가와 다른 당신만의 강점과 동네 공약'을 검증합니다. 어떻게 돌파할까요?",
@@ -1406,7 +1450,7 @@
                         { text: "재원 대책 없는 대형 토목 공약을 남발하다가 재정 추계 질문에 답변하지 못해 진땀을 흘린다", delta: -3.6 }
                     ])
                 }
-            ];
+            ]));
 
             function renderMpCampaign() {
                 const cur = campaignStages[campaignStep];
@@ -1428,6 +1472,7 @@
 
             window.answerMpCampaign = (delta, dqReason) => {
                 if (dqReason) {
+                    state.election = null;
                     state.ageOffset += 1;
                     const pen = applyMistakePenalty(180, 120);
                     addLog(`🚨 <b>[명예 시민대표 후보직 박탈!]</b> ${dqReason} (명성 -${pen.finalFameLoss})`, "text-rose-400 font-bold");
@@ -1444,8 +1489,13 @@
                 voteShare = Math.max(25.0, Math.min(75.0, voteShare + delta));
                 campaignStep++;
                 if (campaignStep < campaignStages.length) {
+                    flow.vote = voteShare;
+                    flow.step = campaignStep;
+                    state.election = flow;
+                    scheduleSave();
                     renderMpCampaign();
                 } else {
+                    state.election = null;
                     if (voteShare >= winThreshold) {
                         state.mpTerms++;
                         state.mpLastTermFailed = false;
@@ -1470,8 +1520,15 @@
         }
 
         // 명예 시민대표 선출 후 4년 활동 수행
-        function startMpTerm(currentTerm, electedVote) {
+        function startMpTerm(currentTerm, electedVote, resumeFlow) {
+            const flow = resumeFlow || {
+                kind: 'mpTerm', term: currentTerm, vote: electedVote,
+                step: 0, score: 0, seed: newFlowSeed()
+            };
+            const flowSeed = flow.seed;
+            if (!resumeFlow) { state.election = flow; scheduleSave(); }
             let issues = [];
+            withFlowSeed(flowSeed, function () {
 
             if (currentTerm === 1) {
                 issues = [
@@ -1592,8 +1649,10 @@
                 ];
             }
 
-            let step = 0;
-            let score = 0;
+            });
+
+            let step = flow.step;
+            let score = flow.score;
 
             function renderMpStep() {
                 const cur = issues[step];
@@ -1614,11 +1673,17 @@
             window.answerMp = (ok) => {
                 if (ok) score++;
                 step++;
-                if (step < issues.length) renderMpStep();
-                else finishMpTerm(score);
+                if (step < issues.length) {
+                    flow.step = step;
+                    flow.score = score;
+                    state.election = flow;
+                    scheduleSave();
+                    renderMpStep();
+                } else finishMpTerm(score);
             };
 
             function finishMpTerm(sc) {
+                state.election = null;
                 state.ageOffset += 4;
                 if (sc === 4) {
                     state.mpLastTermFailed = false;
@@ -1656,20 +1721,33 @@
         // ==========================================
         // 6-B. 안전국장 선출 과정
         // ==========================================
-        function startPresidentialElection() {
-            if (state.stamina < 70 || getCurrentAge() < 40) return;
-            state.stamina -= 70;
-            updateHUD();
+        function startPresidentialElection(resumeFlow) {
+            let flow;
+            if (resumeFlow) {
+                flow = resumeFlow;
+            } else {
+                if (state.stamina < 70 || getCurrentAge() < 40) return;
+                state.stamina -= 70;
+                updateHUD();
+                flow = {
+                    kind: 'presCampaign', hadFailPenalty: state.mpLastTermFailed,
+                    vote: state.mpLastTermFailed ? 40.0 : 43.5,
+                    step: 0, seed: newFlowSeed()
+                };
+                state.election = flow;
+                scheduleSave();
+            }
 
-            const hadFailPenalty = state.mpLastTermFailed;
-            let presVote = hadFailPenalty ? 40.0 : 43.5;
-            let pStep = 0;
+            const hadFailPenalty = flow.hadFailPenalty;
+            let presVote = flow.vote;
+            let pStep = flow.step;
+            const flowSeed = flow.seed;
 
-            if (hadFailPenalty) {
+            if (hadFailPenalty && pStep === 0) {
                 addLog(`⚠️ <b>[직전 활동 평가 미달 여파!]</b> 안전국장 선출에서 주민들의 검증 공세로 초기 시민 신뢰도가 3.5% 하락한 상태(${presVote.toFixed(1)}%)로 출발합니다!`, "text-rose-300 font-bold");
             }
 
-            const presCampaignStages = [
+            const presCampaignStages = withFlowSeed(flowSeed, () => ([
                 {
                     phase: "1단계: 후보 등록 및 추천 검증",
                     q: hadFailPenalty
@@ -1710,7 +1788,7 @@
                         { text: "신뢰도 우위를 맹신하고 마지막 공개 토론 준비를 소홀히 한 채 원론적인 답변만 반복해 추격을 허용한다", delta: -2.8 }
                     ])
                 }
-            ];
+            ]));
 
             function renderPresCampaign() {
                 const cur = presCampaignStages[pStep];
@@ -1732,14 +1810,20 @@
 
             window.answerPresCampaign = (delta, isIllegal) => {
                 if (isIllegal) {
+                    state.election = null;
                     triggerEnding('bad_illegal');
                     return;
                 }
                 presVote = Math.max(30.0, Math.min(68.0, presVote + delta));
                 pStep++;
                 if (pStep < presCampaignStages.length) {
+                    flow.vote = presVote;
+                    flow.step = pStep;
+                    state.election = flow;
+                    scheduleSave();
                     renderPresCampaign();
                 } else {
+                    state.election = null;
                     if (presVote >= 50.0) {
                         state.mpLastTermFailed = false;
                         addLog(`🛡️ <b>[안전국장 선출!]</b> 최종 득표율 <b>${presVote.toFixed(1)}%</b>로 도시안전위원회 본부에 입성합니다!`, "text-amber-300 font-bold");
@@ -1753,11 +1837,17 @@
             renderPresCampaign();
         }
 
-        function startPresidentialTerm(electedVote) {
-            let approval = Math.round(electedVote);
-            let yearIdx = 0;
+        function startPresidentialTerm(electedVote, resumeFlow) {
+            const flow = resumeFlow || {
+                kind: 'presTerm', vote: electedVote, approval: Math.round(electedVote),
+                step: 0, seed: newFlowSeed()
+            };
+            const flowSeed = flow.seed;
+            if (!resumeFlow) { state.election = flow; scheduleSave(); }
+            let approval = flow.approval;
+            let yearIdx = flow.step;
 
-            const termEvents = [
+            const termEvents = withFlowSeed(flowSeed, () => ([
                 {
                     year: "취임 1년 차",
                     q: "[안전국장 취임 1년 차] 도시 공공기금 고갈 시계가 앞당겨지며 '안전기금 요율 인상 및 세대 간 형평성 개편'을 추진하자 시민단체와 청년층 양쪽에서 반발이 터져 나옵니다.",
@@ -1803,7 +1893,7 @@
                         { text: "임기 말 징계 감면권으로 측근과 친인척 비리를 사전에 일괄 면죄해 준다", delta: -25 }
                     ])
                 }
-            ];
+            ]));
 
             function renderPresStep() {
                 const ev = termEvents[yearIdx];
@@ -1823,19 +1913,29 @@
 
             window.answerPres = (delta, isImpeach) => {
                 if (isImpeach) {
+                    state.election = null;
                     triggerEnding('bad_impeach_coup');
                     return;
                 }
                 approval = Math.max(0, Math.min(100, approval + delta));
                 state.ageOffset += 1;
                 if (approval < 30) {
+                    state.election = null;
                     triggerEnding('bad_impeach', approval);
                     return;
                 }
                 yearIdx++;
-                if (yearIdx < termEvents.length) renderPresStep();
-                else if (approval >= 75) triggerEnding('true_president_legend', approval);
-                else triggerEnding('true_president', approval);
+                if (yearIdx < termEvents.length) {
+                    flow.approval = approval;
+                    flow.step = yearIdx;
+                    state.election = flow;
+                    scheduleSave();
+                    renderPresStep();
+                } else {
+                    state.election = null;
+                    if (approval >= 75) triggerEnding('true_president_legend', approval);
+                    else triggerEnding('true_president', approval);
+                }
             };
 
             renderPresStep();
@@ -1847,7 +1947,7 @@
         const DAILY_QUIZZES = [
             {
                 q: "장애인 전용주차구역에 주차하지는 않았으나 구역 앞선에 바짝 평행주차하여 진입을 방해한 경우 과태료는?",
-                opts: shuffleArray([
+                opts: ([
                     { text: "장애인등편의법상 주차방해 행위로 일반 불법주차(10만 원)의 5배인 과태료 50만 원이 부과된다", ok: true },
                     { text: "주차구역 구획선 내부에 바퀴가 닿지 않았으므로 계도 조치만 가능하고 과태료 부과는 불가하다", ok: false },
                     { text: "일반 주정차 위반과 동일하게 승용차 기준 과태료 4만 원이 부과되고 견인 조치는 제외된다", ok: false }
@@ -1856,7 +1956,7 @@
             },
             {
                 q: "장애인 자동차 표지를 위조·변조하거나 타인에게 양도·대여하여 부당 사용한 경우 부과되는 과태료는?",
-                opts: shuffleArray([
+                opts: ([
                     { text: "장애인등편의법 제27조에 따라 과태료 200만 원이 부과되며 표지 회수 및 형사처벌 대상이 될 수 있다", ok: true },
                     { text: "최초 1회 적발 시에는 경고장만 발부되고 2회 이상 누적 적발 시에만 과태료 30만 원이 부과된다", ok: false },
                     { text: "차량 소유주와 실제 운전자가 직계가족 관계라면 보행상 장애인이 탑승하지 않아도 부당사용이 아니다", ok: false }
@@ -1865,7 +1965,7 @@
             },
             {
                 q: "안전신문고 앱을 통해 '보도(인도) 위 불법주정차'를 신고할 때 과태료 부과를 위한 최소 촬영 간격 기준은?",
-                opts: shuffleArray([
+                opts: ([
                     { text: "동일한 위치와 각도에서 1분 이상 간격으로 촬영한 사진 2장(배경·번호판 식별 가능)을 첨부해야 한다", ok: true },
                     { text: "보도 위 주정차는 즉시 위험 행위이므로 5초 간격으로 연속 촬영한 사진 2장만으로도 즉시 부과된다", ok: false },
                     { text: "시동을 끄고 운전자가 하차한 상태임을 증명하기 위해 최소 15분 이상 간격의 동영상 첨부가 필수다", ok: false }
@@ -1874,7 +1974,7 @@
             },
             {
                 q: "어린이보호구역(스쿨존) 내 신호등 없는 횡단보도 앞 일시정지 의무를 위반한 승용차 운전자의 범칙금과 벌점은?",
-                opts: shuffleArray([
+                opts: ([
                     { text: "보행자 횡단 여부와 관계없이 일시정지 의무가 적용되며 범칙금 12만 원과 벌점 20점이 부과된다", ok: true },
                     { text: "횡단보도 위에 보행자가 실제로 건너고 있는 경우에만 일시정지 의무가 있으며 범칙금은 6만 원이다", ok: false },
                     { text: "야간 및 주말에는 어린이 통학 시간이 아니므로 일시정지 의무가 해제되어 서행 통과가 허용된다", ok: false }
@@ -1883,7 +1983,7 @@
             },
             {
                 q: "자동차 전용도로(강변북로·올림픽대로 등)에 이륜자동차(오토바이)나 개인형 이동장치(전동킥보드)가 진입한 경우 처벌은?",
-                opts: shuffleArray([
+                opts: ([
                     { text: "도로교통법 제63조 위반으로 범칙금이 아닌 형사처벌 대상(30만 원 이하 벌금이나 구류)이 된다", ok: true },
                     { text: "배기량 125cc를 초과하는 대형 이륜자동차는 안전장구를 착용한 경우 자동차 전용도로 주행이 허용된다", ok: false },
                     { text: "최고속도 25km/h 이하 전동킥보드는 갓길 우측 끝차로를 이용하면 고속도로 외 전용도로 진입이 가능하다", ok: false }
@@ -1892,7 +1992,7 @@
             },
             {
                 q: "적색 노면표시(연석 적색 도색)가 설치된 소화전 5m 이내 불법주정차 시 승용차 기준 과태료 금액은?",
-                opts: shuffleArray([
+                opts: ([
                     { text: "일반 주정차 과태료(4만 원)의 2배로 상향된 과태료 8만 원(승합차 9만 원)이 부과된다", ok: true },
                     { text: "어린이보호구역과 동일한 3배 가중 기준이 적용되어 승용차 기준 과태료 12만 원이 부과된다", ok: false },
                     { text: "적색 노면표시 유무와 관계없이 전국 모든 소화전 반경 10m 이내는 일괄 과태료 10만 원이 부과된다", ok: false }
@@ -1901,7 +2001,7 @@
             },
             {
                 q: "종량제 규격 봉투를 사용하지 않고 일반 비닐봉투에 생활폐기물을 담아 무단투기한 경우 기본 과태료는?",
-                opts: shuffleArray([
+                opts: ([
                     { text: "폐기물관리법 시행령에 따라 1차 위반 시 과태료 20만 원이 부과되며 신원 단서가 확보되어야 한다", ok: true },
                     { text: "담배꽁초 무단투기와 동일한 경범죄 기준이 적용되어 1차 위반 시 과태료 5만 원이 부과된다", ok: false },
                     { text: "사업장이 아닌 일반 가정집에서 배출한 생활폐기물은 과태료 대신 경고장만 3회까지 발부된다", ok: false }
@@ -1910,7 +2010,7 @@
             },
             {
                 q: "원산지 표시법상 음식점이 수입산 소고기를 '국내산 한우'로 거짓 표시하여 판매하다 적발된 경우 형사처벌 수위는?",
-                opts: shuffleArray([
+                opts: ([
                     { text: "7년 이하의 징역 또는 1억 원 이하의 벌금에 처해지며 영업소 명칭과 위반 사실이 홈페이지에 공표된다", ok: true },
                     { text: "원산지 미표시와 동일하게 1차 위반 시 과태료 30만 원만 부과되고 형사입건은 제외된다", ok: false },
                     { text: "손님에게 실제 판매하기 전 주방 냉장고에 보관만 한 상태라면 거짓표시 미수범으로 처벌받지 않는다", ok: false }
@@ -1953,19 +2053,40 @@
             const avail = DAILY_QUIZZES.map((_, i) => i).filter(i => !state.usedQuizIdx.includes(i));
             const idx = avail[randInt(0, avail.length - 1)];
             state.usedQuizIdx.push(idx);
+            showMorningQuiz(idx);
+        }
+
+        // 퀴즈 선택지 순서: 저장본에 있으면 그대로, 없으면 새로 섞어 상태에 고정한다
+        function quizOrder(quiz, saved) {
+            const n = quiz.opts.length;
+            const ok = Array.isArray(saved) && saved.length === n && saved.every(function (i) {
+                return typeof i === 'number' && i >= 0 && i < n;
+            }) && new Set(saved).size === n;
+            if (ok) return saved.slice();
+            return shuffleArray(quiz.opts.map(function (_, i) { return i; }));
+        }
+
+        // 아침 퀴즈 화면 — 뽑힌 문항과 선택지 순서를 state.quiz 에 남겨 새로고침해도 같은 문항으로 돌아온다
+        function showMorningQuiz(idx, order) {
             const quiz = DAILY_QUIZZES[idx];
+            if (!quiz) { renderIdleScreen(); return; }
+            const ord = quizOrder(quiz, order);
+            state.quiz = { idx: idx, order: ord };
+            saveGame();
+            const opts = ord.map(function (i) { return quiz.opts[i]; });
 
             document.getElementById('game-stage').innerHTML = `
                 <div class="w-full max-w-md space-y-3 text-center">
                     <span class="bg-sky-500/20 text-sky-300 text-xs font-black px-3 py-1 rounded-full">🌅 DAY ${state.day} 아침 법령 팩트체크 퀴즈</span>
                     <p class="text-xs sm:text-sm font-bold text-white bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">${quiz.q}</p>
                     <div class="space-y-2">
-                        ${quiz.opts.map(o => `<button onclick="answerDailyQuiz(${o.ok}, '${quiz.note.replace(/'/g, "\\'")}')" class="btn-game w-full bg-slate-800 hover:bg-sky-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white">${o.text}</button>`).join('')}
+                        ${opts.map(o => `<button onclick="answerDailyQuiz(${o.ok}, '${quiz.note.replace(/'/g, "\\'")}')" class="btn-game w-full bg-slate-800 hover:bg-sky-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white">${o.text}</button>`).join('')}
                     </div>
                 </div>
             `;
 
             window.answerDailyQuiz = (ok, note) => {
+                state.quiz = null;
                 if (ok) {
                     const exp = gainExp(35);
                     state.fame += 15;
@@ -2063,6 +2184,8 @@
         }
 
         function triggerEnding(type, finalVal = 0) {
+            state.election = null;
+            state.quiz = null;
             state.gameEnded = true;
             state.endingType = type;
             state.endingVal = finalVal;
@@ -2159,6 +2282,57 @@
             return v.filter(x => typeof x === 'number' && isFinite(x)).map(x => Math.floor(x));
         }
 
+        // 진행 중이던 선출·임기 흐름: 알 수 없는 종류·범위 밖 값이면 null(그냥 시작 화면)
+        function normalizeElectionFlow(raw) {
+            if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+            const kind = raw.kind;
+            const stageCount = FLOW_STAGES[kind];
+            if (!stageCount) return null;
+            const seed = numOr(raw.seed, -1);
+            const vote = numOr(raw.vote, -1);
+            if (seed < 1 || vote < 0) return null;
+            const step = Math.floor(numOr(raw.step, -1));
+            if (step < 0 || step >= stageCount) return null;
+            const flow = {
+                kind: kind,
+                step: step,
+                seed: Math.min(2147483646, Math.floor(seed)),
+                vote: Math.max(0, Math.min(100, vote))
+            };
+            if (kind === 'mpCampaign' || kind === 'mpTerm') {
+                const term = Math.floor(numOr(raw.term, -1));
+                if (term < 1 || term > 9) return null;
+                flow.term = term;
+            }
+            if (kind === 'mpCampaign' || kind === 'presCampaign') {
+                flow.hadFailPenalty = raw.hadFailPenalty === true;
+            }
+            if (kind === 'mpTerm') {
+                const score = Math.floor(numOr(raw.score, -1));
+                if (score < 0 || score > stageCount) return null;
+                flow.score = Math.min(score, step);
+            }
+            if (kind === 'presTerm') {
+                const approval = Math.floor(numOr(raw.approval, -100));
+                if (approval < 0 || approval > 100) return null;
+                flow.approval = approval;
+            }
+            return flow;
+        }
+
+        // 아침 퀴즈 대기 상태: 뽑힌 문항 인덱스와 선택지 순서를 저장한다
+        function normalizeQuiz(raw) {
+            if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+            const idx = Math.floor(numOr(raw.idx, -1));
+            if (idx < 0 || idx >= DAILY_QUIZZES.length) return null;
+            const quiz = DAILY_QUIZZES[idx];
+            const n = quiz.opts.length;
+            let order = intArray(raw.order);
+            const ok = order.length === n && order.every(function (i) { return i >= 0 && i < n; }) && new Set(order).size === n;
+            if (!ok) order = quiz.opts.map(function (_, i) { return i; });
+            return { idx: idx, order: order };
+        }
+
         // 저장본을 현재 스키마로 검증·정규화한다. 형식이 어긋나면 null(새 게임).
         function normalizeSaveState(raw) {
             if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -2204,6 +2378,8 @@
 
             const b = (raw.usedBroadcastIdx && typeof raw.usedBroadcastIdx === 'object') ? raw.usedBroadcastIdx : {};
             s.usedBroadcastIdx = { youtube: intArray(b.youtube), lecture: intArray(b.lecture), tv: intArray(b.tv) };
+            s.election = normalizeElectionFlow(raw.election);
+            s.quiz = normalizeQuiz(raw.quiz);
             return s;
         }
 
@@ -2354,8 +2530,7 @@
             if (!modal) { resumeSavedGame(); return; }
             const age = getCurrentAge();
             const vCount = Object.keys(state.villains).length;
-            const termText = state.mpTerms > 0 ? '선출 ' + state.mpTerms + '선 진행 중' : '선출 전';
-            const endedText = state.gameEnded ? '🏁 엔딩에 도달한 기록입니다' : termText;
+            const endedText = state.gameEnded ? '🏁 엔딩에 도달한 기록입니다' : progressSummaryText();
             const when = savedAtText(record.savedAt);
             modal.innerHTML = `
                 <div class="w-full max-w-sm bg-slate-900 border border-emerald-500/50 rounded-2xl p-5 shadow-2xl space-y-3.5">
@@ -2403,9 +2578,42 @@
                 return;
             }
             addLog(`💾 <b>[이어서 하기]</b> DAY ${state.day} 기록을 불러왔습니다. (${getRankTitle()})`, "text-emerald-300 font-bold");
+            if (resumeInProgress()) return;
             renderIdleScreen(`
                 <div class="bg-emerald-950/60 border border-emerald-500/40 p-3 rounded-xl text-xs text-emerald-200 font-bold">💾 저장된 기록에서 이어서 시작합니다.</div>
             `);
+        }
+
+        // 이어하기 모달에 보여줄 "어디서 멈췄는지" — 실제 복원 지점과 같은 기준으로 쓴다
+        function progressSummaryText() {
+            const e = state.election;
+            if (e && FLOW_STAGES[e.kind]) {
+                const at = (e.step + 1) + '/' + FLOW_STAGES[e.kind];
+                if (e.kind === 'mpCampaign') return '🗳️ ' + e.term + '선 유세 ' + at + '단계 진행 중';
+                if (e.kind === 'mpTerm') return '🏛️ ' + e.term + '선 임기 ' + at + '년 차 진행 중';
+                if (e.kind === 'presCampaign') return '👑 선출 유세 ' + at + '단계 진행 중';
+                if (e.kind === 'presTerm') return '👑 임기 ' + at + '년 차 진행 중';
+            }
+            if (state.quiz) return '🌅 DAY ' + state.day + ' 아침 퀴즈 대기 중';
+            return state.mpTerms > 0 ? '선출 ' + state.mpTerms + '선 진행 중' : '선출 전';
+        }
+
+        // 저장본에 진행 중이던 화면이 있으면 그 지점부터 다시 연다
+        function resumeInProgress() {
+            const flow = state.election;
+            try {
+                if (flow && flow.kind === 'mpCampaign') { startMpElection(flow); return true; }
+                if (flow && flow.kind === 'mpTerm') { startMpTerm(flow.term, flow.vote, flow); return true; }
+                if (flow && flow.kind === 'presCampaign') { startPresidentialElection(flow); return true; }
+                if (flow && flow.kind === 'presTerm') { startPresidentialTerm(flow.vote, flow); return true; }
+                if (state.quiz && DAILY_QUIZZES[state.quiz.idx]) { showMorningQuiz(state.quiz.idx, state.quiz.order); return true; }
+            } catch (e) {
+                state.election = null;
+                state.quiz = null;
+                return false;
+            }
+            state.election = null;
+            return false;
         }
 
         // 저장을 지우고 처음부터 새로 시작

@@ -7,6 +7,8 @@
 - 손상된 JSON·버전 불일치·필드 형식 오류 → 예외 없이 새 게임
 - 저장소 쓰기 실패(사생활 보호 모드) → 게임은 계속 진행
 - 토스 SDK Storage(window.__AIT_STORAGE__) 우선 사용
+- 선출 유세·임기 문항·아침 퀴즈의 중간 지점 저장/복원 (같은 단계·같은 문항·같은 선택지 순서)
+- 새 필드가 없는 구버전(v1) 저장본 → 정상 시작, 덮어쓰지 않음
 """
 import json, re, sys, pathlib, quickjs
 
@@ -376,6 +378,244 @@ def t7_clamp():
 
 
 check('비정상 수치 클램프', t7_clamp)
+
+
+# ---------------------------------------------------------------- 8. 유세 도중 저장 → 같은 단계·같은 점수
+def t8_mp_campaign_midway():
+    c = new_ctx()
+    c.eval(r"""
+    window.onload();
+    state.level = 12; state.fame = 6000; state.stamina = 100; state.maxStamina = 100;
+    state.mpTerms = 0; state.mpLastTermFailed = false;
+    startMpElection();
+    assert(!!state.election && state.election.kind === 'mpCampaign', 'flow stored in state');
+    assert(state.election.step === 0, 'starts at stage 1');
+    assert(state.election.term === 1 && state.election.seed > 0, 'term/seed stored');
+    var first = stage();
+    window.answerMpCampaign(4.2, '');
+    var second = stage();
+    assert(second !== first, 'screen advanced to stage 2');
+    assert(state.election.step === 1, 'stage progress written to state');
+    window.__keepStage = second;
+    window.__keepVote = state.election.vote;
+    window.__keepScore = stage().length;
+    __runTimers();
+    """)
+    kept_stage = c.eval('window.__keepStage')
+    kept_vote = c.eval('window.__keepVote')
+    save = c.eval("localStorage.getItem('proReporterSave.v1')")
+    payload = json.loads(save)['state']
+    assert payload['election']['kind'] == 'mpCampaign', payload['election']
+    assert payload['election']['step'] == 1 and payload['election']['term'] == 1
+    assert abs(payload['election']['vote'] - kept_vote) < 1e-9, (payload['election'], kept_vote)
+
+    c2 = new_ctx(save)
+    c2.eval('var __keepStage = ' + json.dumps(kept_stage) + '; var __keepVote = ' + json.dumps(kept_vote) + ';')
+    c2.eval(r"""
+    window.onload();
+    var modal = document.getElementById('save-modal').innerHTML;
+    assert(modal.indexOf('유세 2/3단계 진행 중') >= 0, 'resume modal shows exact stage: ' + modal.slice(0, 240));
+    resumeSavedGame();
+    assert(!!state.election && state.election.step === 1, 'flow restored at stage 2');
+    assert(state.election.vote === __keepVote, 'same accumulated score/share');
+    assert(stage() === __keepStage, 'same question + same option order restored');
+    window.answerMpCampaign(3.0, '');
+    assert(state.election.step === 2, 'continues to stage 3 after resume');
+    assert(stage().indexOf('3단계') >= 0, 'stage 3 screen');
+    """)
+
+
+check('유세 도중 저장 → 같은 단계·같은 점수', t8_mp_campaign_midway)
+
+
+# ---------------------------------------------------------------- 9. 임기 문항 도중 저장 → 같은 문항부터
+def t9_mp_term_midway():
+    c = new_ctx()
+    c.eval(r"""
+    window.onload();
+    state.mpTerms = 1; state.mpLastTermFailed = false; state.ageOffset = 0;
+    startMpTerm(1, 52.3);
+    assert(state.election.kind === 'mpTerm', 'term flow stored');
+    window.answerMp(true);
+    window.answerMp(true);
+    assert(state.election.step === 2 && state.election.score === 2, 'step/score written');
+    window.__keepStage = stage();
+    window.__keepMoney = state.money;
+    __runTimers();
+    """)
+    kept_stage = c.eval('window.__keepStage')
+    kept_money = c.eval('window.__keepMoney')
+    save = c.eval("localStorage.getItem('proReporterSave.v1')")
+    payload = json.loads(save)['state']
+    assert payload['election']['kind'] == 'mpTerm' and payload['election']['step'] == 2
+    assert payload['election']['score'] == 2 and payload['election']['term'] == 1
+
+    c2 = new_ctx(save)
+    c2.eval('var __keepStage = ' + json.dumps(kept_stage) + ';')
+    c2.eval(r"""
+    window.onload();
+    assert(document.getElementById('save-modal').innerHTML.indexOf('임기 3/4년 차 진행 중') >= 0, 'modal shows term stage');
+    resumeSavedGame();
+    assert(state.election.kind === 'mpTerm' && state.election.step === 2, 'term restored at question 3');
+    assert(state.election.score === 2, 'score restored');
+    assert(stage() === __keepStage, 'same question restored');
+    window.answerMp(true);
+    window.answerMp(true);
+    assert(state.election === null, 'flow cleared when term finished');
+    assert(state.mpLastTermFailed === false, 'term settlement branch ran');
+    assert(state.money > 1000000, 'settlement paid after resume');
+    """)
+
+
+check('임기 문항 도중 저장 → 같은 문항부터', t9_mp_term_midway)
+
+
+# ---------------------------------------------------------------- 10. 아침 퀴즈 도중 저장 → 같은 문항
+def t10_morning_quiz_midway():
+    c = new_ctx()
+    c.eval(r"""
+    window.onload();
+    state.money = 500000; state.day = 3; state.stamina = 4;
+    nextDay();
+    assert(!!state.quiz, 'quiz pending stored in state');
+    assert(stage().indexOf('아침 법령 팩트체크 퀴즈') >= 0, 'quiz screen shown');
+    window.__keepIdx = state.quiz.idx;
+    window.__keepStage = stage();
+    __runTimers();
+    """)
+    kept_idx = c.eval('window.__keepIdx')
+    kept_stage = c.eval('window.__keepStage')
+    save = c.eval("localStorage.getItem('proReporterSave.v1')")
+    payload = json.loads(save)['state']
+    assert payload['quiz']['idx'] == kept_idx, payload['quiz']
+    assert payload['day'] == 4, payload['day']
+
+    c2 = new_ctx(save)
+    c2.eval('var __keepStage = ' + json.dumps(kept_stage) + ';')
+    c2.eval(r"""
+    window.onload();
+    assert(document.getElementById('save-modal').innerHTML.indexOf('아침 퀴즈 대기 중') >= 0, 'modal shows pending quiz');
+    resumeSavedGame();
+    assert(!!state.quiz, 'quiz still pending after resume');
+    assert(stage() === __keepStage, 'same quiz question restored');
+    window.answerDailyQuiz(true, '해설');
+    assert(state.quiz === null, 'quiz cleared after answering');
+    assert(stage().indexOf('아침 팩트체크 정답') >= 0, 'answer resolved after resume');
+    __runTimers();
+    assert(JSON.parse(localStorage.getItem('proReporterSave.v1')).state.quiz === null, 'no pending quiz left in save');
+    """)
+
+
+check('아침 퀴즈 도중 저장 → 같은 문항 복원', t10_morning_quiz_midway)
+
+
+# ---------------------------------------------------------------- 11. 구버전(v1, 새 필드 없음) 저장본
+def t11_legacy_v1():
+    seed = json.dumps({'version': 1, 'savedAt': 1765000000000, 'state': FULL_STATE}, ensure_ascii=False)
+    c = new_ctx(seed)
+    c.eval('var __seed = ' + json.dumps(seed) + ';')
+    c.eval(r"""
+    window.onload();
+    assert(state.election === null && state.quiz === null, 'missing flow fields default to null');
+    assert(document.getElementById('save-modal').innerHTML.indexOf('이어서 하시겠어요') >= 0, 'legacy save offers resume');
+    assert(localStorage.getItem('proReporterSave.v1') === __seed, 'legacy save untouched before resume');
+    resumeSavedGame();
+    assert(stage().indexOf('저장된 기록에서 이어서') >= 0, 'legacy save resumes to idle screen');
+    assert(localStorage.getItem('proReporterSave.v1') === __seed, 'legacy save not rewritten by resume');
+    renderIdleScreen();
+    startPatrol();
+    assert(stage().length > 0, 'game playable on legacy save');
+    """)
+
+
+check('구버전(v1) 저장본 → 정상 시작·덮어쓰지 않음', t11_legacy_v1)
+
+
+# ---------------------------------------------------------------- 12. 흐름 값이 이상하면 무시하고 시작
+def t12_bad_flow():
+    cases = [
+        ('모르는 종류', {'kind': 'coup', 'step': 0, 'seed': 5, 'vote': 40}),
+        ('단계 범위 밖', {'kind': 'mpCampaign', 'term': 1, 'step': 9, 'seed': 5, 'vote': 40}),
+        ('시드 없음', {'kind': 'mpTerm', 'term': 1, 'step': 1, 'vote': 40}),
+        ('득표율 이상', {'kind': 'mpCampaign', 'term': 1, 'step': 1, 'seed': 5, 'vote': 'x'}),
+        ('문항 인덱스 범위 밖', None),
+    ]
+    for label, flow in cases:
+        st = dict(FULL_STATE)
+        st['election'] = flow
+        if flow is None:
+            st['quiz'] = {'idx': 999}
+        seed = json.dumps({'version': 1, 'state': st}, ensure_ascii=False)
+        c = new_ctx(seed)
+        c.eval(r"""
+        window.onload();
+        assert(state.election === null, 'bad election flow dropped');
+        assert(state.quiz === null, 'bad quiz dropped');
+        resumeSavedGame();
+        assert(stage().indexOf('저장된 기록에서 이어서') >= 0, 'falls back to idle screen');
+        """)
+        print('   -', label, 'ok')
+
+
+check('이상한 흐름 값 → 무시하고 정상 시작', t12_bad_flow)
+
+
+# ---------------------------------------------------------------- 13. 안전국장 선출·5년 임기 중간 저장
+def t13_presidential_flows():
+    c = new_ctx()
+    c.eval(r"""
+    window.onload();
+    state.level = 14; state.fame = 50000; state.ageOffset = 8; state.stamina = 100; state.maxStamina = 100;
+    startPresidentialElection();
+    assert(state.election.kind === 'presCampaign', 'director campaign flow stored');
+    window.answerPresCampaign(3.2, false);
+    window.answerPresCampaign(3.4, false);
+    assert(state.election.step === 2, 'campaign stage 3');
+    window.__keepStage = stage();
+    __runTimers();
+    """)
+    kept = c.eval('window.__keepStage')
+    save = c.eval("localStorage.getItem('proReporterSave.v1')")
+    payload = json.loads(save)['state']
+    assert payload['election']['kind'] == 'presCampaign' and payload['election']['step'] == 2
+
+    c2 = new_ctx(save)
+    c2.eval('var __keepStage = ' + json.dumps(kept) + ';')
+    c2.eval(r"""
+    window.onload();
+    assert(document.getElementById('save-modal').innerHTML.indexOf('선출 유세 3/4단계 진행 중') >= 0, 'modal shows director campaign stage');
+    resumeSavedGame();
+    assert(stage() === __keepStage, 'same director campaign question restored');
+    window.answerPresCampaign(3.5, false);
+    window.answerPresCampaign(3.5, false);
+    assert(state.election && state.election.kind === 'presTerm', '5-year term flow started: ' + JSON.stringify(state.election));
+    window.answerPres(8, false);
+    assert(state.election.step === 1 && state.election.approval > 40, 'year progress written');
+    window.__keepTerm = stage();
+    __runTimers();
+    """)
+    kept2 = c2.eval('window.__keepTerm')
+    save2 = c2.eval("localStorage.getItem('proReporterSave.v1')")
+    assert json.loads(save2)['state']['election']['kind'] == 'presTerm'
+
+    c3 = new_ctx(save2)
+    c3.eval('var __keepTerm = ' + json.dumps(kept2) + ';')
+    c3.eval(r"""
+    window.onload();
+    assert(document.getElementById('save-modal').innerHTML.indexOf('임기 2/5년 차 진행 중') >= 0, 'modal shows year stage');
+    resumeSavedGame();
+    assert(state.election.kind === 'presTerm' && state.election.step === 1, 'term restored at year 2');
+    assert(stage() === __keepTerm, 'same year question restored');
+    window.answerPres(7, false);
+    window.answerPres(7, false);
+    window.answerPres(7, false);
+    window.answerPres(7, false);
+    assert(state.election === null, 'flow cleared when term finished');
+    assert(state.gameEnded === true, 'ending reached after resume');
+    """)
+
+
+check('안전국장 선출·5년 임기 중간 저장 → 같은 지점', t13_presidential_flows)
 
 print('RESULT:', 'FAIL' if fail else 'OK')
 sys.exit(1 if fail else 0)

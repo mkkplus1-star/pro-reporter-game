@@ -2412,13 +2412,13 @@
                     overlay.id = 'ad-demo-overlay';
                     overlay.className = 'fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4';
                     overlay.innerHTML = `
-                        <div class="w-full max-w-xs bg-slate-900 border border-slate-700 rounded-2xl p-5 text-center space-y-3 shadow-2xl">
+                        <div class="w-full max-w-xs bg-slate-800 border border-slate-600 rounded-2xl p-5 text-center space-y-3 shadow-2xl">
                             <div class="text-[10px] font-bold tracking-widest text-slate-400">AD · 광고 자리 (승인 전 데모)</div>
                             <div class="text-4xl animate-float">📺</div>
-                            <div class="text-sm font-black text-white">리워드 광고 준비 중</div>
-                            <div class="text-[11px] text-slate-400">${AD_CONFIG.rewards[type].title} 지급까지 <b id="ad-demo-sec" class="text-amber-300">${sec}</b>초</div>
-                            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="ad-progress h-full bg-amber-400" style="--ad-sec:${sec}s"></div></div>
-                            <button id="ad-demo-cancel" class="text-[11px] text-slate-500 hover:text-slate-300 font-bold underline">그만 보기</button>
+                            <div class="text-base font-black text-white">리워드 광고 준비 중</div>
+                            <div class="text-xs text-slate-300">${AD_CONFIG.rewards[type].title} 지급까지 <b id="ad-demo-sec" class="text-amber-300">${sec}</b>초</div>
+                            <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden"><div class="ad-progress h-full bg-amber-400" style="--ad-sec:${sec}s"></div></div>
+                            <button id="ad-demo-cancel" class="text-[11px] text-slate-400 hover:text-white font-bold underline">그만 보기</button>
                         </div>`;
                     document.body.appendChild(overlay);
                     let left = sec, closed = false;

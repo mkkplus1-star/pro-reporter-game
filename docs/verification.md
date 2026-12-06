@@ -42,3 +42,29 @@
 ```bash
 ./toss/build.sh && python3 toss/check_neutral.py && python3 toss/tests/logic_test.py
 ```
+
+## 저장·이어하기 (`proReporterSave.v1`) — 2026-12-07
+
+### 헤드리스(QuickJS + DOM 스텁) — `toss/tests/save_test.py`
+
+| 항목 | 결과 |
+| --- | --- |
+| 자동 저장 배선 | 순찰·신고·하루마감·구매 후 `localStorage`에 저장(디바운스 400ms), 하단 배지 갱신 |
+| 중복 쓰기 방지 | 상태 지문이 같으면 다시 쓰지 않음, 강제 저장만 항상 기록 |
+| 새로 로드 → 이어하기 | DAY·자산·명성·체력·레벨·도감·업그레이드·선출 진행·사용 인덱스 전부 원본과 동일 |
+| 손상 JSON / 버전 불일치 / 버전 없음 / 필드 형식 오류 / state 없음 / JSON null | 예외 없이 조용히 새 게임, 저장본은 덮어쓰지 않음 |
+| 새로 시작 · 기록 삭제 | 저장본 삭제 후 1일차 초기 상태, 로그·도감·진행 초기화, 버튼 재활성 |
+| 엔딩 도달 저장본 | "엔딩 기록 보기"로 엔딩 화면 재현 후 새 게임 전환 |
+| 저장 실패(사생활 보호 모드) | `setItem` 예외에도 게임 진행·화면 정상, 안내 문구 표시 |
+| 토스 SDK `Storage` 경로 | `window.__AIT_STORAGE__` 있으면 네이티브 저장소 우선, 없으면 `localStorage` 폴백 |
+| 비정상 수치 | 레벨 0 → 1, 체력 상한 초과 → 최대치, 업그레이드 상한 4, 숫자 아닌 도감 값 제거 |
+
+실행: `python3 toss/tests/save_test.py [index.html]`
+
+### 라이브 (https://mkkplus1-star.github.io/pro-reporter-game/) — 커밋 `199b3bd`
+
+| URL | 확인 내용 | 스크린샷 |
+| --- | --- | --- |
+| `/` (웹) | 순찰 → 신고 수용(자산 190,000원·명성 70·도감 1/12) 후 새로고침 → 이어하기 모달 → 이어서 하기 시 HUD·체력 75 그대로 복원 | `work/pro-reporter/evidence/save-resume/1-web-resume-modal.png`, `2-web-resumed.png` |
+| `/toss/dist/index.html` (토스 중립 빌드) | 같은 흐름: 새로 시작으로 초기화 → 순찰·신고(170,000원) → 새로고침 → 이어하기 모달 → 하루마감·퀴즈까지 진행 후 새로고침 → DAY 2·135,000원·명성 75 복원 | `3-toss-resume-modal.png`, `4-toss-reset-confirm.png`, `5-toss-resume-day2.png` |
+| 하단 '기록 삭제' | 확인 모달 표시 → 취소 시 기록 유지 | `4-toss-reset-confirm.png` |

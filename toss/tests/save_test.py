@@ -617,5 +617,49 @@ def t13_presidential_flows():
 
 check('안전국장 선출·5년 임기 중간 저장 → 같은 지점', t13_presidential_flows)
 
+
+# ---------------------------------------------------------------- 14. 마지막으로 보던 화면이 이긴다
+def t14_last_screen_wins():
+    c = new_ctx()
+    c.eval(r"""
+    window.onload();
+    state.level = 12; state.fame = 6000; state.stamina = 100; state.money = 500000;
+    startMpElection();
+    window.answerMpCampaign(4.2, '');
+    nextDay();                       // 유세 중 하루마감 → 아침 퀴즈 화면
+    assert(state.election.step === 1, 'campaign progress kept');
+    assert(!!state.quiz && state.screen === 'quiz', 'quiz is the screen on show');
+    window.__keepQuiz = stage();
+    __runTimers();
+    """)
+    kept_quiz = c.eval('window.__keepQuiz')
+    save = c.eval("localStorage.getItem('proReporterSave.v1')")
+
+    c2 = new_ctx(save)
+    c2.eval('var __keepQuiz = ' + json.dumps(kept_quiz) + ';')
+    c2.eval(r"""
+    window.onload();
+    assert(document.getElementById('save-modal').innerHTML.indexOf('아침 퀴즈 대기 중') >= 0, 'modal shows the quiz, not the campaign');
+    resumeSavedGame();
+    assert(stage() === __keepQuiz, 'quiz restored on top');
+    window.answerDailyQuiz(false, '해설');
+    assert(state.quiz === null && state.screen === null, 'quiz screen cleared');
+    assert(state.election && state.election.step === 1, 'campaign still pending behind');
+    __runTimers();
+    """)
+    save2 = c2.eval("localStorage.getItem('proReporterSave.v1')")
+    assert json.loads(save2)['state']['screen'] is None
+
+    c3 = new_ctx(save2)
+    c3.eval(r"""
+    window.onload();
+    assert(document.getElementById('save-modal').innerHTML.indexOf('유세 2/3단계 진행 중') >= 0, 'campaign offered again after quiz');
+    resumeSavedGame();
+    assert(state.election.step === 1 && stage().indexOf('2단계') >= 0, 'campaign screen restored');
+    """)
+
+
+check('마지막으로 보던 화면 우선 복원', t14_last_screen_wins)
+
 print('RESULT:', 'FAIL' if fail else 'OK')
 sys.exit(1 if fail else 0)

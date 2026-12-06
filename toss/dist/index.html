@@ -275,7 +275,8 @@
                 usedHistIdx: [],
                 usedBroadcastIdx: { youtube: [], lecture: [], tv: [] },
                 election: null,     // 진행 중인 선출·임기 흐름 (없으면 null)
-                quiz: null          // 아침 퀴즈 대기 (뽑힌 문항 인덱스)
+                quiz: null,         // 아침 퀴즈 대기 (뽑힌 문항 인덱스)
+                screen: null        // 마지막으로 보던 화면 ('election' | 'quiz')
             };
         }
 
@@ -1376,6 +1377,7 @@
                     step: 0, seed: newFlowSeed()
                 };
                 state.election = flow;
+                state.screen = 'election';
                 scheduleSave();
             }
 
@@ -1472,7 +1474,7 @@
 
             window.answerMpCampaign = (delta, dqReason) => {
                 if (dqReason) {
-                    state.election = null;
+                    clearFlow();
                     state.ageOffset += 1;
                     const pen = applyMistakePenalty(180, 120);
                     addLog(`🚨 <b>[명예 시민대표 후보직 박탈!]</b> ${dqReason} (명성 -${pen.finalFameLoss})`, "text-rose-400 font-bold");
@@ -1495,7 +1497,7 @@
                     scheduleSave();
                     renderMpCampaign();
                 } else {
-                    state.election = null;
+                    clearFlow();
                     if (voteShare >= winThreshold) {
                         state.mpTerms++;
                         state.mpLastTermFailed = false;
@@ -1526,7 +1528,7 @@
                 step: 0, score: 0, seed: newFlowSeed()
             };
             const flowSeed = flow.seed;
-            if (!resumeFlow) { state.election = flow; scheduleSave(); }
+            if (!resumeFlow) { state.election = flow; state.screen = 'election'; scheduleSave(); }
             let issues = [];
             withFlowSeed(flowSeed, function () {
 
@@ -1683,7 +1685,7 @@
             };
 
             function finishMpTerm(sc) {
-                state.election = null;
+                clearFlow();
                 state.ageOffset += 4;
                 if (sc === 4) {
                     state.mpLastTermFailed = false;
@@ -1735,6 +1737,7 @@
                     step: 0, seed: newFlowSeed()
                 };
                 state.election = flow;
+                state.screen = 'election';
                 scheduleSave();
             }
 
@@ -1810,7 +1813,7 @@
 
             window.answerPresCampaign = (delta, isIllegal) => {
                 if (isIllegal) {
-                    state.election = null;
+                    clearFlow();
                     triggerEnding('bad_illegal');
                     return;
                 }
@@ -1823,7 +1826,7 @@
                     scheduleSave();
                     renderPresCampaign();
                 } else {
-                    state.election = null;
+                    clearFlow();
                     if (presVote >= 50.0) {
                         state.mpLastTermFailed = false;
                         addLog(`🛡️ <b>[안전국장 선출!]</b> 최종 득표율 <b>${presVote.toFixed(1)}%</b>로 도시안전위원회 본부에 입성합니다!`, "text-amber-300 font-bold");
@@ -1843,7 +1846,7 @@
                 step: 0, seed: newFlowSeed()
             };
             const flowSeed = flow.seed;
-            if (!resumeFlow) { state.election = flow; scheduleSave(); }
+            if (!resumeFlow) { state.election = flow; state.screen = 'election'; scheduleSave(); }
             let approval = flow.approval;
             let yearIdx = flow.step;
 
@@ -1913,14 +1916,14 @@
 
             window.answerPres = (delta, isImpeach) => {
                 if (isImpeach) {
-                    state.election = null;
+                    clearFlow();
                     triggerEnding('bad_impeach_coup');
                     return;
                 }
                 approval = Math.max(0, Math.min(100, approval + delta));
                 state.ageOffset += 1;
                 if (approval < 30) {
-                    state.election = null;
+                    clearFlow();
                     triggerEnding('bad_impeach', approval);
                     return;
                 }
@@ -1932,7 +1935,7 @@
                     scheduleSave();
                     renderPresStep();
                 } else {
-                    state.election = null;
+                    clearFlow();
                     if (approval >= 75) triggerEnding('true_president_legend', approval);
                     else triggerEnding('true_president', approval);
                 }
@@ -2072,6 +2075,7 @@
             if (!quiz) { renderIdleScreen(); return; }
             const ord = quizOrder(quiz, order);
             state.quiz = { idx: idx, order: ord };
+            state.screen = 'quiz';
             saveGame();
             const opts = ord.map(function (i) { return quiz.opts[i]; });
 
@@ -2087,6 +2091,7 @@
 
             window.answerDailyQuiz = (ok, note) => {
                 state.quiz = null;
+                if (state.screen === 'quiz') state.screen = null;
                 if (ok) {
                     const exp = gainExp(35);
                     state.fame += 15;
@@ -2186,6 +2191,7 @@
         function triggerEnding(type, finalVal = 0) {
             state.election = null;
             state.quiz = null;
+            state.screen = null;
             state.gameEnded = true;
             state.endingType = type;
             state.endingVal = finalVal;
@@ -2280,6 +2286,12 @@
         function intArray(v) {
             if (!Array.isArray(v)) return [];
             return v.filter(x => typeof x === 'number' && isFinite(x)).map(x => Math.floor(x));
+        }
+
+        // 흐름을 끝내거나 중단하고 화면 표시도 함께 내린다
+        function clearFlow() {
+            state.election = null;
+            if (state.screen === 'election') state.screen = null;
         }
 
         // 진행 중이던 선출·임기 흐름: 알 수 없는 종류·범위 밖 값이면 null(그냥 시작 화면)
@@ -2380,6 +2392,11 @@
             s.usedBroadcastIdx = { youtube: intArray(b.youtube), lecture: intArray(b.lecture), tv: intArray(b.tv) };
             s.election = normalizeElectionFlow(raw.election);
             s.quiz = normalizeQuiz(raw.quiz);
+            s.screen = null;
+            if (raw.screen === 'election' && s.election) s.screen = 'election';
+            else if (raw.screen === 'quiz' && s.quiz) s.screen = 'quiz';
+            else if (s.quiz) s.screen = 'quiz';            // 화면 표시가 없는 예전 저장본 보정
+            else if (s.election) s.screen = 'election';
             return s;
         }
 
@@ -2587,6 +2604,7 @@
         // 이어하기 모달에 보여줄 "어디서 멈췄는지" — 실제 복원 지점과 같은 기준으로 쓴다
         function progressSummaryText() {
             const e = state.election;
+            if (state.quiz && (state.screen === 'quiz' || !e)) return '🌅 DAY ' + state.day + ' 아침 퀴즈 대기 중';
             if (e && FLOW_STAGES[e.kind]) {
                 const at = (e.step + 1) + '/' + FLOW_STAGES[e.kind];
                 if (e.kind === 'mpCampaign') return '🗳️ ' + e.term + '선 유세 ' + at + '단계 진행 중';
@@ -2601,18 +2619,22 @@
         // 저장본에 진행 중이던 화면이 있으면 그 지점부터 다시 연다
         function resumeInProgress() {
             const flow = state.election;
+            const quiz = state.quiz;
+            const quizOnScreen = quiz && DAILY_QUIZZES[quiz.idx] && (state.screen === 'quiz' || !flow);
             try {
+                if (quizOnScreen) { showMorningQuiz(quiz.idx, quiz.order); return true; }
                 if (flow && flow.kind === 'mpCampaign') { startMpElection(flow); return true; }
                 if (flow && flow.kind === 'mpTerm') { startMpTerm(flow.term, flow.vote, flow); return true; }
                 if (flow && flow.kind === 'presCampaign') { startPresidentialElection(flow); return true; }
                 if (flow && flow.kind === 'presTerm') { startPresidentialTerm(flow.vote, flow); return true; }
-                if (state.quiz && DAILY_QUIZZES[state.quiz.idx]) { showMorningQuiz(state.quiz.idx, state.quiz.order); return true; }
+                if (quiz && DAILY_QUIZZES[quiz.idx]) { showMorningQuiz(quiz.idx, quiz.order); return true; }
             } catch (e) {
                 state.election = null;
                 state.quiz = null;
+                state.screen = null;
                 return false;
             }
-            state.election = null;
+            clearFlow();
             return false;
         }
 

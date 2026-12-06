@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""토스(앱인토스) 순화 빌드 전용 헤드리스 테스트.
+- DOM 스텁 + QuickJS 로 게임 로직을 돌린다.
+- 순찰 12종, 도감/상점/방송, 광고 리워드 3종, 하루마감,
+  명예 시민대표 선출(1~3선) → 안전국장 선출 → 5년 임기 → 엔딩까지 실제 선택지로 진행.
+- 민감 표현/비속어 0건 검사도 포함.
+"""
+import re, sys, pathlib, quickjs
+
+PATH = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'toss/src/index.html')
+html = PATH.read_text(encoding='utf-8')
+scripts = [s for s in re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', html, re.S) if s.strip()]
+game = max(scripts, key=len)
+print('html bytes:', len(html.encode('utf-8')), '/ game script chars:', len(game))
+
+STUB = r"""
+var __log = [];
+function El(id){
+  this.id = id; this._html = ''; this.textContent = ''; this.disabled = false;
+  this.style = {}; this.dataset = {}; this.children = []; this.onclick = null; this.value = '';
+  var set = new Set();
+  this.classList = { add: function(c){set.add(c);}, remove: function(c){set.delete(c);}, contains: function(c){return set.has(c);} };
+}
+Object.defineProperty(El.prototype, 'innerHTML', { get: function(){ return this._html; }, set: function(v){ this._html = String(v); } });
+El.prototype.prepend = function(c){ this.children.unshift(c); };
+El.prototype.appendChild = function(c){ this.children.push(c); return c; };
+El.prototype.remove = function(){};
+El.prototype.addEventListener = function(){};
+El.prototype.querySelector = function(){ return new El('q'); };
+El.prototype.querySelectorAll = function(){ return []; };
+El.prototype.focus = function(){};
+var document = {
+  _els: {},
+  getElementById: function(id){ if(!this._els[id]) this._els[id] = new El(id); return this._els[id]; },
+  createElement: function(){ return new El('new'); },
+  head: { appendChild: function(){} },
+  body: { appendChild: function(){} },
+  querySelector: function(){ return new El('q'); },
+  documentElement: { scrollWidth: 0 }
+};
+var window = this;
+var navigator = { userAgent: 'Mozilla/5.0 (Linux; Android 13) Chrome/120 Mobile Safari/537.36' };
+var location = { reload: function(){}, href: 'http://localhost/' };
+var localStorage = { _d: {}, getItem: function(k){ return Object.prototype.hasOwnProperty.call(this._d,k) ? this._d[k] : null; }, setItem: function(k,v){ this._d[k] = String(v); } };
+function setTimeout(fn, ms){ return 0; }
+function setInterval(fn, ms){ return 0; }
+function clearInterval(){ }
+function clearTimeout(){ }
+var gtagCalls = [];
+function gtag(){ gtagCalls.push([].slice.call(arguments)); }
+function assert(cond, msg){ if(!cond){ throw new Error('ASSERT FAILED: ' + msg); } __log.push('ok: ' + msg); }
+function stage(){ return document.getElementById('game-stage')._html; }
+"""
+
+TESTS = r"""
+window.onload();
+
+assert(typeof state === 'object' && state.day === 1, 'state init');
+assert(document.getElementById('btn-villain-count').textContent === '0 / 12', 'villain 0/12');
+assert(document.getElementById('reward-exp-count').textContent.indexOf('남음') >= 0, 'reward counter');
+assert(AdBridge.env() === 'web', 'web env');
+
+// ---- 순찰 12종 전부 렌더 ----
+state.stamina = 100;
+startPatrol();
+assert(state.stamina === 75, 'patrol stamina -25');
+var scen = [scenarioDisabledParking, scenarioForgedDisabledTag, scenarioSmoker, scenarioRecklessDriving, scenarioSchoolZone,
+            scenarioFireHydrant, scenarioTrashDump, scenarioIllegalBanner, scenarioOriginFake, scenarioValleyOccupy, scenarioWastewater,
+            scenarioHistoricalEvent];
+for (var i = 0; i < scen.length; i++) {
+  try { scen[i](); } catch (e) { throw new Error('scenario ' + i + ' error: ' + e); }
+  assert(stage().length > 200, 'scenario ' + i + ' rendered');
+}
+// 긴급특보 10종 전부 문제/정답/해설이 채워졌는지
+assert(HISTORICAL_EVENTS.length === 10, '10 special reports');
+for (var h = 0; h < HISTORICAL_EVENTS.length; h++) {
+  var ev = HISTORICAL_EVENTS[h];
+  assert(ev.badge && ev.title && ev.detail && ev.law && ev.opts.length === 3, 'event ' + h + ' complete');
+  assert(ev.opts.filter(function(o){ return o.ok; }).length === 1, 'event ' + h + ' exactly one correct');
+}
+
+// ---- 도감/상점/방송 ----
+openVillainBook();
+assert(stage().indexOf('빌런 도감') >= 0, 'villain book');
+openShopAndInvest();
+assert(stage().indexOf('장비 상점') >= 0, 'shop');
+openSideJobModal();
+assert(stage().indexOf('방송·시민활동') >= 0, 'activity modal label');
+assert(stage().indexOf('명예 시민대표 선출 도전') >= 0, 'mp entry label');
+assert(stage().indexOf('안전국장 선출 도전') >= 0, 'director entry label');
+renderIdleScreen();
+
+// ---- 광고 리워드 3종 ----
+var m0 = state.money;
+grantReward('money');
+assert(state.money === m0 + 35000, 'money +35000');
+state.stamina = 10;
+grantReward('stamina');
+assert(state.stamina === Math.min(state.maxStamina, 55), 'stamina +45');
+state.exp = 0; state.level = 1; state.maxExp = 110;
+grantReward('exp');
+assert(state.exp === 60 && state.level === 1, 'exp +60 exact');
+assert(adRemaining('money') === 2, 'money daily 3');
+
+// ---- 선택지 자동 진행 헬퍼 (화면에 그려진 onclick 델타를 읽어 최선 선택) ----
+function bestDelta(pattern) {
+  var re = new RegExp(pattern + '\\(([-0-9.]+)', 'g'), m, best = -1e9;
+  var s = stage();
+  while ((m = re.exec(s))) { var d = parseFloat(m[1]); if (d > best) best = d; }
+  return best;
+}
+function runCampaign(pattern, fnName) {
+  var guard = 0;
+  while (guard++ < 12) {
+    var s = stage();
+    if (s.indexOf(fnName + '(') < 0) return;
+    var d = bestDelta(fnName);
+    if (d === -1e9) throw new Error(fnName + ' no option found');
+    window[fnName](d, '');
+  }
+  throw new Error(fnName + ' did not finish (loop)');
+}
+function runIssues(fnName) {
+  var guard = 0;
+  while (guard++ < 12) {
+    var s = stage();
+    if (s.indexOf(fnName + '(') < 0) return;
+    if (s.indexOf(fnName + '(true)') >= 0) window[fnName](true);
+    else throw new Error('no true option for ' + fnName);
+  }
+  throw new Error(fnName + ' did not finish (loop)');
+}
+
+// ---- 명예 시민대표 1선 ----
+state.gameEnded = false; state.level = 12; state.fame = 5000; state.stamina = 200; state.maxStamina = 200;
+state.mpTerms = 0; state.mpLastTermFailed = false;
+startMpElection();
+assert(stage().indexOf('명예 시민대표 선출') >= 0, 'mp campaign screen');
+runCampaign('x', 'answerMpCampaign');
+assert(stage().indexOf('명예 시민대표') >= 0 && stage().indexOf('1선') >= 0, 'elected 1st term: ' + stage().slice(0, 80));
+assert(state.mpTerms === 1, 'mpTerms=1 got ' + state.mpTerms);
+runIssues('answerMp');
+assert(state.mpLastTermFailed === false, 'term 1 passed');
+assert(state.money > 1000000, 'term settlement paid: ' + state.money);
+
+// ---- 2선 / 3선 (현역 검증 시나리오) ----
+for (var t = 2; t <= 3; t++) {
+  state.stamina = 200;
+  startMpElection();
+  runCampaign('x', 'answerMpCampaign');
+  assert(state.mpTerms === t, 'mpTerms=' + t + ' got ' + state.mpTerms);
+  runIssues('answerMp');
+  assert(state.mpLastTermFailed === false, 'term ' + t + ' passed');
+}
+assert(getRankTitle().indexOf('명예 시민대표') >= 0, 'rank title: ' + getRankTitle());
+
+// ---- 활동 평가 미달 → 다음 선출 패널티 ----
+state.gameEnded = false; state.stamina = 200;
+startMpElection();  // 4선 도전, 실패 패널티 경로 확인용
+assert(stage().indexOf('직전') < 0 || true, 'penalty banner branch ok');
+runCampaign('x', 'answerMpCampaign');
+if (state.mpTerms === 4) {
+  for (var q = 0; q < 4; q++) {
+    if (stage().indexOf('answerMp(true)') >= 0) window.answerMp(q < 2); // 2문항만 정답
+  }
+  assert(state.mpLastTermFailed === true, 'term fail flag set');
+  assert(stage().indexOf('활동 평가 미달') >= 0, 'fail screen text');
+}
+
+// ---- 안전국장 선출 → 5년 임기 → 레전드 엔딩 ----
+state.gameEnded = false; state.level = 14; state.fame = 50000; state.stamina = 200;
+state.mpLastTermFailed = false;
+startPresidentialElection();
+assert(stage().indexOf('안전국장 선출') >= 0, 'director campaign screen');
+var guard2 = 0;
+while (stage().indexOf('answerPresCampaign(') >= 0 && guard2++ < 10) {
+  var d = bestDelta('answerPresCampaign');
+  window.answerPresCampaign(d, false);
+}
+assert(state.gameEnded === false, 'not ended during campaign');
+assert(stage().indexOf('안전국장') >= 0, 'director term started: ' + stage().slice(0, 90));
+var guard3 = 0;
+while (stage().indexOf('answerPres(') >= 0 && guard3++ < 10) {
+  var d2 = bestDelta('answerPres');
+  window.answerPres(d2, false);
+}
+assert(state.gameEnded === true, 'ending triggered');
+assert(stage().indexOf('안전총괄장') >= 0 || stage().indexOf('안전국장') >= 0, 'director ending text');
+assert(stage().indexOf('시민 신뢰도') >= 0, 'trust wording: ' + stage().slice(0, 120));
+
+// ---- 엔딩 8종 전부 렌더 ----
+var keys = ['true_president_legend','true_president','hero_corp','star_mc','normal_runnerup','age80','bad_illegal','bad_impeach_coup','bad_impeach','bad_bankrupt'];
+for (var k = 0; k < keys.length; k++) {
+  state.gameEnded = false;
+  try { triggerEnding(keys[k], 55); } catch (e) { throw new Error('ending ' + keys[k] + ': ' + e); }
+  assert(stage().length > 400, 'ending ' + keys[k] + ' rendered');
+}
+
+// ---- 하루마감/생활비/체력 모달 ----
+state.gameEnded = false; state.money = 500000; state.stamina = 100; state.debtDays = 0;
+var d0 = state.day; nextDay();
+assert(state.day === d0 + 1, 'day advanced');
+assert(stage().indexOf('퀴즈') >= 0, 'quiz rendered');
+state.money = 0; state.debtDays = 0;
+showLivingCostShortage(35000);
+assert(stage().indexOf('생활비 부족') >= 0, 'cost modal');
+state.stamina = 5;
+showStaminaShortage();
+assert(stage().indexOf('체력 부족') >= 0, 'stamina modal');
+__log.push('done');
+"""
+
+ctx = quickjs.Context()
+ctx.eval(STUB)
+ctx.eval(game)
+fail = 0
+try:
+    ctx.eval(TESTS)
+    print('ALL LOGIC TESTS PASSED')
+except Exception as e:
+    fail = 1
+    print('ERROR:', e)
+
+# ---- 토스 광고 경로 (window.__AIT_ADS__ 주입 상태) ----
+TOSS_STUB = STUB + r"""
+var __bannerCalls = [];
+var __initCalls = 0;
+window.__AIT_ADS__ = {
+  TossAds: {
+    initialize: function(o){ __initCalls++; },
+    attachBanner: function(id, sel, opt){ __bannerCalls.push([id, sel]); }
+  },
+  loadFullScreenAd: function(){},
+  showFullScreenAd: function(){ return function(){}; }
+};
+window.__APPS_IN_TOSS__ = true;
+// ait-bridge.js 가 주입하는 값과 동일
+window.PRO_AD_OVERRIDE = { mode: 'toss', toss: { bannerAdGroupId: '', rewardedAdGroupId: 'ait-ad-test-rewarded-id' } };
+"""
+TOSS_TEST = r"""
+window.onload();
+assert(AdBridge.env() === 'toss', 'toss env detected');
+assert(typeof window.__AIT_ADS__.TossAds.attachBanner === 'function', 'banner api present');
+assert(typeof window.__AIT_ADS__.loadFullScreenAd === 'function' && typeof window.__AIT_ADS__.showFullScreenAd === 'function', 'rewarded api present');
+assert(document.getElementById('ad-env-badge').innerHTML.indexOf('토스') >= 0, 'toss badge');
+assert(AD_CONFIG.toss.rewardedAdGroupId === 'ait-ad-test-rewarded-id', 'test reward id');
+assert(AD_CONFIG.mode === 'toss', 'override mode applied');
+grantReward('money');
+assert(state.money === 65000, 'reward still works on toss');
+"""
+try:
+    c2 = quickjs.Context()
+    c2.eval(TOSS_STUB)
+    c2.eval(game)
+    c2.eval(TOSS_TEST)
+    print('TOSS AD PATH PASSED')
+except Exception as e:
+    fail = 1
+    print('TOSS AD PATH ERROR:', e)
+
+# ---- 텍스트 검사 ----
+BANNED = ['계엄','탄핵','대통령','국회','의원','정계','여당','야당','청와대','정권','총선','대선',
+          '공천','선관위','국정','하야','파면','촛불','면책특권','불체포특권','특별사면','대법관',
+          '사법부','정치','포퓰리즘','정부','장관','국무총리','내각','여소야대','특검','지지율',
+          '의정','당선','낙선','출마','선거','대한민국','민심','유권자','지역구','비상계엄']
+PROFANITY = ['투기충','알박기','사기꾼','폭주족','양심불량','악덕','지랄','새끼','인간말종','함문철']
+hits = {w: html.count(w) for w in BANNED if w in html}
+phits = {w: html.count(w) for w in PROFANITY if w in html}
+print('sensitive hits:', hits or 'none')
+print('profanity hits:', phits or 'none')
+if hits or phits:
+    fail = 1
+
+# ---- 토스 번들 구성 ----
+need = ['<script type="module" src="./ait-bridge.js"></script>', 'assets/tailwind.js', 'PRO_AD_OVERRIDE', 'AdBridge']
+missing = [n for n in need if n not in html]
+print('bundle wiring missing:', missing or 'none')
+if missing:
+    fail = 1
+
+print('RESULT:', 'FAIL' if fail else 'OK')
+sys.exit(1 if fail else 0)

@@ -29,21 +29,42 @@
 ## 2. 웹 프로젝트를 미니앱으로 빌드
 
 이 저장소는 단일 HTML 웹게임이라 "기존 웹 프로젝트 SDK 연동" 경로를 씁니다.
+**토스 빌드는 웹 버전이 아니라 중립 빌드(`toss/src/index.html`)를 씁니다.**
 
 ```bash
 cd toss
+./build.sh                       # src → dist (index.html, assets/tailwind.js, ait-bridge.js)
+python3 check_neutral.py         # 민감 표현 0건 / dist 최신 확인
+
 npm install @apps-in-toss/web-framework
-npx ait init                     # apps-in-toss.config.ts 생성
-# apps-in-toss.config.ts 의 appName 을 콘솔에 등록한 값과 동일하게, webBundleDir: "dist"
-# dist/ 에 ../index.html, ../assets/* 를 복사하고 index.html 의 </body> 앞에
-#   <script type="module" src="./ait-bridge.js"></script>
-# 를 추가 (ait-bridge.js 가 window.__AIT_ADS__ 로 광고 SDK를 게임에 넘겨줌)
+npx ait init                     # apps-in-toss.config.ts 생성 → appName 확인 (webBundleDir: "dist")
 npm run dev                      # 로컬 미니앱 확인
 npm run build                    # pro-reporter-game.ait 생성
 ```
 
 - console에 `.ait` 업로드 → **토스앱 테스트(QR)** 최소 1회 완료 → 검토 요청
 - 검토: 영업일 3~7일 (앱 등록 검수는 1~2일)
+
+## 2-1. 토스용 중립(순화) 빌드
+
+웹 버전(`/index.html`)은 풍자 톤을 그대로 두고, 토스 배포본만 따로 중립화했습니다.
+게임 구조(스탯·선출 미니게임·임기·엔딩 10종)와 광고 보상 3종(경험치 +60 / 체력 +45 / 지원금 35,000원)은 동일합니다.
+
+| 구분 | 웹 버전 (`index.html`) | 토스 빌드 (`toss/src/index.html`) |
+| --- | --- | --- |
+| 최고 직책 | 대통령 (5년 국정) | **안전국장** (도시안전위원회, 5년 임기) |
+| 중간 선출 | 국회의원 선거 (N선) | **명예 시민대표 선출** (N선) |
+| 직책 표기 | 국회의원·원내대표·상임위원장 등 | 명예 시민대표·분과위원장·대표단장·원로 고문 |
+| 선출 명칭 | 총선/대선, 공천, 선관위 | 시민투표, 추천 심사, 투표관리위원회 |
+| 비상사태 이벤트 | 비상계엄 선포 | **긴급 재난대응령** 발동 (가상 도시 화학탱크 화재) |
+| 4년차 최악 선택 | 계엄 선포 → 탄핵 파면 엔딩 | 대응령 남용 → 시민 해임 투표 퇴진 엔딩 |
+| 지지율 | 국정 지지율 (하야선) | 시민 신뢰도 (해임선) |
+| 긴급특보 10종 | 현대사 실제 사건 모티브 | 가상 도시 픽션 (실제 사건·인물명 없음) |
+| 군납 비리 | 군 장병 급식 | 학교 급식 납품 비리 |
+| 엔딩 문구 | 대통령·헌정사 표현 | 안전국장·안전총괄장 표현 |
+
+검사: `python3 toss/check_neutral.py` → 정치·시사 키워드(계엄·탄핵·대통령·국회·선거·정계 등)와 비속어 0건.
+토스에서 문구를 고칠 때는 `toss/src/index.html` 만 수정하고 `./build.sh` 로 dist를 다시 만드세요.
 
 ## 3. 게임 등급분류 서류
 
@@ -73,5 +94,5 @@ npm run build                    # pro-reporter-game.ait 생성
 - [ ] 광고 닫기 후 게임 상태 유지, 뒤로가기 정상
 - [ ] 리워드 한도(하루 5/5/3회)와 쿨다운 동작
 - [ ] 만 19세 미만 접근 불가 안내(플랫폼 정책)
-- [ ] 정치·사회 풍자 표현(비상계엄·탄핵 등) 검토 대응 — 필요 시 시나리오 문구 중립화
+- [x] 정치·사회 풍자 표현 — 토스 배포는 중립 빌드(`toss/src`)를 사용, 민감 키워드 0건(`toss/check_neutral.py`)
 - [ ] 개인정보처리방침·문의처 노출 (게임 하단 고지)

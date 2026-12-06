@@ -6,6 +6,7 @@
 토스 앱인토스(리워드 광고) 양쪽 배포를 전제로 광고 어댑터가 분리돼 있습니다.
 
 - 라이브(웹): https://mkkplus1-star.github.io/pro-reporter-game/
+- 토스 앱인토스 배포본: 정치 풍자 표현을 가상 설정으로 중립화한 별도 빌드입니다. `toss/README.md` 참고 (`toss/src/index.html` → `./build.sh` → `dist/`)
 - 원본 제작: Gemini로 만든 단일 HTML → 이 저장소에서 순화·광고 연동 개편
 
 ## 게임 구성

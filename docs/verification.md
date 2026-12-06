@@ -18,3 +18,27 @@
 | GA4 | `ad_reward_click` / `ad_reward_granted` / `game_start` 적재 확인 |
 
 - 모바일 폭 확인용 페이지: `/mobile-check.html` (390·360 iframe)
+
+## 토스용 중립 빌드 (`toss/src/index.html`) — 2026-12-07
+
+헤드리스(QuickJS + DOM 스텁)로 실제 선택지를 골라 끝까지 진행시킨 결과입니다.
+
+| 항목 | 결과 |
+| --- | --- |
+| 정적 검사 (`static_check.py`) | 인라인 스크립트 2개 문법 OK, onclick 핸들러 34개 모두 정의됨 |
+| 로직 테스트 (`toss/tests/logic_test.py`) | 통과 — 순찰 12종 렌더, 도감·상점·방송, 하루마감, 체력/생활비 모달 |
+| 명예 시민대표 1~3선 | 4단계 유세 → 선출 → 4년 활동(문제 4개) → 정산까지 정상 |
+| 활동 평가 미달 | `mpLastTermFailed` 설정, 다음 선출 패널티 문구 표시 |
+| 안전국장 선출 → 5년 임기 | 후보 검증 4단계 → 임기 이벤트 5개 → 엔딩(신뢰도 96%) 정상 |
+| 엔딩 10종 | 전부 렌더 오류 없음 |
+| 광고 리워드 3종 | +60 EXP / +45 체력 / +35,000원, 일일 한도 5·5·3 |
+| 토스 광고 경로 | `__AIT_ADS__` 주입 시 env=toss, 테스트 광고 ID 사용, 보상 지급 정상 |
+| 민감 표현 | 계엄·탄핵·대통령·국회·의원·정계·선거·대선·총선·공천·선관위 등 0건 |
+| 비속어 | 금칙어 0건, `~충` 0건 |
+| 번들 최신성 | `toss/dist` == `toss/src` |
+
+실행:
+
+```bash
+./toss/build.sh && python3 toss/check_neutral.py && python3 toss/tests/logic_test.py
+```

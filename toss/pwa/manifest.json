@@ -1,0 +1,66 @@
+{
+  "id": "./",
+  "name": "프로신고러 키우기",
+  "short_name": "프로신고러",
+  "description": "불법 주정차·꽁초 투기·원산지 둔갑 빌런을 잡으며 백수에서 도시안전위원회 안전국장까지 키우는 법령 퀴즈 생활 시뮬레이션 게임.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#020617",
+  "theme_color": "#0f172a",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "./screenshots/main-636x1048.png",
+      "sizes": "636x1048",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "순찰 나가기 전 동네 백수 파파라치 화면"
+    },
+    {
+      "src": "./screenshots/patrol-636x1048.png",
+      "sizes": "636x1048",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "순찰·채증 단계"
+    },
+    {
+      "src": "./screenshots/villain-636x1048.png",
+      "sizes": "636x1048",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "빌런도감"
+    }
+  ],
+  "prefer_related_applications": false
+}

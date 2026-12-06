@@ -9,7 +9,7 @@
 3) 앱인토스 번들 연결(ait-bridge.js, tailwind.js, AdBridge)이 살아 있는지
 를 확인합니다. 하나라도 어긋나면 종료코드 1.
 """
-import pathlib, sys
+import pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
 SRC = ROOT / 'src/index.html'
@@ -61,11 +61,27 @@ def main():
             print('  누락:', missing)
             fail = 1
 
-    if SRC.read_bytes() != DIST.read_bytes():
+    # dist 에는 build.sh 가 넣는 PWA 배선 블록(manifest 링크·서비스 워커 등록)이 더 있다.
+    # 그 두 블록만 걷어내고 나머지가 같아야 '번들 최신'이다.
+    dist_text = re.sub(r'<!-- PWA-STORE-HEAD:BEGIN.*?PWA-STORE-HEAD:END -->\n', '',
+                       DIST.read_text(encoding='utf-8'), flags=re.S)
+    dist_text = re.sub(r'[ \t]*<!-- PWA-STORE:BEGIN.*?PWA-STORE:END -->\n', '', dist_text, flags=re.S)
+    if SRC.read_text(encoding='utf-8') != dist_text:
         print('dist/index.html 이 src/index.html 과 다릅니다 → ./toss/build.sh 실행 필요')
         fail = 1
     else:
-        print('dist == src (번들 최신)')
+        print('dist == src (번들 최신, PWA 배선 제외)')
+
+    # PWA(MS 스토어) 자산이 dist 에 함께 배포되는지
+    pwa_missing = [str(p.relative_to(ROOT)) for p in (
+        ROOT / 'dist/manifest.json', ROOT / 'dist/sw.js',
+        ROOT / 'dist/icons/icon-192.png', ROOT / 'dist/icons/icon-512.png',
+        ROOT / 'dist/icons/icon-maskable-512.png') if not p.exists()]
+    if pwa_missing:
+        print('dist PWA 자산 누락:', pwa_missing)
+        fail = 1
+    else:
+        print('dist PWA 자산 OK (manifest·sw.js·아이콘)')
 
     print('RESULT:', 'FAIL' if fail else 'OK')
     return fail

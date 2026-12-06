@@ -1,0 +1,77 @@
+# 앱인토스(Apps in Toss) 출시 체크리스트 — 프로신고러 키우기
+
+출처: 앱인토스 개발자센터(2026-12 확인)
+- 미니앱 등록: https://developers-apps-in-toss.toss.im/guide/operation/console-workspace
+- 기존 웹 프로젝트 SDK 연동: https://developers-apps-in-toss.toss.im/ai-vibe-coding/tutorials/webview
+- 인앱 광고(보상형): https://developers-apps-in-toss.toss.im/documentation/common/monetization/iaa/interstitial-rewarded-ad
+- 배너 SDK(TossAds): https://developers-apps-in-toss.toss.im/documentation/sdk/domains-api/ads/tossads
+- 인앱 광고 정책: https://developers-apps-in-toss.toss.im/guide/monetization/in-app-ad
+- 사업자 등록: https://developers-apps-in-toss.toss.im/guide/operation/register-business
+
+## 0. 먼저 알아야 할 제약
+
+| 항목 | 내용 |
+| --- | --- |
+| 사용 연령 | 앱인토스는 **만 19세 이상** 사용자만 제공 |
+| 게임 등급분류 | **필수**. 스토어(자체등급분류: 구글/애플/원스토어) 링크 또는 게임물관리위원회 등급분류증명서 PDF |
+| 사업자 | 출시는 비사업자도 가능. 단 **인앱 광고 수익 5,000원 초과 시** 사업자·정산 정보 등록 필요(도달 시 5영업일 유예) |
+| 광고 시작 조건 | **자연 유입 방문자 누적 500명** 이상이면 콘솔에서 인앱 광고 시작(12/26부터 적용, 게임 예외는 2027-01-03 폐지) |
+| 광고 정책 | 앱인토스 인앱 광고는 **Google AdMob 정책**을 따름 |
+| 번들 크기 | `.ait` 압축 해제 기준 100MB 이하 |
+
+## 1. 콘솔 가입 · 앱 등록
+
+1. https://apps-in-toss.toss.im 접속 → 토스 비즈니스 계정으로 회원가입 (만 19세 이상 + 본인 명의 토스 앱 로그인 필요)
+2. 워크스페이스 생성 (사업자당 1개, 이름은 고유)
+3. 앱 등록: 앱 이름 `프로신고러 키우기`, **appName**(예: `pro-reporter-game`, 한 번 정하면 변경 불가), **앱 유형: 게임**
+4. 카테고리 선택(게임 장르), 고객문의 이메일, 검색 키워드, 썸네일, 게임 설명 입력
+
+## 2. 웹 프로젝트를 미니앱으로 빌드
+
+이 저장소는 단일 HTML 웹게임이라 "기존 웹 프로젝트 SDK 연동" 경로를 씁니다.
+
+```bash
+cd toss
+npm install @apps-in-toss/web-framework
+npx ait init                     # apps-in-toss.config.ts 생성
+# apps-in-toss.config.ts 의 appName 을 콘솔에 등록한 값과 동일하게, webBundleDir: "dist"
+# dist/ 에 ../index.html, ../assets/* 를 복사하고 index.html 의 </body> 앞에
+#   <script type="module" src="./ait-bridge.js"></script>
+# 를 추가 (ait-bridge.js 가 window.__AIT_ADS__ 로 광고 SDK를 게임에 넘겨줌)
+npm run dev                      # 로컬 미니앱 확인
+npm run build                    # pro-reporter-game.ait 생성
+```
+
+- console에 `.ait` 업로드 → **토스앱 테스트(QR)** 최소 1회 완료 → 검토 요청
+- 검토: 영업일 3~7일 (앱 등록 검수는 1~2일)
+
+## 3. 게임 등급분류 서류
+
+자체등급분류(스토어 출시)를 받은 경우 콘솔에서 아래를 입력해야 합니다.
+
+- 게임 등급 정보: 스토어 링크(앱스토어/구글플레이/원스토어/Microsoft Store) + 기본 정보(사업자 또는 개인 정보)
+- 자체등급분류 게임물 정보: 게임물관리위원회 "자체등급분류 게임물 조회"에서 조회한 등록자명·자체등급분류사업자명·등급분류일자·등급분류번호·이용등급·내용정보
+- 대표자 인감/사인 이미지, 플레이 화면 2장(자체등급분류본) + 2장(앱인토스본)
+- 스토어 출시 없이 게임물위원회 심의를 받은 경우: 등급분류증명서 PDF
+
+> 현재 이 게임은 스토어 등급분류 이력이 없으므로, **구글플레이(또는 원스토어)에 먼저 등급분류 후** 그 정보를 입력하거나 게임물위원회 심의를 받아야 합니다.
+
+## 4. 광고 연동 (이미 코드에 반영됨)
+
+1. 콘솔 → 인앱 광고 → 광고 그룹 생성
+   - 배너: `메인_배너`, 리워드: `보상_경험치` 등 유형+위치로 이름 지정
+   - 리워드 광고는 **보상 이름·수량**(예: 경험치 60)을 실제 지급값과 동일하게 입력
+2. 발급된 `adGroupId`를 `toss/ait-bridge.js`의 `PRO_AD_OVERRIDE`에 넣고 배포
+3. 개발 중에는 테스트 ID 사용: `ait-ad-test-rewarded-id`, `ait-ad-test-banner-id`
+   (실제 ID로 테스트하면 정책 위반)
+4. 리워드는 반드시 `userEarnedReward` 이벤트에서만 지급 (게임 코드 반영됨). `dismissed`만으로 지급 금지.
+5. 자연 유입 500명 달성 전까지는 광고가 생성되지 않으므로, 게임은 광고 없이도 완결되게 동작해야 함(현재 코드: 광고 실패 시 안내만 하고 게임 진행 유지).
+
+## 5. 출시 전 자체 점검
+
+- [ ] 토스앱 5.241.0 이상에서 배너·리워드 광고 노출 확인 (구버전: `isSupported()` false → 안내)
+- [ ] 광고 닫기 후 게임 상태 유지, 뒤로가기 정상
+- [ ] 리워드 한도(하루 5/5/3회)와 쿨다운 동작
+- [ ] 만 19세 미만 접근 불가 안내(플랫폼 정책)
+- [ ] 정치·사회 풍자 표현(비상계엄·탄핵 등) 검토 대응 — 필요 시 시나리오 문구 중립화
+- [ ] 개인정보처리방침·문의처 노출 (게임 하단 고지)

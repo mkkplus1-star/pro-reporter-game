@@ -163,15 +163,23 @@
         <details>
             <summary class="text-slate-400 font-bold">개인정보·광고 안내 ▾</summary>
             <div class="space-y-1 pt-1">
-                <p>게임은 회원가입이나 서버 저장 없이 브라우저 안에서만 동작하며, 이름·전화번호 같은 개인정보를 수집하지 않습니다. 게임 진행 상황은 저장되지 않고 새로고침하면 초기화됩니다.</p>
+                <p>게임은 회원가입이나 서버 저장 없이 브라우저 안에서만 동작하며, 이름·전화번호 같은 개인정보를 수집하지 않습니다. 게임 진행 상황은 이 기기의 브라우저 저장소에만 자동 저장되며 서버로 전송되지 않습니다. 하단 '기록 삭제'로 언제든 지울 수 있습니다.</p>
                 <p>조회수·광고 클릭 통계를 위해 Google Analytics(GA4)가, 광고 노출을 위해 Google AdSense 또는 카카오 애드핏이 쿠키를 사용할 수 있습니다. 토스 앱인토스 환경에서는 앱인토스 인앱 광고 SDK가 사용됩니다.</p>
                 <p>문의: mkkplus1@gmail.com · 운영: 테크머니 노트</p>
             </div>
         </details>
+        <div class="flex items-center justify-between gap-2 pt-0.5">
+            <span id="save-state" class="text-[10px] text-slate-500">💾 진행 상황은 이 기기에 자동 저장됩니다</span>
+            <button onclick="openResetConfirm()" class="btn-game text-[10px] font-bold text-slate-400 border border-slate-700 rounded-lg px-2 py-1 hover:text-rose-300 hover:border-rose-500/50">🗑 기록 삭제</button>
+        </div>
     </footer>
 
     <!-- Tailwind Play 는 DOM 변경 시점에 클래스를 생성하므로, 동적 오버레이 클래스를 미리 등록해 둔다 -->
-    <div id="tw-class-seed" aria-hidden="true" class="hidden fixed inset-0 inset-x-0 bottom-24 top-auto z-50 w-full max-w-xs mx-auto bg-slate-900 bg-slate-950/90 bg-emerald-950/95 bg-emerald-500/60 border border-slate-700 border-slate-600 rounded-2xl p-5 py-3 px-4 shadow-2xl backdrop-blur-sm flex items-center justify-center text-center pointer-events-none mt-0.5 text-[10px] text-[11px] font-black font-bold underline text-slate-500 text-slate-300 text-emerald-300 text-amber-300 h-1.5 h-14 bg-slate-800 bg-amber-400 rounded-full overflow-hidden animate-float truncate"></div>
+    <div id="tw-class-seed" aria-hidden="true" class="hidden fixed inset-0 inset-x-0 bottom-24 top-auto z-50 z-[60] w-full max-w-xs mx-auto bg-slate-900 bg-slate-950/90 bg-emerald-950/95 bg-emerald-500/60 border border-slate-700 border-slate-600 rounded-2xl p-5 py-3 px-4 shadow-2xl backdrop-blur-sm flex items-center justify-center text-center pointer-events-none mt-0.5 text-[10px] text-[11px] font-black font-bold underline text-slate-500 text-slate-300 text-emerald-300 text-amber-300 h-1.5 h-14 bg-slate-800 bg-amber-400 rounded-full overflow-hidden animate-float truncate"></div>
+
+    <!-- 저장·이어하기 / 기록 삭제 오버레이 -->
+    <div id="save-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto"></div>
+    <div id="reset-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-sm items-center justify-center p-4"></div>
 
     <script>
         // ==========================================
@@ -211,31 +219,37 @@
             { count: 12, title: '전설의 빌런 헌터 (도감 완성)', rewardMoney: 1000000, rewardFame: 650, desc: '전체 12종 빌런 완벽 수집!' }
         ];
 
-        let state = {
-            day: 1,
-            ageOffset: 0,
-            level: 1,
-            exp: 0,
-            maxExp: 110,
-            money: 30000,
-            fame: 0,
-            stamina: 100,
-            maxStamina: 100,
-            debtDays: 0,
-            reportsSuccess: 0,
-            mpTerms: 0,
-            mpLastTermFailed: false,
-            gameEnded: false,
-            upgrades: {
-                camera: 1,
-                stamina: 1
-            },
-            villains: {},
-            claimedMilestones: [],
-            usedQuizIdx: [],
-            usedHistIdx: [],
-            usedBroadcastIdx: { youtube: [], lecture: [], tv: [] }
-        };
+        function defaultState() {
+            return {
+                day: 1,
+                ageOffset: 0,
+                level: 1,
+                exp: 0,
+                maxExp: 110,
+                money: 30000,
+                fame: 0,
+                stamina: 100,
+                maxStamina: 100,
+                debtDays: 0,
+                reportsSuccess: 0,
+                mpTerms: 0,
+                mpLastTermFailed: false,
+                gameEnded: false,
+                endingType: null,
+                endingVal: 0,
+                upgrades: {
+                    camera: 1,
+                    stamina: 1
+                },
+                villains: {},
+                claimedMilestones: [],
+                usedQuizIdx: [],
+                usedHistIdx: [],
+                usedBroadcastIdx: { youtube: [], lecture: [], tv: [] }
+            };
+        }
+
+        let state = defaultState();
 
         function generatePlateSet() {
             const nums1 = randInt(101, 989);
@@ -294,6 +308,7 @@
             p.className = cls;
             p.innerHTML = `<span class="text-slate-500">[D${state.day}]</span> ${html}`;
             box.prepend(p);
+            scheduleSave();
         }
 
         function registerVillain(id) {
@@ -382,6 +397,7 @@
                     triggerEnding('age80');
                 }
             }
+            scheduleSave();
         }
 
         function renderIdleScreen(extraHtml = "") {
@@ -2048,7 +2064,10 @@
 
         function triggerEnding(type, finalVal = 0) {
             state.gameEnded = true;
+            state.endingType = type;
+            state.endingVal = finalVal;
             updateHUD();
+            saveGame(true);
 
             const age = getCurrentAge();
             const endings = {
@@ -2116,11 +2135,334 @@
                         <div><div class="text-slate-400 text-[10px]">최종 명성</div><div class="font-black text-amber-300">${state.fame.toLocaleString()}</div></div>
                         <div><div class="text-slate-400 text-[10px]">빌런 도감</div><div class="font-black text-purple-300">${Object.keys(state.villains).length}/${VILLAIN_MASTER.length}종</div></div>
                     </div>
-                    <button onclick="location.reload()" class="btn-game w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg">🔄 새 게임 시작하기</button>
+                    <button onclick="startNewGame()" class="btn-game w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg">🔄 새 게임 시작하기</button>
                 </div>
             `;
         }
 
+
+        // ==========================================
+        // 8-1. 저장·이어하기 (자동 저장 / 기록 삭제)
+        //   - 웹: localStorage / 토스 WebView: SDK Storage(없으면 localStorage)
+        //   - 저장 실패(사생활 보호 모드·용량 초과)는 조용히 무시하고 게임은 계속 돌아간다
+        // ==========================================
+        const SAVE_KEY = 'proReporterSave.v1';
+        const SAVE_VERSION = 1;
+        const SAVE_WRITE_DELAY = 400;
+
+        function numOr(v, d) {
+            return (typeof v === 'number' && isFinite(v)) ? v : d;
+        }
+
+        function intArray(v) {
+            if (!Array.isArray(v)) return [];
+            return v.filter(x => typeof x === 'number' && isFinite(x)).map(x => Math.floor(x));
+        }
+
+        // 저장본을 현재 스키마로 검증·정규화한다. 형식이 어긋나면 null(새 게임).
+        function normalizeSaveState(raw) {
+            if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+            if (typeof raw.day !== 'number' || !isFinite(raw.day)) return null;
+            if (typeof raw.level !== 'number' || !isFinite(raw.level)) return null;
+            if (typeof raw.money !== 'number' || !isFinite(raw.money)) return null;
+
+            const def = defaultState();
+            const s = {
+                day: Math.max(1, Math.floor(raw.day)),
+                ageOffset: Math.max(0, Math.floor(numOr(raw.ageOffset, 0))),
+                level: Math.max(1, Math.floor(raw.level)),
+                exp: Math.max(0, numOr(raw.exp, 0)),
+                maxExp: Math.max(10, numOr(raw.maxExp, def.maxExp)),
+                money: Math.round(numOr(raw.money, def.money)),
+                fame: Math.max(0, Math.round(numOr(raw.fame, 0))),
+                maxStamina: Math.max(10, Math.round(numOr(raw.maxStamina, def.maxStamina))),
+                debtDays: Math.max(0, Math.floor(numOr(raw.debtDays, 0))),
+                reportsSuccess: Math.max(0, Math.floor(numOr(raw.reportsSuccess, 0))),
+                mpTerms: Math.max(0, Math.min(9, Math.floor(numOr(raw.mpTerms, 0)))),
+                mpLastTermFailed: raw.mpLastTermFailed === true,
+                gameEnded: raw.gameEnded === true,
+                endingType: typeof raw.endingType === 'string' ? raw.endingType : null,
+                endingVal: numOr(raw.endingVal, 0),
+                upgrades: { camera: 1, stamina: 1 },
+                villains: {},
+                claimedMilestones: intArray(raw.claimedMilestones),
+                usedQuizIdx: intArray(raw.usedQuizIdx),
+                usedHistIdx: intArray(raw.usedHistIdx),
+                usedBroadcastIdx: { youtube: [], lecture: [], tv: [] }
+            };
+            s.stamina = Math.max(0, Math.min(s.maxStamina, Math.round(numOr(raw.stamina, s.maxStamina))));
+
+            const u = (raw.upgrades && typeof raw.upgrades === 'object') ? raw.upgrades : {};
+            s.upgrades.camera = Math.max(1, Math.min(4, Math.floor(numOr(u.camera, 1))));
+            s.upgrades.stamina = Math.max(1, Math.min(4, Math.floor(numOr(u.stamina, 1))));
+
+            const v = (raw.villains && typeof raw.villains === 'object') ? raw.villains : {};
+            VILLAIN_MASTER.forEach(function (m) {
+                const n = Math.floor(numOr(v[m.id], 0));
+                if (n > 0) s.villains[m.id] = n;
+            });
+
+            const b = (raw.usedBroadcastIdx && typeof raw.usedBroadcastIdx === 'object') ? raw.usedBroadcastIdx : {};
+            s.usedBroadcastIdx = { youtube: intArray(b.youtube), lecture: intArray(b.lecture), tv: intArray(b.tv) };
+            return s;
+        }
+
+        // localStorage/SDK 에서 읽은 문자열 → { state, savedAt } 또는 null
+        function parseSave(raw) {
+            if (!raw || typeof raw !== 'string') return null;
+            let data;
+            try { data = JSON.parse(raw); } catch (e) { return null; }
+            if (!data || typeof data !== 'object') return null;
+            if (numOr(data.version, 0) !== SAVE_VERSION) return null;
+            const s = normalizeSaveState(data.state);
+            if (!s) return null;
+            return { state: s, savedAt: Math.max(0, numOr(data.savedAt, 0)) };
+        }
+
+        const SaveStore = {
+            native: function () {
+                try {
+                    const s = window.__AIT_STORAGE__;
+                    if (s && typeof s.getItem === 'function' && typeof s.setItem === 'function') return s;
+                } catch (e) {}
+                return null;
+            },
+            readLocal: function () {
+                try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; }
+            },
+            writeLocal: function (json) {
+                try { localStorage.setItem(SAVE_KEY, json); return true; } catch (e) { return false; }
+            },
+            clearLocal: function () {
+                try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+            },
+            readNative: function () {
+                const s = SaveStore.native();
+                if (!s) return null;
+                try { return Promise.resolve(s.getItem(SAVE_KEY)).catch(function () { return null; }); } catch (e) { return null; }
+            },
+            writeNative: function (json) {
+                const s = SaveStore.native();
+                if (!s) return;
+                try { Promise.resolve(s.setItem(SAVE_KEY, json)).catch(function () {}); } catch (e) {}
+            },
+            clearNative: function () {
+                const s = SaveStore.native();
+                if (!s || typeof s.removeItem !== 'function') return;
+                try { Promise.resolve(s.removeItem(SAVE_KEY)).catch(function () {}); } catch (e) {}
+            }
+        };
+
+        let lastSavedSig = null;   // 마지막으로 저장한 상태 지문 (불필요한 쓰기 방지)
+        let saveTimer = null;
+        let pendingSave = null;    // 이어하기 선택 대기 중인 저장본
+
+        function stateSignature() {
+            try { return JSON.stringify(state); } catch (e) { return ''; }
+        }
+
+        function markSaveStatus(ok) {
+            const el = document.getElementById('save-state');
+            if (!el) return;
+            if (!ok) { el.textContent = '⚠️ 이 브라우저에서는 기록을 저장할 수 없습니다 (게임은 계속 진행됩니다)'; return; }
+            const d = new Date();
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mm = String(d.getMinutes()).padStart(2, '0');
+            el.textContent = '💾 자동 저장됨 · ' + hh + ':' + mm;
+        }
+
+        function saveGame(force) {
+            const sig = stateSignature();
+            if (!sig) return false;
+            if (!force && sig === lastSavedSig) return false;
+            let json;
+            try {
+                json = JSON.stringify({ version: SAVE_VERSION, savedAt: Date.now(), state: state });
+            } catch (e) { return false; }
+            const ok = SaveStore.writeLocal(json);
+            SaveStore.writeNative(json);
+            lastSavedSig = sig;
+            markSaveStatus(ok);
+            return ok;
+        }
+
+        function scheduleSave() {
+            try { clearTimeout(saveTimer); } catch (e) {}
+            saveTimer = setTimeout(function () { saveGame(); }, SAVE_WRITE_DELAY);
+        }
+
+        function flushSave() {
+            try { saveGame(); } catch (e) {}
+        }
+
+        // 상태가 바뀐 걸 놓친 경우를 대비한 안전망 + 탭 숨김/이탈 시 즉시 저장
+        function startSaveWatch() {
+            try {
+                setInterval(function () {
+                    if (stateSignature() !== lastSavedSig) saveGame();
+                }, 1500);
+                if (typeof window.addEventListener === 'function') {
+                    window.addEventListener('pagehide', flushSave);
+                    window.addEventListener('beforeunload', flushSave);
+                }
+                if (document && typeof document.addEventListener === 'function') {
+                    document.addEventListener('visibilitychange', function () {
+                        if (document.visibilityState === 'hidden') flushSave();
+                    });
+                }
+            } catch (e) {}
+        }
+
+        function clearSavedGame() {
+            SaveStore.clearLocal();
+            SaveStore.clearNative();
+            lastSavedSig = null;
+        }
+
+        function overlayShow(el) {
+            if (!el) return;
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function overlayHide(el) {
+            if (!el) return;
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+            el.innerHTML = '';
+        }
+
+        function savedAtText(ms) {
+            if (!ms) return '';
+            try {
+                const d = new Date(ms);
+                const md = String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0');
+                const hh = String(d.getHours()).padStart(2, '0');
+                const mm = String(d.getMinutes()).padStart(2, '0');
+                return md + ' ' + hh + ':' + mm + ' 저장';
+            } catch (e) { return ''; }
+        }
+
+        // 저장본이 있으면 이어하기/새로 시작 선택 화면을 띄운다
+        function offerResume(record) {
+            pendingSave = record;
+            state = record.state;
+            lastSavedSig = stateSignature();
+            updateHUD();
+
+            const modal = document.getElementById('save-modal');
+            if (!modal) { resumeSavedGame(); return; }
+            const age = getCurrentAge();
+            const vCount = Object.keys(state.villains).length;
+            const termText = state.mpTerms > 0 ? '선출 ' + state.mpTerms + '선 진행 중' : '선출 전';
+            const endedText = state.gameEnded ? '🏁 엔딩에 도달한 기록입니다' : termText;
+            const when = savedAtText(record.savedAt);
+            modal.innerHTML = `
+                <div class="w-full max-w-sm bg-slate-900 border border-emerald-500/50 rounded-2xl p-5 shadow-2xl space-y-3.5">
+                    <div class="text-center space-y-1">
+                        <div class="text-[11px] font-black tracking-[0.18em] text-emerald-300">💾 저장된 기록 발견</div>
+                        <h2 class="text-lg font-black text-white">이어서 하시겠어요?</h2>
+                        <p class="text-[11px] text-slate-400">${getRankTitle()} · 만 ${age}세</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 text-center">
+                        <div class="bg-slate-950 border border-slate-800 rounded-xl py-2">
+                            <div class="text-[10px] text-slate-400">DAY</div>
+                            <div class="text-sm font-black text-amber-300">${state.day}</div>
+                        </div>
+                        <div class="bg-slate-950 border border-slate-800 rounded-xl py-2">
+                            <div class="text-[10px] text-slate-400">보유 자산</div>
+                            <div class="text-sm font-black ${state.money < 0 ? 'text-rose-400' : 'text-emerald-400'}">${state.money.toLocaleString()}원</div>
+                        </div>
+                        <div class="bg-slate-950 border border-slate-800 rounded-xl py-2">
+                            <div class="text-[10px] text-slate-400">정의 명성</div>
+                            <div class="text-sm font-black text-amber-400">${state.fame.toLocaleString()}</div>
+                        </div>
+                        <div class="bg-slate-950 border border-slate-800 rounded-xl py-2">
+                            <div class="text-[10px] text-slate-400">빌런 도감</div>
+                            <div class="text-sm font-black text-purple-300">${vCount} / ${VILLAIN_MASTER.length}</div>
+                        </div>
+                    </div>
+                    <div class="text-[10px] text-center text-slate-500">${endedText}${when ? ' · ' + when : ''}</div>
+                    <button onclick="resumeSavedGame()" class="btn-game w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg">${state.gameEnded ? '🏁 엔딩 기록 보기' : '▶ 이어서 하기'}</button>
+                    <button onclick="startNewGame()" class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-xs">새로 시작 (기존 기록 삭제)</button>
+                </div>
+            `;
+            overlayShow(modal);
+        }
+
+        function resumeSavedGame() {
+            overlayHide(document.getElementById('save-modal'));
+            const record = pendingSave;
+            pendingSave = null;
+            if (!record) { beginNewSession(); return; }
+            state = record.state;
+            lastSavedSig = stateSignature();
+            updateHUD();
+            if (state.gameEnded && state.endingType) {
+                triggerEnding(state.endingType, state.endingVal);
+                return;
+            }
+            addLog(`💾 <b>[이어서 하기]</b> DAY ${state.day} 기록을 불러왔습니다. (${getRankTitle()})`, "text-emerald-300 font-bold");
+            renderIdleScreen(`
+                <div class="bg-emerald-950/60 border border-emerald-500/40 p-3 rounded-xl text-xs text-emerald-200 font-bold">💾 저장된 기록에서 이어서 시작합니다.</div>
+            `);
+        }
+
+        // 저장을 지우고 처음부터 새로 시작
+        function startNewGame() {
+            overlayHide(document.getElementById('save-modal'));
+            overlayHide(document.getElementById('reset-modal'));
+            pendingSave = null;
+            clearSavedGame();
+            state = defaultState();
+            const logBox = document.getElementById('log-box');
+            if (logBox) logBox.innerHTML = '';
+            const stageEl = document.getElementById('game-stage');
+            if (stageEl) stageEl.innerHTML = '';
+            updateHUD();
+            beginNewSession();
+            lastSavedSig = stateSignature();
+        }
+
+        function beginNewSession() {
+            if (lastSavedSig === null) lastSavedSig = stateSignature();
+            addLog("📱 <b><프로신고러 키우기: 정의구현 백수생활></b> 시작! 통장 잔고 30,000원으로 살아남으세요.", "text-amber-300 font-bold");
+            renderIdleScreen();
+        }
+
+        // 앱 시작 시: 저장본이 있으면 선택 화면, 없으면 바로 새 게임
+        function bootFromSave() {
+            const local = parseSave(SaveStore.readLocal());
+            if (local) { offerResume(local); return; }
+            const nativeP = SaveStore.native() ? SaveStore.readNative() : null;
+            if (nativeP && typeof nativeP.then === 'function') {
+                nativeP.then(function (raw) {
+                    const saved = parseSave(raw);
+                    if (saved) offerResume(saved); else beginNewSession();
+                }).catch(function () { beginNewSession(); });
+                return;
+            }
+            beginNewSession();
+        }
+
+        function openResetConfirm() {
+            const el = document.getElementById('reset-modal');
+            if (!el) return;
+            el.innerHTML = `
+                <div class="w-full max-w-xs bg-slate-900 border border-rose-500/50 rounded-2xl p-5 shadow-2xl space-y-3 text-center">
+                    <div class="text-2xl">🗑️</div>
+                    <h2 class="text-sm font-black text-white">저장된 기록을 모두 지울까요?</h2>
+                    <p class="text-[11px] text-slate-400">일차·자산·도감·선출 진행이 전부 사라지고 처음부터 시작합니다. 되돌릴 수 없습니다.</p>
+                    <button onclick="startNewGame()" class="btn-game w-full bg-rose-600 hover:bg-rose-500 text-white font-black py-2.5 rounded-xl text-xs">기록 삭제하고 새로 시작</button>
+                    <button onclick="closeResetConfirm()" class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-bold py-2 rounded-xl text-xs">취소</button>
+                </div>
+            `;
+            overlayShow(el);
+        }
+
+        function closeResetConfirm() {
+            overlayHide(document.getElementById('reset-modal'));
+        }
 
         // ==========================================
         // 9. 광고 어댑터 (웹 애드센스·애드핏 / 토스 앱인토스 리워드)
@@ -2628,9 +2970,10 @@
         }
 
         window.onload = function () {
-            addLog("📱 <b><프로신고러 키우기: 정의구현 백수생활></b> 시작! 통장 잔고 30,000원으로 살아남으세요.", "text-amber-300 font-bold");            renderIdleScreen();
             AdBridge.init();
             updateAdBar();
+            startSaveWatch();
+            bootFromSave();
             gtagEvent('game_start', { env: AdBridge.env() });
         };
     </script>

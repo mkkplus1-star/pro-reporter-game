@@ -2137,7 +2137,7 @@
                 stamina: { icon: '🥤', title: '체력 긴급 회복 +45', short: '+45', kind: 'stamina', amount: 45,    daily: 5, cooldownSec: 20 },
                 money:   { icon: '💸', title: '긴급 지원금 +35,000원', short: '3.5만', kind: 'money', amount: 35000, daily: 3, cooldownSec: 60 }
             },
-            demoSeconds: 5
+            demoSeconds: 8
         };
 
         // 배포처(토스 빌드·호스트)가 window.PRO_AD_OVERRIDE 로 광고 ID만 주입할 수 있게 한다.
@@ -2512,6 +2512,11 @@
         async function openRewardCenter(type) {
             if (state.gameEnded) return;
             const cfg = AD_CONFIG.rewards[type];
+            if (cfg.kind === 'stamina' && state.stamina >= state.maxStamina) {
+                addLog(`💧 <b>[체력이 가득 찼습니다]</b> 지금은 체력 회복 보상이 필요하지 않습니다. (${state.stamina}/${state.maxStamina})`, "text-slate-400");
+                showRewardResult('체력이 이미 가득 찼습니다', '순찰로 체력을 쓴 뒤 광고를 보면 +45를 채울 수 있습니다.', false);
+                return;
+            }
             if (adRemaining(type) <= 0) {
                 addLog(`⏳ <b>[오늘 광고 한도 소진]</b> ${cfg.title} 보상은 하루 ${cfg.daily}회까지 받을 수 있습니다. 내일 다시 시도해 주세요.`, "text-slate-400");
                 return;

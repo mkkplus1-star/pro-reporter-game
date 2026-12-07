@@ -347,7 +347,7 @@
         function applyAging() {
             const lost = syncAging(state);
             if (lost > 0) {
-                addLog(`👴 <b>[노화]</b> 만 ${getCurrentAge()}세 — 최대 체력이 ${lost} 줄어 <b>${state.maxStamina}</b>이 되었습니다. (40세부터 매년 -${AGING_PER_YEAR}, 하한 ${AGING_FLOOR})`, "text-orange-300 font-bold");
+                addLog(`👴 <b>[노화]</b> 만 ${getCurrentAge()}세 — 나이를 먹어 최대 체력이 ${lost} 줄었습니다. (지금 최대 ${state.maxStamina} · 40세부터 매년 -${AGING_PER_YEAR} · 하한 ${AGING_FLOOR})`, "text-orange-300 font-bold");
             }
             return lost;
         }
@@ -524,7 +524,7 @@
                     ? `다음 직업: <b class="text-slate-300">${nextGoal.title}</b> · Lv.${nextGoal.level} + ${nextGoal.how}${state.level >= nextGoal.level ? ' <span class="text-amber-300">(레벨 충족 · 출연만 남음)</span>' : ''}`
                     : '방송 직업 최고 단계 달성 — 시민대표 선출로 이어가세요';
             const agingLine = age >= AGING_START_AGE
-                ? `<p class="text-[11px] text-orange-300/90 mt-1">👴 노화 진행: 만 40세부터 매년 최대 체력 -${AGING_PER_YEAR}${state.maxStamina <= AGING_FLOOR ? ` · 하한 ${AGING_FLOOR} 도달` : ` · 하한 ${AGING_FLOOR}`}</p>`
+                ? `<p class="text-[11px] text-orange-300/90 mt-1">👴 노화: 매년 최대 체력 -${AGING_PER_YEAR} (만 40세부터)${state.maxStamina <= AGING_FLOOR ? ` · 하한 ${AGING_FLOOR} 도달` : ` · 하한 ${AGING_FLOOR}`}</p>`
                 : '';
             document.getElementById('game-stage').innerHTML = `
                 <div class="w-full max-w-md text-center space-y-4">

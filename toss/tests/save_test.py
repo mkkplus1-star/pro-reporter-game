@@ -470,43 +470,37 @@ def t9_mp_term_midway():
 check('임기 문항 도중 저장 → 같은 문항부터', t9_mp_term_midway)
 
 
-# ---------------------------------------------------------------- 10. 아침 퀴즈 도중 저장 → 같은 문항
-def t10_morning_quiz_midway():
+# ---------------------------------------------------------------- 10. 휴식은 질문 없이 진행
+def t10_rest_without_quiz():
     c = new_ctx()
     c.eval(r"""
     window.onload();
     state.money = 500000; state.day = 3; state.stamina = 4;
     nextDay();
-    assert(!!state.quiz, 'quiz pending stored in state');
-    assert(stage().indexOf('아침 법령 팩트체크 퀴즈') >= 0, 'quiz screen shown');
-    window.__keepIdx = state.quiz.idx;
-    window.__keepStage = stage();
+    assert(!state.quiz, 'no pending quiz after rest');
+    assert(state.day === 4, 'day advanced: ' + state.day);
+    assert(state.stamina === state.maxStamina, 'stamina refilled by rest');
+    assert(stage().indexOf('휴식 완료') >= 0, 'rest screen shown');
+    assert(stage().indexOf('퀴즈') < 0, 'rest screen has no quiz');
     __runTimers();
     """)
-    kept_idx = c.eval('window.__keepIdx')
-    kept_stage = c.eval('window.__keepStage')
     save = c.eval("localStorage.getItem('proReporterSave.v1')")
     payload = json.loads(save)['state']
-    assert payload['quiz']['idx'] == kept_idx, payload['quiz']
+    assert 'quiz' not in payload, payload.get('quiz')
     assert payload['day'] == 4, payload['day']
 
     c2 = new_ctx(save)
-    c2.eval('var __keepStage = ' + json.dumps(kept_stage) + ';')
     c2.eval(r"""
     window.onload();
-    assert(document.getElementById('save-modal').innerHTML.indexOf('아침 퀴즈 대기 중') >= 0, 'modal shows pending quiz');
+    modal = document.getElementById('save-modal').innerHTML;
+    assert(modal.indexOf('이어서') >= 0, 'resume offered');
+    assert(modal.indexOf('아침 퀴즈') < 0, 'no quiz wording in resume modal');
     resumeSavedGame();
-    assert(!!state.quiz, 'quiz still pending after resume');
-    assert(stage() === __keepStage, 'same quiz question restored');
-    window.answerDailyQuiz(true, '해설');
-    assert(state.quiz === null, 'quiz cleared after answering');
-    assert(stage().indexOf('아침 팩트체크 정답') >= 0, 'answer resolved after resume');
-    __runTimers();
-    assert(JSON.parse(localStorage.getItem('proReporterSave.v1')).state.quiz === null, 'no pending quiz left in save');
+    assert(stage().indexOf('저장된 기록에서 이어서') >= 0, 'resumed to idle screen');
     """)
 
 
-check('아침 퀴즈 도중 저장 → 같은 문항 복원', t10_morning_quiz_midway)
+check('휴식(하루마감)은 질문 없이 진행·저장', t10_rest_without_quiz)
 
 
 # ---------------------------------------------------------------- 11. 구버전(v1, 새 필드 없음) 저장본
@@ -516,7 +510,7 @@ def t11_legacy_v1():
     c.eval('var __seed = ' + json.dumps(seed) + ';')
     c.eval(r"""
     window.onload();
-    assert(state.election === null && state.quiz === null, 'missing flow fields default to null');
+    assert(state.election === null && !state.quiz, 'missing flow fields default to null');
     assert(document.getElementById('save-modal').innerHTML.indexOf('이어서 하시겠어요') >= 0, 'legacy save offers resume');
     assert(localStorage.getItem('proReporterSave.v1') === __seed, 'legacy save untouched before resume');
     resumeSavedGame();
@@ -550,7 +544,7 @@ def t12_bad_flow():
         c.eval(r"""
         window.onload();
         assert(state.election === null, 'bad election flow dropped');
-        assert(state.quiz === null, 'bad quiz dropped');
+        assert(!state.quiz, 'legacy quiz field dropped');
         resumeSavedGame();
         assert(stage().indexOf('저장된 기록에서 이어서') >= 0, 'falls back to idle screen');
         """)
@@ -618,48 +612,36 @@ def t13_presidential_flows():
 check('안전국장 선출·5년 임기 중간 저장 → 같은 지점', t13_presidential_flows)
 
 
-# ---------------------------------------------------------------- 14. 마지막으로 보던 화면이 이긴다
-def t14_last_screen_wins():
+# ---------------------------------------------------------------- 14. 유세 중 하루마감 → 이어하기에서 유세 화면 복원
+def t14_rest_during_campaign():
     c = new_ctx()
     c.eval(r"""
     window.onload();
     state.level = 12; state.fame = 6000; state.stamina = 100; state.money = 500000;
     startMpElection();
     window.answerMpCampaign(4.2, '');
-    nextDay();                       // 유세 중 하루마감 → 아침 퀴즈 화면
     assert(state.election.step === 1, 'campaign progress kept');
-    assert(!!state.quiz && state.screen === 'quiz', 'quiz is the screen on show');
-    window.__keepQuiz = stage();
+    window.__campStage = stage();
+    nextDay();                       // 유세 중 하루마감 — 질문 없이 하루만 넘어간다
+    assert(state.election.step === 1, 'campaign survives the rest');
+    assert(!state.quiz && state.screen === 'election', 'campaign is the screen to restore');
+    assert(stage().indexOf('휴식 완료') >= 0, 'rest screen on top right after rest');
     __runTimers();
     """)
-    kept_quiz = c.eval('window.__keepQuiz')
+    kept = c.eval('window.__campStage')
     save = c.eval("localStorage.getItem('proReporterSave.v1')")
 
     c2 = new_ctx(save)
-    c2.eval('var __keepQuiz = ' + json.dumps(kept_quiz) + ';')
+    c2.eval('var __campStage = ' + json.dumps(kept) + ';')
     c2.eval(r"""
     window.onload();
-    assert(document.getElementById('save-modal').innerHTML.indexOf('아침 퀴즈 대기 중') >= 0, 'modal shows the quiz, not the campaign');
+    assert(document.getElementById('save-modal').innerHTML.indexOf('유세 2/3단계 진행 중') >= 0, 'modal shows campaign progress');
     resumeSavedGame();
-    assert(stage() === __keepQuiz, 'quiz restored on top');
-    window.answerDailyQuiz(false, '해설');
-    assert(state.quiz === null && state.screen === null, 'quiz screen cleared');
-    assert(state.election && state.election.step === 1, 'campaign still pending behind');
-    __runTimers();
-    """)
-    save2 = c2.eval("localStorage.getItem('proReporterSave.v1')")
-    assert json.loads(save2)['state']['screen'] is None
-
-    c3 = new_ctx(save2)
-    c3.eval(r"""
-    window.onload();
-    assert(document.getElementById('save-modal').innerHTML.indexOf('유세 2/3단계 진행 중') >= 0, 'campaign offered again after quiz');
-    resumeSavedGame();
-    assert(state.election.step === 1 && stage().indexOf('2단계') >= 0, 'campaign screen restored');
+    assert(state.election.step === 1 && stage() === __campStage, 'campaign stage restored exactly');
     """)
 
 
-check('마지막으로 보던 화면 우선 복원', t14_last_screen_wins)
+check('유세 중 하루마감 → 같은 유세 단계 복원', t14_rest_during_campaign)
 
 print('RESULT:', 'FAIL' if fail else 'OK')
 sys.exit(1 if fail else 0)

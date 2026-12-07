@@ -140,7 +140,7 @@
             </button>
             <button id="btn-rest" onclick="nextDay()" class="btn-game bg-sky-600 hover:bg-sky-500 text-white font-black py-2.5 px-0.5 rounded-xl text-[10px] sm:text-sm whitespace-nowrap flex flex-col items-center justify-center shadow-lg">
                 <span>🛌 하루마감</span>
-                <span class="text-[9px] sm:text-[10px] opacity-80 whitespace-nowrap">취침/퀴즈</span>
+                <span class="text-[9px] sm:text-[10px] opacity-80 whitespace-nowrap">취침/회복</span>
             </button>
         </footer>
     </div>
@@ -262,12 +262,11 @@
                 },
                 villains: {},
                 claimedMilestones: [],
-                usedQuizIdx: [],
                 usedHistIdx: [],
+                patrolsSinceHist: 0,
                 usedBroadcastIdx: { youtube: [], lecture: [], tv: [] },
                 election: null,     // 진행 중인 선출·임기 흐름 (없으면 null)
-                quiz: null,         // 아침 퀴즈 대기 (뽑힌 문항 인덱스)
-                screen: null        // 마지막으로 보던 화면 ('election' | 'quiz')
+                screen: null        // 마지막으로 보던 화면 (진행 중 흐름이 있으면 'election')
             };
         }
 
@@ -353,9 +352,9 @@
                 state.exp -= state.maxExp;
                 state.level++;
                 state.maxExp = Math.round(state.maxExp * 1.22 + 25);
-                state.maxStamina += 5;
-                state.stamina = Math.min(state.maxStamina, state.stamina + 25);
-                addLog(`🎉 <b>LEVEL UP! Lv.${state.level} 달성!</b> 최대 체력 +5, 체력 +25 회복!`, "text-yellow-300 font-bold");
+                state.maxStamina += 2;
+                state.stamina = Math.min(state.maxStamina, state.stamina + 10);
+                addLog(`🎉 <b>LEVEL UP! Lv.${state.level} 달성!</b> 최대 체력 +2, 체력 +10 회복!`, "text-yellow-300 font-bold");
             }
             return gained;
         }
@@ -500,7 +499,9 @@
             state.stamina -= 25;
             updateHUD();
 
-            if (Math.random() < 0.32) {
+            // 긴급특보는 최소 3회 순찰마다 한 번, 확률도 낮게(0.14) 띄운다
+            state.patrolsSinceHist = Math.max(0, Math.floor(numOr(state.patrolsSinceHist, 0))) + 1;
+            if (state.patrolsSinceHist >= 3 && Math.random() < 0.14) {
                 scenarioHistoricalEvent();
                 return;
             }
@@ -943,6 +944,7 @@
         ];
 
         function scenarioHistoricalEvent() {
+            state.patrolsSinceHist = 0;
             if (state.usedHistIdx.length >= HISTORICAL_EVENTS.length) state.usedHistIdx = [];
             const avail = HISTORICAL_EVENTS.map((_, i) => i).filter(i => !state.usedHistIdx.includes(i));
             const idx = avail[randInt(0, avail.length - 1)];
@@ -1250,15 +1252,15 @@
         function openSideJobModal() {
             const age = getCurrentAge();
             const vCount = Object.keys(state.villains).length;
-            const canYt = state.level >= 3 && state.fame >= 350 && vCount >= 5;
-            const canLec = state.level >= 5 && state.fame >= 800 && vCount >= 8;
-            const canTv = state.level >= 7 && state.fame >= 1800 && vCount >= 10;
+            const canYt = state.level >= 3 && state.fame >= 700 && vCount >= 5;
+            const canLec = state.level >= 5 && state.fame >= 1600 && vCount >= 8;
+            const canTv = state.level >= 7 && state.fame >= 3200 && vCount >= 10;
             const nextMpTerm = state.mpTerms + 1;
             const penaltyFame = state.mpLastTermFailed ? 500 : 0;
-            const requiredMpFame = 3000 + state.mpTerms * 600 + penaltyFame;
+            const requiredMpFame = 4800 + state.mpTerms * 900 + penaltyFame;
             const canMp = state.level >= 10 && state.fame >= requiredMpFame;
             const presPenaltyFame = state.mpLastTermFailed ? 1000 : 0;
-            const requiredPresFame = 6500 + presPenaltyFame;
+            const requiredPresFame = 9500 + presPenaltyFame;
             const canPres = state.level >= 14 && state.fame >= requiredPresFame && age >= 40;
 
             document.getElementById('game-stage').innerHTML = `
@@ -1271,7 +1273,7 @@
                     <button onclick="startBroadcast('youtube', 35, 85000, 45, 55)" ${!canYt || state.stamina < 35 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📺 <블박 제보 채널> 블랙박스 제보 출연</div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.3 · 명성 350 · 도감 5종 (${vCount}/5) | 체력 -35</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.3 · 명성 700 · 도감 5종 (${vCount}/5) | 체력 -35</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canYt ? '출연 ➔' : '조건 미달'}</span>
                     </button>
@@ -1279,7 +1281,7 @@
                     <button onclick="startBroadcast('lecture', 45, 180000, 70, 85)" ${!canLec || state.stamina < 45 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">🎓 지자체 공익신고 일타강사 특강</div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.5 · 명성 800 · 도감 8종 (${vCount}/8) | 체력 -45</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.5 · 명성 1,600 · 도감 8종 (${vCount}/8) | 체력 -45</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canLec ? '강연 ➔' : '조건 미달'}</span>
                     </button>
@@ -1287,7 +1289,7 @@
                     <button onclick="startBroadcast('tv', 55, 320000, 110, 120)" ${!canTv || state.stamina < 55 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📡 공중파 시사토론 <현장 리포트 24></div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.7 · 명성 1,800 · 도감 10종 (${vCount}/10) | 체력 -55</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.7 · 명성 3,200 · 도감 10종 (${vCount}/10) | 체력 -55</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canTv ? '출연 ➔' : '조건 미달'}</span>
                     </button>
@@ -1342,7 +1344,7 @@
                     addLog(`🎙️ <b>[생방송 대성공!]</b> 출연료 +${p.toLocaleString()}원, 명성 +${f}, EXP +${gained}`, "text-emerald-400 font-bold");
                     renderIdleScreen(`<div class="bg-emerald-950/70 border border-emerald-500/50 p-3.5 rounded-xl text-xs text-emerald-200">🎙️ 명쾌한 법령 해설로 시청자 극찬! (+${p.toLocaleString()}원, 명성 +${f}, EXP +${gained})</div>`);
                 } else {
-                    const pen = applyMistakePenalty(35, 25);
+                    const pen = applyMistakePenalty(90, 45);
                     addLog(`💥 <b>[생방송 말실수!]</b> 부정확한 법령 발언으로 역풍! (명성 -${pen.finalFameLoss}, EXP -${pen.finalExpLoss})`, "text-rose-400 font-bold");
                     renderIdleScreen(`<div class="bg-rose-950/70 border border-rose-500/50 p-3.5 rounded-xl text-xs text-rose-200">💥 생방송 중 잘못된 법령 답변으로 댓글창이 폭발했습니다! (명성 -${pen.finalFameLoss})</div>`);
                 }
@@ -1352,6 +1354,145 @@
         // ==========================================
         // 6-A. 국회의원 선거 과정 (직전 임기 실패 시 3선 등 다음 선거 패널티 적용!)
         // ==========================================
+        // 선거 유세 문항은 선수(초선/재선/3선/4선 이상)마다 다른 상황으로 구성한다.
+        // 선택지 순서는 호출한 쪽(withFlowSeed)의 시드로 섞여 저장·이어하기에서도 그대로 재현된다.
+        function buildMpCampaignStages(term, hadFailPenalty) {
+            const prev = term - 1;
+            if (term === 1) {
+                return [
+                {
+                    phase: "1단계: 예비후보 등록 및 공천 심사",
+                    q: "[초선 공천 면접] 정당 공천관리위원회에서 '기성 정치권과 다른 당신만의 경쟁력과 지역구 공약'을 검증합니다. 어떻게 돌파할까요?",
+                    opts: shuffleArray([
+                        { text: "생활밀착형 기초질서·스쿨존 안전 조례 10대 패키지와 투명한 후원금 공개 원칙을 발표한다", delta: +4.2 },
+                        { text: "공천 심사위원들에게 지역 유지들의 청탁 서명부와 고액의 개인 정치자금을 전달한다", delta: -18.0, dq: "공천 헌금 제공 혐의로 후보 등록 무효 및 선관위 고발 처리되었습니다!" },
+                        { text: "구체적 공약 없이 '일단 뽑아주면 다 해결하겠다'는 구호만 반복해 자질 논란을 자초한다", delta: -6.0 }
+                    ])
+                },
+                {
+                    phase: "2단계: 지역구 유세 및 공직선거법 준수",
+                    q: "[초선 유세전] 상대 후보 측 운동원이 불법 현수막과 허위 비방 전단지를 살포하며 도발해 옵니다. 유세 전략은?",
+                    opts: shuffleArray([
+                        { text: "선관위에 증거를 공식 신고해 법대로 대응하고, 유권자 눈높이에 맞춘 골목 경청 투어를 이어간다", delta: +3.8 },
+                        { text: "맞불 작전으로 확성기 출력 제한을 초과해 밤 11시까지 아파트 단지 앞에서 소음 유세를 강행한다", delta: -6.2 },
+                        { text: "유권자 표심을 잡기 위해 경로당과 상가 번영회에 식사 대접과 기념품을 돌린다", delta: -18.0, dq: "공직선거법상 기부행위 제한 위반으로 후보직이 즉각 박탈되었습니다!" }
+                    ])
+                },
+                {
+                    phase: "3단계: 선관위 주관 후보자 TV 토론회",
+                    q: "[초선 최종 TV 토론] 상대 후보가 '프로신고러 출신은 규제와 처벌만 외쳐 지역 상권을 위축시킨다'고 맹공합니다. 반론은?",
+                    opts: shuffleArray([
+                        { text: "불법 주정차·원산지 둔갑 근절이 오히려 선량한 자영업자 매출을 보호한다는 통계 데이터로 반박한다", delta: +4.5 },
+                        { text: "감정적으로 흥분해 상대 후보의 인신공격과 확인되지 않은 가족 사생활 의혹을 폭로한다", delta: -7.0 },
+                        { text: "상권 위축 지적을 인정하며 당선되면 지역구 내 모든 주정차·환경 단속을 유예하겠다고 공약한다", delta: -6.4 }
+                    ])
+                }
+                ];
+            }
+            if (term === 2) {
+                // 재선: 지역구 민원·입법 성과가 검증 대상
+                return [
+                {
+                    phase: `1단계: ${term}선 공천 재검증`,
+                    q: hadFailPenalty
+                        ? `[재선 공천 경고] 지난 ${prev}선 임기 평가 미달로 공천 배제(컷오프) 위기에 놓였습니다! 지역구 민원 해결 성과가 부족했다는 지적에 어떻게 답할까요?`
+                        : "[재선 현역 검증] 당내 경쟁자들이 '4년 동안 지역구에서 무엇을 했느냐'며 민원 해결 실적과 발의 법안을 집중 추궁합니다. 어떻게 돌파할까요?",
+                    opts: shuffleArray([
+                        { text: hadFailPenalty
+                            ? `지난 ${prev}선 때 미뤄둔 지역구 민원 처리 명단과 지연 사유를 전부 공개하고, 남은 미결 민원 소화 일정을 약속한다`
+                            : "지난 임기 통과시킨 법안의 지역구 적용 성과(스쿨존 사고 감소·주정차 민원 처리율)를 숫자로 공개하고 다음 4년 입법 로드맵을 제시한다", delta: +4.3 },
+                        { text: "지역구 민원은 사무소장에게 맡기고 중앙무대 노출만 늘려 '지역은 안중에도 없다'는 비판을 산다", delta: -6.0 },
+                        { text: "경쟁 후보의 개인 병역·가족 기록을 캠프 관계자에게 흘려 허위 비방 전단을 뿌린다", delta: -18.0, dq: "허위사실 공표 및 경선 개입으로 후보 등록이 무효 처리되었습니다!" }
+                    ])
+                },
+                {
+                    phase: `2단계: ${term}선 지역구 유세와 이익단체 압박`,
+                    q: `[${term}선 유세전] 지역 개발 이익단체가 '용적률 완화와 단속 유예를 약속하면 지역 표를 몰아주겠다'며 공개 질의서를 보냈습니다.`,
+                    opts: shuffleArray([
+                        { text: "개발 이익단체의 요구를 공개 석상에서 거절하고, 합법 절차를 거치는 도시재생 안을 주민 설명회로 확정한다", delta: +4.4 },
+                        { text: "선거를 앞두고 지역 공사 업자들과 '당선되면 인허가를 검토하겠다'는 서면 약속을 주고받는다", delta: -6.4 },
+                        { text: "경쟁 후보의 토론회를 비방하는 편집 영상을 만들어 지역 대화방에 유포하고 출처를 숨긴다", delta: -6.6 }
+                    ])
+                },
+                {
+                    phase: `3단계: ${term}선 당락을 가르는 최종 TV 토론`,
+                    q: `[${term}선 최종 토론] '지역 민원만 챙기고 국가 과제에는 무관심했다'는 공격을 어떻게 반박하시겠습니까?`,
+                    opts: shuffleArray([
+                        { text: "지역구에서 검증한 입법 성과를 근거로 '민원 → 법안 → 집행'까지 이어지는 지역 밀착 입법 3대 과제를 제시한다", delta: +4.6 },
+                        { text: "국가 과제 질문에는 답하지 못하고 지역 예산 확보 자랑만 반복해 견문이 좁다는 평가를 받는다", delta: -6.2 },
+                        { text: "'지역을 위해 중앙정치와 거래했다'고 관록을 내세우다 이해충돌 논란에 휩싸인다", delta: -6.4 }
+                    ])
+                }
+                ];
+            }
+            if (term === 3) {
+                // 3선: 상임위·예산·여야 협상 능력이 검증 대상
+                return [
+                {
+                    phase: `1단계: ${term}선 공천 심사와 상임위 경쟁`,
+                    q: hadFailPenalty
+                        ? `[${term}선 공천 경고] 상임위 운영에서 여야 협상을 번번이 결렬시켰다는 지적과 함께 공천 배제 위기에 몰렸습니다. 어떻게 소명할까요?`
+                        : `[${term}선 현역 검증] 당내 경쟁자들이 '상임위원장 자리를 몇 년째 독점한다'며 세대교체와 협상력 부재를 동시에 공격합니다.`,
+                    opts: shuffleArray([
+                        { text: "상임위 운영 경험과 예산 심사 실적을 근거로 '여야가 합의할 수 있는 입법 캘린더'를 공약으로 내놓는다", delta: +4.4 },
+                        { text: "상임위원장 자리를 지키려고 경쟁 의원의 보좌진을 회유하고 예산 심사 기밀을 흘린다", delta: -6.6 },
+                        { text: "당 지도부 눈치만 보며 지역구 세비 확충 요구만 앞세워 상임위 후보에서 조용히 밀려난다", delta: -5.8 }
+                    ])
+                },
+                {
+                    phase: `2단계: ${term}선 예산심사위 협상 유세`,
+                    q: `[${term}선 유세전] 예결위 예산 심사가 여야 강경 대치로 연말을 넘기려 합니다. 예산심사위 간사로서 협상 테이블에 나섰습니다.`,
+                    opts: shuffleArray([
+                        { text: "재정준칙 범위 안에서 안전 예산을 우선 배정하고 감세 항목은 단계 시행으로 조정한 수정안을 양측에 제시해 합의를 끌어낸다", delta: +4.6 },
+                        { text: "야당에 지역 예산 증액을 미끼로 필리버스터 철회를 요구하다 협상이 결렬돼 정부 예산안이 전액 삭감된다", delta: -6.8 },
+                        { text: "지역구 예산을 늘리려고 안전 예산 항목의 금액을 돌려막는 편성표를 몰래 조작한다", delta: -18.0, dq: "예산 심사 방해 및 서류 조작으로 징계와 후보직 박탈 처분을 받았습니다!" }
+                    ])
+                },
+                {
+                    phase: `3단계: ${term}선 최종 TV 토론`,
+                    q: `[${term}선 최종 토론] '협상만 잘하고 원칙은 팔아넘겼다'는 상대 진영의 공격에 어떻게 답하시겠습니까?`,
+                    opts: shuffleArray([
+                        { text: "상임위를 통과한 법안의 시행 효과와 예산 절감 수치를 제시하며 '협상은 하고, 원칙은 지킨다'는 조율 능력을 증명한다", delta: +4.8 },
+                        { text: "상대 의원의 질의를 '생트집'이라며 끊어버려 협상 능력이 없다는 비판을 받는다", delta: -6.0 },
+                        { text: "예산 조정 내역을 설명하다 앞뒤가 맞지 않아 '숫자도 모르는 상임위원장'이라는 별명을 얻는다", delta: -6.2 }
+                    ])
+                }
+                ];
+            }
+            // 4선 이상: 중진·국정 현안·당내 갈등
+            return [
+                {
+                    phase: `1단계: ${term}선 중진 검증과 세대교체론`,
+                    q: hadFailPenalty
+                        ? `[${term}선 중진 공천 경고] 당내 세대교체 요구와 지난 임기 평가 미달이 겹쳐 원내대표 경쟁에서 밀려날 위기입니다.`
+                        : `[${term}선 중진 검증] '이제는 세대교체'라며 청년 후보들이 다선 중진의 관록과 당내 영향력에 정면으로 도전합니다.`,
+                    opts: shuffleArray([
+                        { text: "원내대표급 중진으로서 세대교체 요구를 수용해 청년 추천 몫과 상임위 개혁안을 함께 내놓아 갈등을 봉합한다", delta: +4.5 },
+                        { text: "청년 후보들을 '경험 없는 애들'이라 무시하고 자기 지역구 사무소에 친인척을 배치한다", delta: -6.4 },
+                        { text: "세대교체론에 반발해 탈당 카드를 흔들며 당내 분란을 일으켜 공천 심사를 지연시킨다", delta: -6.6 }
+                    ])
+                },
+                {
+                    phase: `2단계: ${term}선 유세전·국정 현안과 당내 갈등`,
+                    q: `[${term}선 유세전] 계파 갈등으로 공천이 흔들리는 와중에 민생 물가와 안전 규제 완화라는 국정 현안까지 겹쳤습니다. 유세 전략은?`,
+                    opts: shuffleArray([
+                        { text: "당 공동 공약으로 현안 대응안(물가 안정·안전 규제 유지)을 먼저 조율해 갈등을 봉합하고 지역 유세로 복귀한다", delta: +4.7 },
+                        { text: "계파 싸움에서 이기려고 상대 계파 의원의 과거 의정 자료를 언론에 흘려 당이 분열된다", delta: -6.8 },
+                        { text: "당 대표직 경쟁에 뛰어들어 지역구 유세를 중단하고 유권자들과의 약속을 깬다", delta: -6.2 }
+                    ])
+                },
+                {
+                    phase: `3단계: ${term}선 최종 TV 토론`,
+                    q: `[${term}선 최종 토론] '중진은 조율만 하고 책임은 회피한다'는 지적에 마지막 답변을 해야 합니다.`,
+                    opts: shuffleArray([
+                        { text: "국정 현안에 대한 당의 정책 노선을 제시하고, 12년 의정 경험으로 '중진의 역할은 조율과 책임'임을 보여준다", delta: +4.9 },
+                        { text: "토론 내내 당내 경쟁자 견제에만 집중해 국민이 묻는 현안에 답하지 못한다", delta: -6.0 },
+                        { text: "다선의 관록을 앞세워 진행자의 질문 순서에 항의하고 토론장을 박차고 나간다", delta: -6.2 }
+                    ])
+                }
+            ];
+        }
+
         function startMpElection(resumeFlow) {
             let flow;
             if (resumeFlow) {
@@ -1383,67 +1524,7 @@
                 addLog(`⚠️ <b>[직전 임기 평가 미달 여파!]</b> ${nextTerm}선 선거에서 유권자들의 심판론으로 초기 지지율이 3.5% 하락한 상태(${voteShare.toFixed(1)}%)로 출발합니다!`, "text-rose-300 font-bold");
             }
 
-            const campaignStages = withFlowSeed(flowSeed, () => (nextTerm === 1 ? [
-                {
-                    phase: "1단계: 예비후보 등록 및 공천 심사",
-                    q: "[초선 공천 면접] 정당 공천관리위원회에서 '기성 정치권과 다른 당신만의 경쟁력과 지역구 공약'을 검증합니다. 어떻게 돌파할까요?",
-                    opts: shuffleArray([
-                        { text: "생활밀착형 기초질서·스쿨존 안전 조례 10대 패키지와 투명한 후원금 공개 원칙을 발표한다", delta: +4.2 },
-                        { text: "공천 심사위원들에게 지역 유지들의 청탁 서명부와 고액의 개인 정치자금을 전달한다", delta: -12.0, dq: "공천 헌금 제공 혐의로 후보 등록 무효 및 선관위 고발 처리되었습니다!" },
-                        { text: "구체적 공약 없이 '일단 뽑아주면 다 해결하겠다'는 구호만 반복해 자질 논란을 자초한다", delta: -3.5 }
-                    ])
-                },
-                {
-                    phase: "2단계: 지역구 유세 및 공직선거법 준수",
-                    q: "[초선 유세전] 상대 후보 측 운동원이 불법 현수막과 허위 비방 전단지를 살포하며 도발해 옵니다. 유세 전략은?",
-                    opts: shuffleArray([
-                        { text: "선관위에 증거를 공식 신고해 법대로 대응하고, 유권자 눈높이에 맞춘 골목 경청 투어를 이어간다", delta: +3.8 },
-                        { text: "맞불 작전으로 확성기 출력 제한을 초과해 밤 11시까지 아파트 단지 앞에서 소음 유세를 강행한다", delta: -4.0 },
-                        { text: "유권자 표심을 잡기 위해 경로당과 상가 번영회에 식사 대접과 기념품을 돌린다", delta: -15.0, dq: "공직선거법상 기부행위 제한 위반으로 후보직이 즉각 박탈되었습니다!" }
-                    ])
-                },
-                {
-                    phase: "3단계: 선관위 주관 후보자 TV 토론회",
-                    q: "[초선 최종 TV 토론] 상대 후보가 '프로신고러 출신은 규제와 처벌만 외쳐 지역 상권을 위축시킨다'고 맹공합니다. 반론은?",
-                    opts: shuffleArray([
-                        { text: "불법 주정차·원산지 둔갑 근절이 오히려 선량한 자영업자 매출을 보호한다는 통계 데이터로 반박한다", delta: +4.5 },
-                        { text: "감정적으로 흥분해 상대 후보의 인신공격과 확인되지 않은 가족 사생활 의혹을 폭로한다", delta: -4.5 },
-                        { text: "상권 위축 지적을 인정하며 당선되면 지역구 내 모든 주정차·환경 단속을 유예하겠다고 공약한다", delta: -3.8 }
-                    ])
-                }
-            ] : [
-                {
-                    phase: `1단계: ${nextTerm}선 현역 의정활동 평가 & 공천 검증`,
-                    q: hadFailPenalty
-                        ? `[${nextTerm}선 공천 재심사 경고] 지난 ${state.mpTerms}선 임기에서 의정활동 평가 미달로 물의를 빚은 탓에 공천 배제(컷오프) 위기에 놓였습니다! 유권자와 당원 앞에 어떻게 소명할까요?`
-                        : `[${nextTerm}선 도전자 현역 검증] 상대 신인 후보들이 '다선 기득권 교체론'과 지난 4년 의정활동 성적표를 집중 공격합니다. 어떻게 돌파할까요?`,
-                    opts: shuffleArray([
-                        { text: hadFailPenalty
-                            ? `지난 ${state.mpTerms}선 임기의 과오를 공개 사과하고, 세비 반납 서약 및 입법 보완 로드맵을 제출해 컷오프를 돌파한다`
-                            : `지난 ${state.mpTerms}번의 임기 동안 발의·통과시킨 민생 법안 백서와 지역구 안전지수 개선 수치를 공개 검증받는다`, delta: +4.3 },
-                        { text: "현역 프리미엄을 앞세워 당내 경선 토론회를 거부하고 전략공천(단수공천)만 요구해 당원 반발을 산다", delta: -4.5 },
-                        { text: "의정보고회 명목으로 선거구민에게 유료 공연 티켓과 기념품을 무상 배포한다", delta: -15.0, dq: "공직선거법상 의정보고회 빙자 기부행위 위반으로 후보 등록이 무효화되었습니다!" }
-                    ])
-                },
-                {
-                    phase: `2단계: ${nextTerm}선 수성전·이익단체 압박 돌파`,
-                    q: `[${nextTerm}선 유세전] 지역구 개발 이익단체들이 '불법 증축·환경 규제 완화를 약속하면 몰표를 주겠다'며 공개 질의서를 보냈습니다.`,
-                    opts: shuffleArray([
-                        { text: "표 손실을 감수하고 '안전과 법치는 표와 거래할 수 없다'며 합법적 도시재생 지원 대안을 제시한다", delta: +4.5 },
-                        { text: "당선을 위해 이익단체 요구를 전격 수용했다가 시민단체로부터 '초심을 잃은 변절자'로 낙선운동 대상이 된다", delta: -4.8 },
-                        { text: "질의서에 모호한 답변을 보낸 뒤 상대 후보의 경력을 허위로 깎아내리는 가짜뉴스를 SNS에 유포한다", delta: -12.0, dq: "허위사실공표죄로 선관위 검찰 고발 및 후보직 사퇴 처리되었습니다!" }
-                    ])
-                },
-                {
-                    phase: `3단계: ${nextTerm}선 당락을 가르는 최종 TV 토론`,
-                    q: `[${nextTerm}선 최종 토론] '왜 또 당신이 국회의원을 해야 하는가? 중앙정치와 지역 발전을 동시에 이끌 비전은 무엇인가?'라는 마지막 질문입니다.`,
-                    opts: shuffleArray([
-                        { text: `${nextTerm}선 중진의 입법 추진력으로 국가 단위 공익신고 개혁과 지역구 숙원 예산을 동시에 완수할 로드맵을 제시한다`, delta: +4.8 },
-                        { text: "다선 의원의 관록만 내세우며 신인 후보의 정책 질의를 '정치 초보의 훈수'라고 무시해 오만하다는 비판을 받는다", delta: -4.2 },
-                        { text: "재원 대책 없는 대형 토목 공약을 남발하다가 재정 추계 질문에 답변하지 못해 진땀을 흘린다", delta: -3.6 }
-                    ])
-                }
-            ]));
+            const campaignStages = withFlowSeed(flowSeed, () => buildMpCampaignStages(nextTerm, hadFailPenalty));
 
             function renderMpCampaign() {
                 const cur = campaignStages[campaignStep];
@@ -1516,6 +1597,7 @@
         function startMpTerm(currentTerm, electedVote, resumeFlow) {
             const flow = resumeFlow || {
                 kind: 'mpTerm', term: currentTerm, vote: electedVote,
+                approval: Math.round(electedVote),
                 step: 0, score: 0, seed: newFlowSeed()
             };
             const flowSeed = flow.seed;
@@ -1601,6 +1683,46 @@
                         ])
                     }
                 ];
+            } else if (currentTerm === 3) {
+                // 3선: 상임위원장 — 예산·협상·조율이 중심
+                issues = [
+                    {
+                        year: "1년 차 (상임위 법안 심사와 이해충돌)",
+                        q: "[3선 1년 차] 상임위원장을 맡은 첫해, 심사 안건에 본인 지역구의 대형 개발 사업 인허가가 걸려 있습니다. 이해충돌을 어떻게 처리할까요?",
+                        opts: shuffleArray([
+                            { text: "이해충돌방지법에 따라 해당 안건 심사에서 회피 신고를 하고, 대리 위원이 공개 심사하도록 절차를 회의록에 남긴다", ok: true },
+                            { text: "위원장 직권으로 안건을 서면 심사로 돌려 사실상 통과시키고, 회의록에는 이해관계를 적지 않는다", ok: false },
+                            { text: "지역구 민원 해결을 명분으로 심사 기일을 늘려 업체 측과 비공개로 협의한다", ok: false }
+                        ])
+                    },
+                    {
+                        year: "2년 차 (예결위 증액 심사와 재정준칙)",
+                        q: "[3선 2년 차] 예산 심사에서 야당과 정부가 '지역 안전 예산'과 '감세 재원'으로 정면 충돌해 예산안 처리가 연말을 넘기려 합니다.",
+                        opts: shuffleArray([
+                            { text: "재정준칙 범위 안에서 안전 예산을 우선 배정하고 감세 항목은 단계 시행으로 조정한 수정안을 양측에 제시한다", ok: true },
+                            { text: "예산안 통과를 볼모로 지역구 특별교부세 증액을 조건에 끼워 넣어 협상을 결렬시킨다", ok: false },
+                            { text: "정부 예산안을 전액 삭감하는 강경책으로 당론을 몰아붙여 예산 집행 공백을 만든다", ok: false }
+                        ])
+                    },
+                    {
+                        year: "3년 차 (여야 협상과 필리버스터)",
+                        q: "[3선 3년 차] 여소야대 상황에서 공익신고자 보호 강화법 처리를 두고 야당이 필리버스터를 예고했습니다.",
+                        opts: shuffleArray([
+                            { text: "야당 간사와 조문 단위로 협상해 처벌 조항은 강화하고 부담 조항은 단계 적용하는 합의안을 도출한다", ok: true },
+                            { text: "합의 없이 본회의 직회부로 밀어붙여 법안이 폐기되고 상임위 신뢰만 잃는다", ok: false },
+                            { text: "야당 의원들의 지역구 예산을 미끼로 표결을 요구해 '예산 거래' 논란을 자초한다", ok: false }
+                        ])
+                    },
+                    {
+                        year: "4년 차 (당내 갈등과 지도부 견제)",
+                        q: "[3선 4년 차] 당 지도부가 내년 총선을 앞두고 '공익신고 감독관' 축소 개편안을 밀어붙입니다. 상임위 차원의 조율은?",
+                        opts: shuffleArray([
+                            { text: "당내 공개 토론회를 열어 축소 개편의 위험을 수치로 제시하고, 현행 유지안을 당론으로 채택시키는 표를 모은다", ok: true },
+                            { text: "지도부 눈치를 보며 개편안에 침묵하고 지역구 예산만 챙겨 조용히 표결에 참여한다", ok: false },
+                            { text: "지도부에 반발해 탈당을 시사하며 상임위를 보이콧해 법안 심사가 마비된다", ok: false }
+                        ])
+                    }
+                ];
             } else {
                 issues = [
                     {
@@ -1646,6 +1768,7 @@
 
             let step = flow.step;
             let score = flow.score;
+            let approval = (flow.approval === undefined || flow.approval === null) ? Math.round(flow.vote) : flow.approval;
 
             function renderMpStep() {
                 const cur = issues[step];
@@ -1653,7 +1776,7 @@
                     <div class="w-full max-w-md space-y-3 text-center">
                         <div class="flex justify-between items-center bg-indigo-950/90 border border-indigo-500/40 px-3 py-1.5 rounded-full text-xs">
                             <span class="font-black text-indigo-300">🏛️ ${currentTerm}선 국회의원 (${cur.year})</span>
-                            <span class="font-black text-amber-300">통과 점수: ${score} / ${step} (4/4 만점 필수)</span>
+                            <span class="font-black ${approval < 40 ? 'text-rose-400 animate-pulse' : 'text-amber-300'}">의정 지지율: ${approval}% · 통과 점수: ${score}/${step} (4/4 필수)</span>
                         </div>
                         <p class="text-xs sm:text-sm font-bold text-white bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">${cur.q}</p>
                         <div class="space-y-2">
@@ -1665,7 +1788,14 @@
 
             window.answerMp = (ok) => {
                 if (ok) score++;
+                else {
+                    // 의정활동 중 실수는 지지율에 바로 반영한다 (한 번의 실수 = -8%p, 명성 -40)
+                    approval = Math.max(0, approval - 8);
+                    state.fame = Math.max(0, state.fame - 40);
+                    addLog(`📉 <b>[${currentTerm}선 의정활동 실수!]</b> 부적절한 대응으로 지지율이 8%p 빠지고 명성이 40 하락했습니다. (현재 지지율 ${approval}%)`, "text-rose-400 font-bold");
+                }
                 step++;
+                flow.approval = approval;
                 if (step < issues.length) {
                     flow.step = step;
                     flow.score = score;
@@ -1936,83 +2066,8 @@
         }
 
         // ==========================================
-        // 7. 하루 마감 (생활비 정산 + 고난도 법령 퀴즈)
+        // 7. 하루 마감 (생활비 정산 + 휴식 — 질문 없이 바로 진행)
         // ==========================================
-        const DAILY_QUIZZES = [
-            {
-                q: "장애인 전용주차구역에 주차하지는 않았으나 구역 앞선에 바짝 평행주차하여 진입을 방해한 경우 과태료는?",
-                opts: ([
-                    { text: "장애인등편의법상 주차방해 행위로 일반 불법주차(10만 원)의 5배인 과태료 50만 원이 부과된다", ok: true },
-                    { text: "주차구역 구획선 내부에 바퀴가 닿지 않았으므로 계도 조치만 가능하고 과태료 부과는 불가하다", ok: false },
-                    { text: "일반 주정차 위반과 동일하게 승용차 기준 과태료 4만 원이 부과되고 견인 조치는 제외된다", ok: false }
-                ]),
-                note: "장애인 전용주차구역 주차방해 행위는 과태료 50만 원으로 일반 불법주차(10만 원)보다 5배 무겁습니다."
-            },
-            {
-                q: "장애인 자동차 표지를 위조·변조하거나 타인에게 양도·대여하여 부당 사용한 경우 부과되는 과태료는?",
-                opts: ([
-                    { text: "장애인등편의법 제27조에 따라 과태료 200만 원이 부과되며 표지 회수 및 형사처벌 대상이 될 수 있다", ok: true },
-                    { text: "최초 1회 적발 시에는 경고장만 발부되고 2회 이상 누적 적발 시에만 과태료 30만 원이 부과된다", ok: false },
-                    { text: "차량 소유주와 실제 운전자가 직계가족 관계라면 보행상 장애인이 탑승하지 않아도 부당사용이 아니다", ok: false }
-                ]),
-                note: "장애인 표지 위변조 및 부당사용은 과태료 200만 원과 형법상 공문서 위변조죄 적용 대상입니다."
-            },
-            {
-                q: "안전신문고 앱을 통해 '보도(인도) 위 불법주정차'를 신고할 때 과태료 부과를 위한 최소 촬영 간격 기준은?",
-                opts: ([
-                    { text: "동일한 위치와 각도에서 1분 이상 간격으로 촬영한 사진 2장(배경·번호판 식별 가능)을 첨부해야 한다", ok: true },
-                    { text: "보도 위 주정차는 즉시 위험 행위이므로 5초 간격으로 연속 촬영한 사진 2장만으로도 즉시 부과된다", ok: false },
-                    { text: "시동을 끄고 운전자가 하차한 상태임을 증명하기 위해 최소 15분 이상 간격의 동영상 첨부가 필수다", ok: false }
-                ]),
-                note: "안전신문고 6대 불법주정차(보도, 횡단보도, 교차로 모퉁이, 버스정류소, 소화전, 어린이보호구역)는 1분 간격 2장이 기본 기준입니다."
-            },
-            {
-                q: "어린이보호구역(스쿨존) 내 신호등 없는 횡단보도 앞 일시정지 의무를 위반한 승용차 운전자의 범칙금과 벌점은?",
-                opts: ([
-                    { text: "보행자 횡단 여부와 관계없이 일시정지 의무가 적용되며 범칙금 12만 원과 벌점 20점이 부과된다", ok: true },
-                    { text: "횡단보도 위에 보행자가 실제로 건너고 있는 경우에만 일시정지 의무가 있으며 범칙금은 6만 원이다", ok: false },
-                    { text: "야간 및 주말에는 어린이 통학 시간이 아니므로 일시정지 의무가 해제되어 서행 통과가 허용된다", ok: false }
-                ]),
-                note: "도로교통법 제27조 제7항에 따라 어린이보호구역 내 신호기 없는 횡단보도 앞에서는 보행자 유무와 무관하게 무조건 일시정지해야 합니다."
-            },
-            {
-                q: "자동차 전용도로(강변북로·올림픽대로 등)에 이륜자동차(오토바이)나 개인형 이동장치(전동킥보드)가 진입한 경우 처벌은?",
-                opts: ([
-                    { text: "도로교통법 제63조 위반으로 범칙금이 아닌 형사처벌 대상(30만 원 이하 벌금이나 구류)이 된다", ok: true },
-                    { text: "배기량 125cc를 초과하는 대형 이륜자동차는 안전장구를 착용한 경우 자동차 전용도로 주행이 허용된다", ok: false },
-                    { text: "최고속도 25km/h 이하 전동킥보드는 갓길 우측 끝차로를 이용하면 고속도로 외 전용도로 진입이 가능하다", ok: false }
-                ]),
-                note: "자동차 전용도로는 긴급자동차 외 이륜차·전동킥보드 통행이 전면 금지되며 위반 시 형사입건(전과 기록)됩니다."
-            },
-            {
-                q: "적색 노면표시(연석 적색 도색)가 설치된 소화전 5m 이내 불법주정차 시 승용차 기준 과태료 금액은?",
-                opts: ([
-                    { text: "일반 주정차 과태료(4만 원)의 2배로 상향된 과태료 8만 원(승합차 9만 원)이 부과된다", ok: true },
-                    { text: "어린이보호구역과 동일한 3배 가중 기준이 적용되어 승용차 기준 과태료 12만 원이 부과된다", ok: false },
-                    { text: "적색 노면표시 유무와 관계없이 전국 모든 소화전 반경 10m 이내는 일괄 과태료 10만 원이 부과된다", ok: false }
-                ]),
-                note: "적색 노면표시가 된 소방시설 5m 이내 주정차는 승용차 8만 원, 승합차 9만 원의 가중 과태료가 부과됩니다."
-            },
-            {
-                q: "종량제 규격 봉투를 사용하지 않고 일반 비닐봉투에 생활폐기물을 담아 무단투기한 경우 기본 과태료는?",
-                opts: ([
-                    { text: "폐기물관리법 시행령에 따라 1차 위반 시 과태료 20만 원이 부과되며 신원 단서가 확보되어야 한다", ok: true },
-                    { text: "담배꽁초 무단투기와 동일한 경범죄 기준이 적용되어 1차 위반 시 과태료 5만 원이 부과된다", ok: false },
-                    { text: "사업장이 아닌 일반 가정집에서 배출한 생활폐기물은 과태료 대신 경고장만 3회까지 발부된다", ok: false }
-                ]),
-                note: "담배꽁초·휴지 등 휴대 폐기물 투기는 5만 원, 비닐봉투 등 간이보관기구 이용 무단투기는 20만 원의 과태료가 부과됩니다."
-            },
-            {
-                q: "원산지 표시법상 음식점이 수입산 소고기를 '국내산 한우'로 거짓 표시하여 판매하다 적발된 경우 형사처벌 수위는?",
-                opts: ([
-                    { text: "7년 이하의 징역 또는 1억 원 이하의 벌금에 처해지며 영업소 명칭과 위반 사실이 홈페이지에 공표된다", ok: true },
-                    { text: "원산지 미표시와 동일하게 1차 위반 시 과태료 30만 원만 부과되고 형사입건은 제외된다", ok: false },
-                    { text: "손님에게 실제 판매하기 전 주방 냉장고에 보관만 한 상태라면 거짓표시 미수범으로 처벌받지 않는다", ok: false }
-                ]),
-                note: "원산지 거짓표시는 중대 식품범죄로 7년 이하 징역 또는 1억 원 이하 벌금 및 농관원 공익신고 포상금 지급 대상입니다."
-            }
-        ];
-
         function nextDay() {
             if (state.gameEnded) return;
             const cost = getDailyLivingCost();
@@ -2043,66 +2098,15 @@
             updateHUD();
             if (state.gameEnded) return;
 
-            if (state.usedQuizIdx.length >= DAILY_QUIZZES.length) state.usedQuizIdx = [];
-            const avail = DAILY_QUIZZES.map((_, i) => i).filter(i => !state.usedQuizIdx.includes(i));
-            const idx = avail[randInt(0, avail.length - 1)];
-            state.usedQuizIdx.push(idx);
-            showMorningQuiz(idx);
-        }
-
-        // 퀴즈 선택지 순서: 저장본에 있으면 그대로, 없으면 새로 섞어 상태에 고정한다
-        function quizOrder(quiz, saved) {
-            const n = quiz.opts.length;
-            const ok = Array.isArray(saved) && saved.length === n && saved.every(function (i) {
-                return typeof i === 'number' && i >= 0 && i < n;
-            }) && new Set(saved).size === n;
-            if (ok) return saved.slice();
-            return shuffleArray(quiz.opts.map(function (_, i) { return i; }));
-        }
-
-        // 아침 퀴즈 화면 — 뽑힌 문항과 선택지 순서를 state.quiz 에 남겨 새로고침해도 같은 문항으로 돌아온다
-        function showMorningQuiz(idx, order) {
-            const quiz = DAILY_QUIZZES[idx];
-            if (!quiz) { renderIdleScreen(); return; }
-            const ord = quizOrder(quiz, order);
-            state.quiz = { idx: idx, order: ord };
-            state.screen = 'quiz';
+            // 휴식에는 질문이 없다: 날짜만 넘어가고 체력이 전부 회복된다
+            addLog(`🛌 <b>[하루 마감]</b> 생활비 ${cost.toLocaleString()}원을 정산하고 푹 쉬었습니다. 체력 ${state.stamina}/${state.maxStamina} 회복!`, "text-sky-300 font-bold");
             saveGame();
-            const opts = ord.map(function (i) { return quiz.opts[i]; });
-
-            document.getElementById('game-stage').innerHTML = `
-                <div class="w-full max-w-md space-y-3 text-center">
-                    <span class="bg-sky-500/20 text-sky-300 text-xs font-black px-3 py-1 rounded-full">🌅 DAY ${state.day} 아침 법령 팩트체크 퀴즈</span>
-                    <p class="text-xs sm:text-sm font-bold text-white bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">${quiz.q}</p>
-                    <div class="space-y-2">
-                        ${opts.map(o => `<button onclick="answerDailyQuiz(${o.ok}, '${quiz.note.replace(/'/g, "\\'")}')" class="btn-game w-full bg-slate-800 hover:bg-sky-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white">${o.text}</button>`).join('')}
-                    </div>
+            renderIdleScreen(`
+                <div class="bg-sky-950/70 border border-sky-500/50 p-3.5 rounded-xl text-left text-xs space-y-1">
+                    <div class="font-black text-sky-300">🛌 휴식 완료 — 체력 전부 회복!</div>
+                    <div class="text-slate-300">생활비 ${cost.toLocaleString()}원 자동 정산 · 체력 ${state.stamina}/${state.maxStamina} · DAY ${state.day} 시작</div>
                 </div>
-            `;
-
-            window.answerDailyQuiz = (ok, note) => {
-                state.quiz = null;
-                if (state.screen === 'quiz') state.screen = null;
-                if (ok) {
-                    const exp = gainExp(35);
-                    state.fame += 15;
-                    addLog(`🧠 <b>[아침 퀴즈 정답!]</b> 정확한 법령 지식으로 명성 +15, EXP +${exp}!`, "text-sky-300 font-bold");
-                    renderIdleScreen(`
-                        <div class="bg-sky-950/70 border border-sky-500/50 p-3.5 rounded-xl text-left text-xs space-y-1">
-                            <div class="font-black text-sky-300">🧠 아침 팩트체크 정답! (명성 +15, EXP +${exp})</div>
-                            <div class="text-slate-300">${note}</div>
-                        </div>
-                    `);
-                } else {
-                    addLog(`📖 <b>[아침 퀴즈 오답]</b> 해설: ${note}`, "text-slate-400");
-                    renderIdleScreen(`
-                        <div class="bg-slate-800 border border-slate-700 p-3.5 rounded-xl text-left text-xs space-y-1">
-                            <div class="font-black text-amber-300">📖 아쉽지만 오답입니다!</div>
-                            <div class="text-slate-300">${note}</div>
-                        </div>
-                    `);
-                }
-            };
+            `);
         }
 
         // ==========================================
@@ -2181,7 +2185,6 @@
 
         function triggerEnding(type, finalVal = 0) {
             state.election = null;
-            state.quiz = null;
             state.screen = null;
             state.gameEnded = true;
             state.endingType = type;
@@ -2319,21 +2322,11 @@
                 const approval = Math.floor(numOr(raw.approval, -100));
                 if (approval < 0 || approval > 100) return null;
                 flow.approval = approval;
+            } else if (kind === 'mpTerm') {
+                // 활동 지지율(예전 저장본에는 없으므로 득표율에서 시작)
+                flow.approval = Math.max(0, Math.min(100, Math.floor(numOr(raw.approval, Math.round(vote)))));
             }
             return flow;
-        }
-
-        // 아침 퀴즈 대기 상태: 뽑힌 문항 인덱스와 선택지 순서를 저장한다
-        function normalizeQuiz(raw) {
-            if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-            const idx = Math.floor(numOr(raw.idx, -1));
-            if (idx < 0 || idx >= DAILY_QUIZZES.length) return null;
-            const quiz = DAILY_QUIZZES[idx];
-            const n = quiz.opts.length;
-            let order = intArray(raw.order);
-            const ok = order.length === n && order.every(function (i) { return i >= 0 && i < n; }) && new Set(order).size === n;
-            if (!ok) order = quiz.opts.map(function (_, i) { return i; });
-            return { idx: idx, order: order };
         }
 
         // 저장본을 현재 스키마로 검증·정규화한다. 형식이 어긋나면 null(새 게임).
@@ -2363,8 +2356,8 @@
                 upgrades: { camera: 1, stamina: 1 },
                 villains: {},
                 claimedMilestones: intArray(raw.claimedMilestones),
-                usedQuizIdx: intArray(raw.usedQuizIdx),
                 usedHistIdx: intArray(raw.usedHistIdx),
+                patrolsSinceHist: Math.max(0, Math.floor(numOr(raw.patrolsSinceHist, 0))),
                 usedBroadcastIdx: { youtube: [], lecture: [], tv: [] }
             };
             s.stamina = Math.max(0, Math.min(s.maxStamina, Math.round(numOr(raw.stamina, s.maxStamina))));
@@ -2382,12 +2375,7 @@
             const b = (raw.usedBroadcastIdx && typeof raw.usedBroadcastIdx === 'object') ? raw.usedBroadcastIdx : {};
             s.usedBroadcastIdx = { youtube: intArray(b.youtube), lecture: intArray(b.lecture), tv: intArray(b.tv) };
             s.election = normalizeElectionFlow(raw.election);
-            s.quiz = normalizeQuiz(raw.quiz);
-            s.screen = null;
-            if (raw.screen === 'election' && s.election) s.screen = 'election';
-            else if (raw.screen === 'quiz' && s.quiz) s.screen = 'quiz';
-            else if (s.quiz) s.screen = 'quiz';            // 화면 표시가 없는 예전 저장본 보정
-            else if (s.election) s.screen = 'election';
+            s.screen = s.election ? 'election' : null;
             return s;
         }
 
@@ -2595,7 +2583,6 @@
         // 이어하기 모달에 보여줄 "어디서 멈췄는지" — 실제 복원 지점과 같은 기준으로 쓴다
         function progressSummaryText() {
             const e = state.election;
-            if (state.quiz && (state.screen === 'quiz' || !e)) return '🌅 DAY ' + state.day + ' 아침 퀴즈 대기 중';
             if (e && FLOW_STAGES[e.kind]) {
                 const at = (e.step + 1) + '/' + FLOW_STAGES[e.kind];
                 if (e.kind === 'mpCampaign') return '🗳️ ' + e.term + '선 유세 ' + at + '단계 진행 중';
@@ -2603,25 +2590,19 @@
                 if (e.kind === 'presCampaign') return '👑 선출 유세 ' + at + '단계 진행 중';
                 if (e.kind === 'presTerm') return '👑 임기 ' + at + '년 차 진행 중';
             }
-            if (state.quiz) return '🌅 DAY ' + state.day + ' 아침 퀴즈 대기 중';
             return state.mpTerms > 0 ? '선출 ' + state.mpTerms + '선 진행 중' : '선출 전';
         }
 
         // 저장본에 진행 중이던 화면이 있으면 그 지점부터 다시 연다
         function resumeInProgress() {
             const flow = state.election;
-            const quiz = state.quiz;
-            const quizOnScreen = quiz && DAILY_QUIZZES[quiz.idx] && (state.screen === 'quiz' || !flow);
             try {
-                if (quizOnScreen) { showMorningQuiz(quiz.idx, quiz.order); return true; }
                 if (flow && flow.kind === 'mpCampaign') { startMpElection(flow); return true; }
                 if (flow && flow.kind === 'mpTerm') { startMpTerm(flow.term, flow.vote, flow); return true; }
                 if (flow && flow.kind === 'presCampaign') { startPresidentialElection(flow); return true; }
                 if (flow && flow.kind === 'presTerm') { startPresidentialTerm(flow.vote, flow); return true; }
-                if (quiz && DAILY_QUIZZES[quiz.idx]) { showMorningQuiz(quiz.idx, quiz.order); return true; }
             } catch (e) {
                 state.election = null;
-                state.quiz = null;
                 state.screen = null;
                 return false;
             }

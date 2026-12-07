@@ -559,7 +559,7 @@ def t13_presidential_flows():
     c = new_ctx()
     c.eval(r"""
     window.onload();
-    state.level = 14; state.fame = 50000; state.ageOffset = 8; state.stamina = 100; state.maxStamina = 100;
+    state.level = 15; state.fame = 50000; state.ageOffset = 8; state.stamina = 100; state.maxStamina = 100;
     startPresidentialElection();
     assert(state.election.kind === 'presCampaign', 'director campaign flow stored');
     window.answerPresCampaign(3.2, false);

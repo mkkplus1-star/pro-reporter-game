@@ -124,7 +124,7 @@
         <footer class="bg-slate-900 border-t border-slate-800 p-2.5 sm:p-3 grid grid-cols-5 gap-1.5 sm:gap-2">
             <button id="btn-patrol" onclick="startPatrol()" class="btn-game bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2.5 px-0.5 rounded-xl text-[10px] sm:text-sm whitespace-nowrap flex flex-col items-center justify-center shadow-lg">
                 <span>📸 순찰하기</span>
-                <span class="text-[9px] sm:text-[10px] font-bold opacity-80 whitespace-nowrap">체력 -25</span>
+                <span class="text-[9px] sm:text-[10px] font-bold opacity-80 whitespace-nowrap">체력 -35</span>
             </button>
             <button id="btn-broadcast" onclick="openSideJobModal()" class="btn-game bg-emerald-600 hover:bg-emerald-500 text-white font-black py-2.5 px-0.5 rounded-xl text-[10px] sm:text-sm whitespace-nowrap flex flex-col items-center justify-center shadow-lg">
                 <span>🎙️ 방송·시민활동</span>
@@ -435,7 +435,7 @@
                     <div class="text-5xl animate-float">🕵️‍♂️📱</div>
                     <div>
                         <h2 class="text-lg sm:text-xl font-black text-white">${getRankTitle()} (만 ${age}세)</h2>
-                        <p class="text-xs text-slate-400 mt-1">오늘의 순찰 또는 방송·시민활동을 선택하세요. (순찰 1회 체력 -25)</p>
+                        <p class="text-xs text-slate-400 mt-1">오늘의 순찰 또는 방송·시민활동을 선택하세요. (순찰 1회 체력 -35)</p>
                         <p class="text-[11px] text-slate-500 mt-1">체력이 모자라면 순찰 버튼을 누르세요. 광고를 보고 체력을 채울 수 있습니다.</p>
                     </div>
                     ${state.stamina <= 30 ? `<div class="bg-orange-950/70 border border-orange-500/50 text-orange-200 text-xs p-2.5 rounded-xl">⚠️ <b>피로 누적(체력 30 이하):</b> 촬영 흔들림(반려율 35%) 및 오신고 페널티 1.5배가 적용됩니다!</div>` : ''}
@@ -495,8 +495,8 @@
         // ==========================================
         function startPatrol() {
             if (state.gameEnded) return;
-            if (state.stamina < 25) { showStaminaShortage(); return; }
-            state.stamina -= 25;
+            if (state.stamina < 35) { showStaminaShortage(); return; }
+            state.stamina -= 35;
             updateHUD();
 
             // 긴급특보는 최소 3회 순찰마다 한 번, 확률도 낮게(0.14) 띄운다
@@ -1252,16 +1252,16 @@
         function openSideJobModal() {
             const age = getCurrentAge();
             const vCount = Object.keys(state.villains).length;
-            const canYt = state.level >= 3 && state.fame >= 700 && vCount >= 5;
-            const canLec = state.level >= 5 && state.fame >= 1600 && vCount >= 8;
-            const canTv = state.level >= 7 && state.fame >= 3200 && vCount >= 10;
+            const canYt = state.level >= 4 && state.fame >= 700 && vCount >= 5;
+            const canLec = state.level >= 6 && state.fame >= 1600 && vCount >= 8;
+            const canTv = state.level >= 8 && state.fame >= 3200 && vCount >= 10;
             const nextMpTerm = state.mpTerms + 1;
             const penaltyFame = state.mpLastTermFailed ? 500 : 0;
             const requiredMpFame = 4800 + state.mpTerms * 900 + penaltyFame;
-            const canMp = state.level >= 10 && state.fame >= requiredMpFame;
+            const canMp = state.level >= 11 && state.fame >= requiredMpFame;
             const presPenaltyFame = state.mpLastTermFailed ? 1000 : 0;
             const requiredPresFame = 9500 + presPenaltyFame;
-            const canPres = state.level >= 14 && state.fame >= requiredPresFame && age >= 40;
+            const canPres = state.level >= 15 && state.fame >= requiredPresFame && age >= 40;
 
             document.getElementById('game-stage').innerHTML = `
                 <div class="w-full max-w-md space-y-2.5">
@@ -1270,42 +1270,42 @@
                         <button onclick="renderIdleScreen()" class="text-xs text-slate-400 hover:text-white font-bold">✕ 닫기</button>
                     </div>
 
-                    <button onclick="startBroadcast('youtube', 35, 85000, 45, 55)" ${!canYt || state.stamina < 35 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
+                    <button onclick="startBroadcast('youtube', 45, 85000, 45, 55)" ${!canYt || state.stamina < 45 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📺 <블박 제보 채널> 블랙박스 제보 출연</div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.3 · 명성 700 · 도감 5종 (${vCount}/5) | 체력 -35</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.4 · 명성 700 · 도감 5종 (${vCount}/5) | 체력 -45</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canYt ? '출연 ➔' : '조건 미달'}</span>
                     </button>
 
-                    <button onclick="startBroadcast('lecture', 45, 180000, 70, 85)" ${!canLec || state.stamina < 45 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
+                    <button onclick="startBroadcast('lecture', 55, 180000, 70, 85)" ${!canLec || state.stamina < 55 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">🎓 동네 공익신고 일타강사 특강</div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.5 · 명성 1,600 · 도감 8종 (${vCount}/8) | 체력 -45</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.6 · 명성 1,600 · 도감 8종 (${vCount}/8) | 체력 -55</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canLec ? '강연 ➔' : '조건 미달'}</span>
                     </button>
 
-                    <button onclick="startBroadcast('tv', 55, 320000, 110, 120)" ${!canTv || state.stamina < 55 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
+                    <button onclick="startBroadcast('tv', 70, 320000, 110, 120)" ${!canTv || state.stamina < 70 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📡 공중파 시민토론 <현장 리포트 24></div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.7 · 명성 3,200 · 도감 10종 (${vCount}/10) | 체력 -55</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.8 · 명성 3,200 · 도감 10종 (${vCount}/10) | 체력 -70</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canTv ? '출연 ➔' : '조건 미달'}</span>
                     </button>
 
-                    <button onclick="startMpElection()" ${!canMp || state.stamina < 50 ? 'disabled' : ''} class="btn-game w-full bg-indigo-950 hover:bg-indigo-900 border ${state.mpLastTermFailed ? 'border-rose-500' : 'border-indigo-600'} p-3 rounded-xl text-left flex justify-between items-center">
+                    <button onclick="startMpElection()" ${!canMp || state.stamina < 60 ? 'disabled' : ''} class="btn-game w-full bg-indigo-950 hover:bg-indigo-900 border ${state.mpLastTermFailed ? 'border-rose-500' : 'border-indigo-600'} p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-indigo-200">🏛️ 명예 시민대표 선출 도전 (${nextMpTerm}선 · 시민투표 + 위원회 활동)</div>
-                            <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-indigo-300'}">조건: Lv.10 · 명성 ${requiredMpFame.toLocaleString()} 이상 ${state.mpLastTermFailed ? '(⚠️ 직전 활동 평가 미달 패널티: 명성+500 & 초기 득표율 -3.5%)' : ''} | 체력 -50</div>
+                            <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-indigo-300'}">조건: Lv.11 · 명성 ${requiredMpFame.toLocaleString()} 이상 ${state.mpLastTermFailed ? '(⚠️ 직전 활동 평가 미달 패널티: 명성+500 & 초기 득표율 -3.5%)' : ''} | 체력 -60</div>
                         </div>
                         <span class="text-xs font-black text-amber-300">${canMp ? '선출 도전 ➔' : '조건 미달'}</span>
                     </button>
 
-                    <button onclick="startPresidentialElection()" ${!canPres || state.stamina < 70 ? 'disabled' : ''} class="btn-game w-full bg-amber-950 hover:bg-amber-900 border ${state.mpLastTermFailed ? 'border-rose-500' : 'border-amber-500'} p-3 rounded-xl text-left flex justify-between items-center">
+                    <button onclick="startPresidentialElection()" ${!canPres || state.stamina < 85 ? 'disabled' : ''} class="btn-game w-full bg-amber-950 hover:bg-amber-900 border ${state.mpLastTermFailed ? 'border-rose-500' : 'border-amber-500'} p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-amber-300">🛡️ 안전국장 선출 도전 (후보 검증·시민투표 + 5년 임기)</div>
-                            <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-amber-200'}">조건: Lv.14 · 명성 ${requiredPresFame.toLocaleString()} 이상 · 만 40세 이상 ${state.mpLastTermFailed ? '(⚠️ 직전 시민대표 활동 평가 미달 패널티: 명성+1,000 & 초기 신뢰도 -3.5%)' : ''} | 체력 -70</div>
+                            <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-amber-200'}">조건: Lv.15 · 명성 ${requiredPresFame.toLocaleString()} 이상 · 만 40세 이상 ${state.mpLastTermFailed ? '(⚠️ 직전 시민대표 활동 평가 미달 패널티: 명성+1,000 & 초기 신뢰도 -3.5%)' : ''} | 체력 -85</div>
                         </div>
                         <span class="text-xs font-black text-amber-300">${canPres ? '안전국장 도전 ➔' : (age < 40 ? '만 40세 필요' : '조건 미달')}</span>
                     </button>
@@ -1498,8 +1498,8 @@
             if (resumeFlow) {
                 flow = resumeFlow;
             } else {
-                if (state.stamina < 50) return;
-                state.stamina -= 50;
+                if (state.stamina < 60) return;
+                state.stamina -= 60;
                 updateHUD();
                 const firstTerm = state.mpTerms + 1;
                 const baseVote0 = firstTerm === 1 ? 46.0 : Math.max(43.5, 46.0 - (firstTerm - 1) * 0.5);
@@ -1849,8 +1849,8 @@
             if (resumeFlow) {
                 flow = resumeFlow;
             } else {
-                if (state.stamina < 70 || getCurrentAge() < 40) return;
-                state.stamina -= 70;
+                if (state.stamina < 85 || getCurrentAge() < 40) return;
+                state.stamina -= 85;
                 updateHUD();
                 flow = {
                     kind: 'presCampaign', hadFailPenalty: state.mpLastTermFailed,
@@ -3122,7 +3122,7 @@
                 <div class="w-full max-w-md space-y-3 text-center">
                     <span class="bg-rose-500/20 text-rose-300 border border-rose-500/40 text-xs font-black px-3 py-1 rounded-full">🥤 체력 부족</span>
                     <p class="text-xs text-slate-300 bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">
-                        순찰에는 체력 25가 필요합니다. 지금 체력은 <b class="text-sky-300">${state.stamina}/${state.maxStamina}</b>입니다.<br>
+                        순찰에는 체력 35가 필요합니다. 지금 체력은 <b class="text-sky-300">${state.stamina}/${state.maxStamina}</b>입니다.<br>
                         광고를 보면 체력을 <b class="text-emerald-300">+45</b> 회복하고 바로 순찰할 수 있습니다.
                     </p>
                     <div class="grid grid-cols-1 gap-2">

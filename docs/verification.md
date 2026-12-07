@@ -5,7 +5,7 @@
 | 항목 | 결과 |
 | --- | --- |
 | 390 / 360 / 1920px 레이아웃 | 가로 스크롤 없음, 하단 5버튼 한 줄, 상·하단 광고 자리 정상 |
-| 순찰 · 채증 · 오신고 페널티 | 정상 (체력 -25, 포상금·명성·EXP 반영) |
+| 순찰 · 채증 · 오신고 페널티 | 정상 (체력 -35, 포상금·명성·EXP 반영) |
 | 빌런도감 12종 · 마일스톤 | 정상 |
 | 상점·투자 | 정상 |
 | 하루마감 · 아침 퀴즈 | 정상 |
@@ -83,7 +83,7 @@
 
 - 선택지 섞기는 흐름별 `seed`로 재현합니다(`withFlowSeed`). 같은 저장본이면 문항도 선택지 순서도 동일합니다.
 - 아침 퀴즈 선택지는 화면에 그릴 때 한 번 섞어 `state.quiz.order`에 남깁니다(테이블 자체는 고정 순서).
-- 확정된 보상·차감(체력 -50/-70, 명성·자금 정산, 나이 증가)은 기존처럼 `state` 본문에 바로 반영되어 흐름을 되살려도 두 번 지급되지 않습니다.
+- 확정된 보상·차감(체력 -60/-85, 명성·자금 정산, 나이 증가)은 기존처럼 `state` 본문에 바로 반영되어 흐름을 되살려도 두 번 지급되지 않습니다.
 - 흐름이 끝나거나 중단(후보직 박탈·낙선·탄핵·엔딩)되면 `election`·`screen`을 함께 지웁니다.
 
 ### 스키마 호환
@@ -117,3 +117,41 @@
 | `/toss/dist/index.html` (토스 중립 빌드) | 안전국장 선출 2/4단계(시민 신뢰도 46.7%)에서 새로고침 → 복원 | `7-toss-campaign-stage2.png`, `8-toss-resumed-stage2.png` |
 | `/toss/dist/index.html` | 하루마감 → 퀴즈(스쿨존 일시정지) → 새로고침 → 모달 "🌅 DAY 2 아침 퀴즈 대기 중" → 같은 퀴즈 복원 | `9-toss-quiz.png`, `10-toss-quiz-resume-modal.png`, `11-toss-quiz-resumed.png` |
 | `/toss/dist/index.html` | 퀴즈 정답 처리 후 다시 새로고침 → 모달 "👑 선출 유세 2/4단계 진행 중"으로 유세 지점 재개 | `10-toss-quiz-resume-modal.png` |
+
+## 난이도 상향 — 2026-12-08 (커밋 `a40ac7d` + 체력·레벨 추가 상향)
+
+### 추가 상향한 수치 (웹·토스 순화 빌드 동일)
+
+| 행동 | 체력 소모 | 필요 레벨 |
+| --- | --- | --- |
+| 📸 순찰하기 | 25 → **35** | – |
+| 📺 블박 제보 채널 출연 | 35 → **45** | 3 → **4** |
+| 🎓 지자체 공익신고 일타강사 특강 | 45 → **55** | 5 → **6** |
+| 📡 공중파 시사토론 | 55 → **70** | 7 → **8** |
+| 🏛️ 국회의원 선거 출마 (명예 시민대표 선출) | 50 → **60** | 10 → **11** |
+| 👑 대통령 선거 출마 (안전국장 선출) | 70 → **85** | 14 → **15** |
+
+- 버튼 라벨(`체력 -XX`), 대기 화면 안내(`순찰 1회 체력 -35`), 체력 부족 모달, 잠금 임계값(`state.stamina < X`), 실제 차감이 모두 같은 값입니다.
+- 조건 문구(`조건: Lv.X …`)와 실제 레벨 체크(`state.level >= X`)도 함께 +1 했습니다.
+- 100 체력에서 순찰 2회(35+35=70) 뒤 세 번째는 체력 부족 모달이 뜨고, 휴식(하루마감)이나 광고 회복(체력 +45)으로 이어서 플레이할 수 있습니다.
+
+### 검증 (`difficulty_test.py` 8·9번 항목)
+
+| 항목 | 결과 |
+| --- | --- |
+| 행동별 실제 차감량 | 순찰 -35 / 유튜브 -45 / 강연 -55 / 공중파 -70 / 출마 -60 / 대선 -85 |
+| 잠금 임계값 | 각 비용 1 낮은 체력에서 잠김, 비용과 같은 체력에서 열림 |
+| 레벨 경계 | Lv.3 잠김·Lv.4 열림, Lv.5·6, Lv.7·8, Lv.10·11, Lv.14·15 각각 확인 |
+| 라벨·문구 일치 | 조건 문구·체력 라벨·안내 문구가 실제 값과 같음(정적 검사 포함) |
+| 회귀 | `logic_test.py`, `toss_logic_test.py`, `toss/tests/logic_test.py`, `toss/tests/save_test.py` 19건, `static_check.py`, `toss/check_neutral.py`(민감 0·비속어 0·dist==src) 모두 통과 |
+
+실행:
+
+```bash
+python3 logic_test.py repo/index.html
+python3 difficulty_test.py repo/index.html
+python3 difficulty_test.py repo/toss/dist/index.html
+python3 toss_logic_test.py repo/toss/dist/index.html
+cd repo && python3 toss/tests/logic_test.py && python3 toss/tests/save_test.py && python3 toss/check_neutral.py && cd ..
+python3 static_check.py repo/index.html
+```

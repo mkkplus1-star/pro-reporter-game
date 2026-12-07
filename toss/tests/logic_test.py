@@ -64,7 +64,7 @@ assert(AdBridge.env() === 'web', 'web env');
 // ---- 순찰 12종 전부 렌더 ----
 state.stamina = 100;
 startPatrol();
-assert(state.stamina === 75, 'patrol stamina -25');
+assert(state.stamina === 65, 'patrol stamina -35');
 var scen = [scenarioDisabledParking, scenarioForgedDisabledTag, scenarioSmoker, scenarioRecklessDriving, scenarioSchoolZone,
             scenarioFireHydrant, scenarioTrashDump, scenarioIllegalBanner, scenarioOriginFake, scenarioValleyOccupy, scenarioWastewater,
             scenarioHistoricalEvent];
@@ -169,7 +169,7 @@ if (state.mpTerms === 4) {
 }
 
 // ---- 안전국장 선출 → 5년 임기 → 레전드 엔딩 ----
-state.gameEnded = false; state.level = 14; state.fame = 50000; state.stamina = 200;
+state.gameEnded = false; state.level = 15; state.fame = 50000; state.stamina = 200;
 state.mpLastTermFailed = false;
 startPresidentialElection();
 assert(stage().indexOf('안전국장 선출') >= 0, 'director campaign screen');
@@ -201,7 +201,9 @@ for (var k = 0; k < keys.length; k++) {
 state.gameEnded = false; state.money = 500000; state.stamina = 100; state.debtDays = 0;
 var d0 = state.day; nextDay();
 assert(state.day === d0 + 1, 'day advanced');
-assert(stage().indexOf('퀴즈') >= 0, 'quiz rendered');
+assert(stage().indexOf('휴식 완료') >= 0, 'rest without quiz: ' + stage().slice(0, 120));
+assert(stage().indexOf('퀴즈') < 0, 'no quiz on rest');
+assert(state.stamina === state.maxStamina, 'rest refills stamina');
 state.money = 0; state.debtDays = 0;
 showLivingCostShortage(35000);
 assert(stage().indexOf('생활비 부족') >= 0, 'cost modal');

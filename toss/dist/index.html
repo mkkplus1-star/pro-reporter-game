@@ -1443,6 +1443,7 @@
                 if (ok) {
                     state.money += p;
                     state.fame += f;
+                    if (!state.broadcastDone) state.broadcastDone = { youtube: 0, lecture: 0, tv: 0 };
                     state.broadcastDone[type] = broadcastDoneCount(type) + 1;   // 출연 성공 기록 → 직업 승급 조건
                     const gained = gainExp(e);
                     addLog(`🎙️ <b>[생방송 대성공!]</b> 출연료 +${p.toLocaleString()}원, 명성 +${f}, EXP +${gained}`, "text-emerald-400 font-bold");

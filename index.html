@@ -267,6 +267,8 @@
                 usedBroadcastIdx: { youtube: [], lecture: [], tv: [] },
                 broadcastDone: { youtube: 0, lecture: 0, tv: 0 },  // 방송 출연 성공 횟수 (직업 승급 조건)
                 agedYears: 0,       // 노화로 이미 깎은 햇수 (만 40세 이후)
+                hasAiGlasses: false,   // 🕶️ AI 스마트 안경 보유 여부 (1,000,000원 장비)
+                aiGlassesWorn: false,  // AI 안경 착용 여부 (구매하면 바로 착용)
                 election: null,     // 진행 중인 선출·임기 흐름 (없으면 null)
                 screen: null        // 마지막으로 보던 화면 (진행 중 흐름이 있으면 'election')
             };
@@ -341,6 +343,99 @@
                 addLog(`👴 <b>[노화]</b> 만 ${getCurrentAge()}세 — 나이를 먹어 최대 체력이 ${lost} 줄었습니다. (지금 최대 ${state.maxStamina} · 40세부터 매년 -${AGING_PER_YEAR} · 하한 ${AGING_FLOOR})`, "text-orange-300 font-bold");
             }
             return lost;
+        }
+
+        // ===== 🕶️ AI 스마트 안경 (1,000,000원 장비) =====
+        // 순찰에서는 정답 선택지를 표시해 주지만, 방송·선출·임기 활동에서 쓰면 부정행위 적발 리스크가 따른다.
+        const AI_GLASSES_PRICE = 1000000;
+        const AI_RISK_BROADCAST = 0.30;   // 방송 출연 1회당 적발 확률
+        const AI_RISK_ELECTION = 0.30;    // 선출 도전(유세) 1회당 적발 확률
+        const AI_RISK_TERM = 0.20;        // 임기 활동 1회당 적발 확률
+        const AI_CAUGHT_FAME = { broadcast: 600, election: 800, term: 500 };
+        const AI_RISK_TEXT = {
+            broadcast: Math.round(AI_RISK_BROADCAST * 100) + '%',
+            election: Math.round(AI_RISK_ELECTION * 100) + '%',
+            term: Math.round(AI_RISK_TERM * 100) + '%'
+        };
+
+        function aiGlassesWorn() { return !!(state.hasAiGlasses && state.aiGlassesWorn); }
+
+        // 정답 선택지에 붙는 표식·테두리 (안경을 쓰고 있을 때만)
+        function aiTag(isBest) {
+            if (!isBest || !aiGlassesWorn()) return '';
+            return '<span class="ai-tag ml-1 bg-cyan-500/25 text-cyan-200 border border-cyan-400/70 text-[10px] font-black px-1.5 py-0.5 rounded align-middle">🕶️ AI 정답</span>';
+        }
+        function aiRing(isBest) {
+            return (isBest && aiGlassesWorn()) ? ' ring-2 ring-cyan-400/80' : '';
+        }
+        // delta 점수형 문항에서 '가장 좋은 선택'(최고 delta)의 위치
+        function aiBestDeltaIndex(opts) {
+            let bi = -1, best = -Infinity;
+            (opts || []).forEach(function (o, i) {
+                const d = (o && typeof o.delta === 'number') ? o.delta : -Infinity;
+                if (d > best) { best = d; bi = i; }
+            });
+            return bi;
+        }
+
+        // 부정행위 적발 굴리기 — 'safe' | 'caught'
+        function aiGlassesRisk(kind) {
+            if (!aiGlassesWorn()) return 'safe';
+            const p = kind === 'broadcast' ? AI_RISK_BROADCAST : (kind === 'election' ? AI_RISK_ELECTION : AI_RISK_TERM);
+            return Math.random() < p ? 'caught' : 'safe';
+        }
+
+        // 적발 처리: 명성 대폭 하락 + 안경 압수. (진행 중이던 흐름을 무산시킬지는 호출한 쪽이 정한다)
+        function aiGlassesConfiscate(fameLoss) {
+            const loss = Math.max(0, Math.round(numOr(fameLoss, 600)));
+            state.fame = Math.max(0, state.fame - loss);
+            state.hasAiGlasses = false;
+            state.aiGlassesWorn = false;
+            return loss;
+        }
+
+        function aiCaughtScreen(kind, loss) {
+            const lines = {
+                broadcast: ['생방송 카메라에 비친 렌즈 반사가 시청자 제보로 확인되며 인터뷰가 중단되었습니다.', 'AI 안경 부정행위 적발 — 출연 무산'],
+                election: ['유세 현장 사진에 스마트 안경이 잡히며 후보 등록이 무산되었습니다.', 'AI 안경 부정행위 적발 — 도전 무산'],
+                term: ['임기 활동 중 안경 착용이 공개되어 여론의 뭇매를 맞았습니다.', 'AI 안경 부정행위 적발']
+            };
+            const l = lines[kind] || lines.broadcast;
+            return `<div class="bg-rose-950/80 border border-rose-500/60 p-4 rounded-xl text-left text-xs space-y-1.5">
+                            <div class="font-black text-rose-300 text-sm">🕶️🚨 ${l[1]}!</div>
+                            <div class="text-rose-100">${l[0]}</div>
+                            <div class="text-rose-300 font-bold">명성 -${loss} · AI 안경 압수 (다시 사려면 1,000,000원)</div>
+                        </div>`;
+        }
+
+        // 상점에서 구매 (구매하면 바로 착용 상태)
+        function buyAiGlasses() {
+            if (state.hasAiGlasses || state.money < AI_GLASSES_PRICE) return;
+            state.money -= AI_GLASSES_PRICE;
+            state.hasAiGlasses = true;
+            state.aiGlassesWorn = true;
+            addLog(`🕶️ <b>[AI 스마트 안경 구매!]</b> 1,000,000원 — 순찰에서 정답이 보입니다. 방송·선출에 쓴 채 들어가면 부정행위로 적발될 수 있습니다!`, "text-cyan-300 font-bold");
+            updateHUD();
+            if (typeof openShopAndInvest === 'function') openShopAndInvest();
+        }
+
+        // 착용 ON/OFF (상점·방송 화면 어디서든)
+        function toggleAiGlasses(from) {
+            if (!state.hasAiGlasses) return;
+            state.aiGlassesWorn = !state.aiGlassesWorn;
+            addLog(state.aiGlassesWorn
+                ? '🕶️ AI 안경을 다시 착용했습니다. (정답 표시 ON · 방송·선출 적발 리스크 ON)'
+                : '🕶️ AI 안경을 벗었습니다. (정답 표시 없음 · 적발 리스크 없음)', "text-cyan-300 font-bold");
+            updateHUD();
+            if (from === 'sidejob') openSideJobModal();
+            else if (from === 'shop') openShopAndInvest();
+            else renderIdleScreen();
+        }
+
+        // 방송·선출 화면 상단 경고 배너
+        function aiGlassesBanner() {
+            if (!aiGlassesWorn()) return '';
+            return `<div class="bg-cyan-950/70 border border-cyan-500/50 text-cyan-200 text-[11px] p-2 rounded-lg text-left font-bold leading-relaxed">🕶️ <b>AI 안경 착용 중</b> — 모든 퀴즈에 <b>AI 정답</b> 표시. 방송 출연 적발 ${AI_RISK_TEXT.broadcast} · 선출 도전 ${AI_RISK_TEXT.election} · 임기 활동 ${AI_RISK_TEXT.term} → 걸리면 명성 대폭 하락 + 안경 압수!</div>`;
         }
 
         function getDailyLivingCost() {
@@ -523,6 +618,7 @@
                         <span>📱 안전신문고 단말기 Lv.${state.upgrades.camera}</span>
                         <span>•</span>
                         <span>남은 체력: <b id="stage-stamina-text" class="text-sky-400">${state.stamina} / ${state.maxStamina}</b></span>
+                        ${aiGlassesWorn() ? '<span>•</span><span class="text-cyan-300 font-black">🕶️ AI 안경 ON</span>' : ''}
                     </div>
                     <div class="text-5xl animate-float">🕵️‍♂️📱</div>
                     <div>
@@ -660,8 +756,8 @@
                         <div class="text-slate-400">전면 유리 상태: <b class="text-amber-300">${c.tag}</b></div>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        <button onclick="resolveDisabled(true, ${c.isViolation}, '${c.villain || ''}', ${c.money || 0}, ${c.fame || 0}, ${c.exp || 0}, '${c.lawMsg.replace(/'/g, "\\'")}')" class="btn-game bg-rose-600 hover:bg-rose-500 text-white font-black py-3 rounded-xl text-xs">📸 위반 채증 신고</button>
-                        <button onclick="resolveDisabled(false, ${c.isViolation}, '', 0, 0, 0, '${c.lawMsg.replace(/'/g, "\\'")}')" class="btn-game bg-slate-700 hover:bg-slate-600 text-white font-black py-3 rounded-xl text-xs">🚶 정상 차량 패스</button>
+                        <button onclick="resolveDisabled(true, ${c.isViolation}, '${c.villain || ''}', ${c.money || 0}, ${c.fame || 0}, ${c.exp || 0}, '${c.lawMsg.replace(/'/g, "\\'")}')" class="btn-game bg-rose-600 hover:bg-rose-500 text-white font-black py-3 rounded-xl text-xs${aiRing(c.isViolation)}">📸 위반 채증 신고${aiTag(c.isViolation)}</button>
+                        <button onclick="resolveDisabled(false, ${c.isViolation}, '', 0, 0, 0, '${c.lawMsg.replace(/'/g, "\\'")}')" class="btn-game bg-slate-700 hover:bg-slate-600 text-white font-black py-3 rounded-xl text-xs${aiRing(!c.isViolation)}">🚶 정상 차량 패스${aiTag(!c.isViolation)}</button>
                     </div>
                 </div>
             `;
@@ -698,8 +794,8 @@
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        <button onclick="resolveForged(true, ${isForged})" class="btn-game bg-purple-600 hover:bg-purple-500 text-white font-black py-3 rounded-xl text-xs">🚨 위변조·부당사용 신고</button>
-                        <button onclick="resolveForged(false, ${isForged})" class="btn-game bg-slate-700 hover:bg-slate-600 text-white font-black py-3 rounded-xl text-xs">✅ 번호 일치 (정상 패스)</button>
+                        <button onclick="resolveForged(true, ${isForged})" class="btn-game bg-purple-600 hover:bg-purple-500 text-white font-black py-3 rounded-xl text-xs${aiRing(isForged)}">🚨 위변조·부당사용 신고${aiTag(isForged)}</button>
+                        <button onclick="resolveForged(false, ${isForged})" class="btn-game bg-slate-700 hover:bg-slate-600 text-white font-black py-3 rounded-xl text-xs${aiRing(!isForged)}">✅ 번호 일치 (정상 패스)${aiTag(!isForged)}</button>
                     </div>
                 </div>
             `;
@@ -730,7 +826,7 @@
                     <span class="bg-amber-500/20 text-amber-300 text-xs font-black px-3 py-1 rounded-full">🚬 보행 흡연 & 꽁초 투기 포착</span>
                     <p class="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">지자체 담배꽁초 무단투기 포상금을 받으려면 어떤 증거를 확보해야 할까요?</p>
                     <div class="space-y-2">
-                        ${opts.map(o => `<button onclick="resolveSmoker(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-amber-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white">${o.text}</button>`).join('')}
+                        ${opts.map(o => `<button onclick="resolveSmoker(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-amber-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
                     </div>
                 </div>
             `;
@@ -754,7 +850,7 @@
                         <div id="plate-timer-hint" class="text-[11px] text-rose-400 font-bold">⏱️ ${(exposureMs / 1000).toFixed(1)}초 후 블러 처리! 집중하세요!</div>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        ${choices.map(num => `<button onclick="resolveReckless('${num}', '${p.real}')" class="btn-game bg-slate-800 hover:bg-rose-900/50 border border-slate-700 py-2.5 rounded-xl font-black text-xs sm:text-sm text-white">${num}</button>`).join('')}
+                        ${choices.map(num => `<button onclick="resolveReckless('${num}', '${p.real}')" class="btn-game bg-slate-800 hover:bg-rose-900/50 border border-slate-700 py-2.5 rounded-xl font-black text-xs sm:text-sm text-white${aiRing(num === p.real)}">${num}${aiTag(num === p.real)}</button>`).join('')}
                     </div>
                 </div>
             `;
@@ -787,7 +883,7 @@
                     <span class="bg-yellow-500/20 text-yellow-300 text-xs font-black px-3 py-1 rounded-full">🏫 스쿨존 불법주정차 안전신문고</span>
                     <p class="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">안전신문고 6대 불법주정차(어린이보호구역) 과태료 부과 요건으로 옳은 것은?</p>
                     <div class="space-y-2">
-                        ${opts.map(o => `<button onclick="resolveSchool(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-yellow-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white">${o.text}</button>`).join('')}
+                        ${opts.map(o => `<button onclick="resolveSchool(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-yellow-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
                     </div>
                 </div>
             `;
@@ -808,7 +904,7 @@
                     <span class="bg-red-500/20 text-red-300 text-xs font-black px-3 py-1 rounded-full">🚒 소방시설 주변 불법주정차</span>
                     <p class="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">소화전 주변 불법주정차 가중 과태료(8만 원) 신고 대상으로 정확한 상황은?</p>
                     <div class="space-y-2">
-                        ${opts.map(o => `<button onclick="resolveHydrant(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-red-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white">${o.text}</button>`).join('')}
+                        ${opts.map(o => `<button onclick="resolveHydrant(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-red-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
                     </div>
                 </div>
             `;
@@ -829,7 +925,7 @@
                     <span class="bg-lime-500/20 text-lime-300 text-xs font-black px-3 py-1 rounded-full">🗑️ 생활폐기물 무단투기 단속</span>
                     <p class="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">골목길에 불법 투기된 일반 봉투 더미를 발견했습니다. 어떻게 채증할까요?</p>
                     <div class="space-y-2">
-                        ${opts.map(o => `<button onclick="resolveTrash(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-lime-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white">${o.text}</button>`).join('')}
+                        ${opts.map(o => `<button onclick="resolveTrash(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-lime-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
                     </div>
                 </div>
             `;
@@ -850,7 +946,7 @@
                     <span class="bg-teal-500/20 text-teal-300 text-xs font-black px-3 py-1 rounded-full">🪧 불법 유동광고물 수거보상제</span>
                     <p class="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">불법 현수막 수거보상제 참여 시 반드시 지켜야 할 원칙은?</p>
                     <div class="space-y-2">
-                        ${opts.map(o => `<button onclick="resolveBanner(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-teal-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white">${o.text}</button>`).join('')}
+                        ${opts.map(o => `<button onclick="resolveBanner(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-teal-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
                     </div>
                 </div>
             `;
@@ -871,7 +967,7 @@
                     <span class="bg-amber-500/20 text-amber-300 text-xs font-black px-3 py-1 rounded-full">🥩 음식점 원산지 허위표시 추적</span>
                     <p class="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">국립농산물품질관리원 원산지 거짓표시 공익신고(고액 포상금)를 위한 정석 행동은?</p>
                     <div class="space-y-2">
-                        ${opts.map(o => `<button onclick="resolveOrigin(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-amber-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white">${o.text}</button>`).join('')}
+                        ${opts.map(o => `<button onclick="resolveOrigin(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-amber-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
                     </div>
                 </div>
             `;
@@ -892,7 +988,7 @@
                     <span class="bg-cyan-500/20 text-cyan-300 text-xs font-black px-3 py-1 rounded-full">🏕️ 계곡·하천 불법 점용 단속</span>
                     <p class="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">여름철 계곡 불법 평상 영업 단속 시 정확한 신고 대상은?</p>
                     <div class="space-y-2">
-                        ${opts.map(o => `<button onclick="resolveValley(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-cyan-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white">${o.text}</button>`).join('')}
+                        ${opts.map(o => `<button onclick="resolveValley(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-cyan-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
                     </div>
                 </div>
             `;
@@ -913,7 +1009,7 @@
                     <span class="bg-emerald-500/20 text-emerald-300 text-xs font-black px-3 py-1 rounded-full">☣️ 환경오염 폐수 무단방류 포착</span>
                     <p class="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">야간에 공장에서 폐수를 무단 방류하는 정황을 목격했습니다. 올바른 대응은?</p>
                     <div class="space-y-2">
-                        ${opts.map(o => `<button onclick="resolveWater(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-emerald-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white">${o.text}</button>`).join('')}
+                        ${opts.map(o => `<button onclick="resolveWater(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-emerald-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
                     </div>
                 </div>
             `;
@@ -1052,7 +1148,7 @@
                     <h3 class="text-sm sm:text-base font-black text-white leading-snug">${h.title}</h3>
                     <p class="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800 text-left">${h.detail}</p>
                     <div class="space-y-2">
-                        ${shuffledOpts.map(o => `<button onclick="resolveHistorical(${o.ok}, '${h.law.replace(/'/g, "\\'")}')" class="btn-game w-full bg-slate-800 hover:bg-rose-900/50 border border-slate-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs text-left leading-snug">${o.text}</button>`).join('')}
+                        ${shuffledOpts.map(o => `<button onclick="resolveHistorical(${o.ok}, '${h.law.replace(/'/g, "\\'")}')" class="btn-game w-full bg-slate-800 hover:bg-rose-900/50 border border-slate-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs text-left leading-snug${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
                     </div>
                 </div>
             `;
@@ -1183,6 +1279,23 @@
                         </div>
                         <span class="text-xs font-black text-amber-300">${stamLv >= 4 ? 'MAX' : `${stamCosts[stamLv].toLocaleString()}원`}</span>
                     </button>
+
+                    ${state.hasAiGlasses ? `
+                    <div class="w-full bg-slate-900 border ${aiGlassesWorn() ? 'border-cyan-500' : 'border-slate-700'} p-3 rounded-xl space-y-2">
+                        <div class="flex justify-between items-center">
+                            <div class="text-xs font-black text-cyan-200">🕶️ AI 스마트 안경 (보유 · ${aiGlassesWorn() ? '착용 중' : '벗음'})</div>
+                            <span class="text-[11px] font-black ${aiGlassesWorn() ? 'text-emerald-300' : 'text-slate-400'}">${aiGlassesWorn() ? 'ON' : 'OFF'}</span>
+                        </div>
+                        <button onclick="toggleAiGlasses('shop')" class="btn-game w-full ${aiGlassesWorn() ? 'bg-slate-700 hover:bg-slate-600' : 'bg-cyan-600 hover:bg-cyan-500'} text-white font-black py-2 rounded-lg text-[11px]">${aiGlassesWorn() ? '🕶️ 벗기 (정답 표시·적발 리스크 없어짐)' : '🕶️ 다시 쓰기 (정답 표시 · 적발 리스크)'}</button>
+                        <div class="text-[10px] text-slate-400 leading-relaxed">순찰: 정답 표시 / 방송 출연: 적발 ${AI_RISK_TEXT.broadcast} · 선출 도전: ${AI_RISK_TEXT.election} · 임기 활동: ${AI_RISK_TEXT.term} → 걸리면 명성 -${AI_CAUGHT_FAME.broadcast}~-${AI_CAUGHT_FAME.election} + 안경 압수(재구매 필요)</div>
+                    </div>` : `
+                    <button onclick="buyAiGlasses()" ${state.money < AI_GLASSES_PRICE ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-cyan-700/70 p-3 rounded-xl text-left flex justify-between items-center">
+                        <div>
+                            <div class="text-xs font-black text-cyan-200">🕶️ AI 스마트 안경</div>
+                            <div class="text-[11px] text-slate-400">순찰 선택지에 정답 표시 · 방송·선출에 쓴 채 들어가면 부정행위 적발 리스크</div>
+                        </div>
+                        <span class="text-right"><span class="block text-xs font-black ${state.money < AI_GLASSES_PRICE ? 'text-slate-500' : 'text-amber-300'}">1,000,000원</span>${state.money < AI_GLASSES_PRICE ? '<span class="block text-[10px] font-black text-rose-400">자금 부족</span>' : ''}</span>
+                    </button>`}
 
                     <div class="border-t border-slate-800 pt-2 text-[11px] font-bold text-indigo-300">💎 고액 자산 사회환원 & 하이리스크 탐사 투자</div>
 
@@ -1364,6 +1477,15 @@
                         <button onclick="renderIdleScreen()" class="text-xs text-slate-400 hover:text-white font-bold">✕ 닫기</button>
                     </div>
 
+                    ${state.hasAiGlasses ? `
+                    <div class="bg-cyan-950/60 border ${aiGlassesWorn() ? 'border-cyan-500/60' : 'border-slate-700'} p-2.5 rounded-xl text-left space-y-1.5">
+                        <div class="flex justify-between items-center">
+                            <span class="text-[11px] font-black ${aiGlassesWorn() ? 'text-cyan-200' : 'text-slate-300'}">🕶️ AI 안경 ${aiGlassesWorn() ? '착용 ON — 정답 표시 중 (적발 리스크)' : '벗음 — 힌트 없음 · 적발 없음'}</span>
+                            <button onclick="toggleAiGlasses('sidejob')" class="text-[11px] font-black px-2 py-1 rounded bg-slate-800 border border-slate-600 text-white">${aiGlassesWorn() ? '벗기' : '쓰기'}</button>
+                        </div>
+                        <div class="text-[10px] text-slate-400 leading-relaxed">방송 출연 적발 ${AI_RISK_TEXT.broadcast} · 선출 도전 ${AI_RISK_TEXT.election} · 임기 활동 ${AI_RISK_TEXT.term} — 걸리면 명성 대폭 하락 + 안경 압수</div>
+                    </div>` : ''}
+
                     <button onclick="startBroadcast('youtube', 45, 85000, 45, 55)" ${!canYt || state.stamina < 45 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📺 <블박 제보 채널> 블랙박스 제보 출연</div>
@@ -1412,6 +1534,14 @@
             state.stamina -= stamCost;
             updateHUD();
 
+            // 🕶️ AI 안경을 쓴 채 방송에 나가면 부정행위 적발 리스크 (적발되면 출연 무산)
+            if (aiGlassesRisk('broadcast') === 'caught') {
+                const loss = aiGlassesConfiscate(AI_CAUGHT_FAME.broadcast);
+                addLog(`🕶️🚨 <b>[AI 안경 부정행위 적발!]</b> 생방송 중 스마트 안경이 포착되어 출연이 중단되었습니다! (명성 -${loss}, 안경 압수)`, "text-rose-400 font-bold");
+                renderIdleScreen(aiCaughtScreen('broadcast', loss));
+                return;
+            }
+
             const pool = BROADCAST_QUESTIONS[type];
             let used = state.usedBroadcastIdx[type];
             if (used.length >= pool.length) used = state.usedBroadcastIdx[type] = [];
@@ -1423,9 +1553,10 @@
             document.getElementById('game-stage').innerHTML = `
                 <div class="w-full max-w-md space-y-3 text-center">
                     <span class="bg-emerald-500/20 text-emerald-300 text-xs font-black px-3 py-1 rounded-full">🔴 ON AIR 생방송 인터뷰</span>
+                    ${aiGlassesBanner()}
                     <p class="text-xs sm:text-sm font-bold text-white bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">${item.q}</p>
                     <div class="space-y-2">
-                        ${item.opts.map(o => `<button onclick="resolveBroadcast(${o.ok}, ${pay}, ${fameGain}, ${expGain})" class="btn-game w-full bg-slate-800 hover:bg-emerald-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white">${o.text}</button>`).join('')}
+                        ${item.opts.map(o => `<button onclick="resolveBroadcast(${o.ok}, ${pay}, ${fameGain}, ${expGain})" class="btn-game w-full bg-slate-800 hover:bg-emerald-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
                     </div>
                 </div>
             `;
@@ -1597,6 +1728,16 @@
                 if (state.stamina < 60) return;
                 state.stamina -= 60;
                 updateHUD();
+
+                // 🕶️ AI 안경을 쓴 채 선출 도전에 나서면 부정행위 적발 리스크 (적발되면 도전 무산)
+                if (aiGlassesRisk('election') === 'caught') {
+                    const loss = aiGlassesConfiscate(AI_CAUGHT_FAME.election);
+                    state.ageOffset += 1;
+                    applyAging();
+                    addLog(`🕶️🚨 <b>[AI 안경 부정행위 적발!]</b> 유세 현장에서 스마트 안경이 포착되어 후보 등록이 무산되었습니다! (명성 -${loss}, 안경 압수)`, "text-rose-400 font-bold");
+                    renderIdleScreen(aiCaughtScreen('election', loss));
+                    return;
+                }
                 const firstTerm = state.mpTerms + 1;
                 const baseVote0 = firstTerm === 1 ? 46.0 : Math.max(43.5, 46.0 - (firstTerm - 1) * 0.5);
                 flow = {
@@ -1632,9 +1773,10 @@
                         </div>
                         ${hadFailPenalty ? `<div class="bg-rose-950/80 border border-rose-500/50 text-rose-200 text-[11px] px-3 py-1.5 rounded-lg font-bold">⚠️ 직전 ${state.mpTerms}선 임기 실패 패널티 적용 중 (초기 지지율 -3.5%)</div>` : ''}
                         <div class="text-xs font-black text-sky-300">${cur.phase}</div>
+                        ${aiGlassesBanner()}
                         <p class="text-xs sm:text-sm font-bold text-white bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">${cur.q}</p>
                         <div class="space-y-2">
-                            ${cur.opts.map(o => `<button onclick="answerMpCampaign(${o.delta}, '${o.dq || ''}')" class="btn-game w-full bg-slate-800 hover:bg-indigo-900/50 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white">${o.text}</button>`).join('')}
+                            ${cur.opts.map((o, i) => `<button onclick="answerMpCampaign(${o.delta}, '${o.dq || ''}')" class="btn-game w-full bg-slate-800 hover:bg-indigo-900/50 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(i === aiBestDeltaIndex(cur.opts))}">${o.text}${aiTag(i === aiBestDeltaIndex(cur.opts))}</button>`).join('')}
                         </div>
                     </div>
                 `;
@@ -1700,6 +1842,12 @@
             };
             const flowSeed = flow.seed;
             if (!resumeFlow) { state.election = flow; state.screen = 'election'; scheduleSave(); }
+            // 🕶️ AI 안경을 쓴 채 임기에 들어가면 부정행위 적발 리스크 (임기는 계속되지만 명성 타격 + 안경 압수)
+            let termCaughtLoss = 0;
+            if (!resumeFlow && aiGlassesRisk('term') === 'caught') {
+                termCaughtLoss = aiGlassesConfiscate(AI_CAUGHT_FAME.term);
+                addLog(`🕶️🚨 <b>[AI 안경 부정행위 적발!]</b> 임기 활동 중 스마트 안경이 포착되었습니다! (명성 -${termCaughtLoss}, 안경 압수 · 임기는 계속)`, "text-rose-400 font-bold");
+            }
             let issues = [];
             withFlowSeed(flowSeed, function () {
 
@@ -1876,9 +2024,11 @@
                             <span class="font-black text-indigo-300">🏛️ ${currentTerm}선 국회의원 (${cur.year})</span>
                             <span class="font-black ${approval < 40 ? 'text-rose-400 animate-pulse' : 'text-amber-300'}">의정 지지율: ${approval}% · 통과 점수: ${score}/${step} (4/4 필수)</span>
                         </div>
+                        ${termCaughtLoss > 0 ? `<div class="bg-rose-950/80 border border-rose-500/60 text-rose-200 text-[11px] font-bold p-2 rounded-lg text-left">🕶️🚨 임기 중 AI 안경 적발 — 명성 -${termCaughtLoss} · 안경 압수 (이후 정답 표시 없음)</div>` : ''}
+                        ${aiGlassesBanner()}
                         <p class="text-xs sm:text-sm font-bold text-white bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">${cur.q}</p>
                         <div class="space-y-2">
-                            ${cur.opts.map(o => `<button onclick="answerMp(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-indigo-900/50 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white">${o.text}</button>`).join('')}
+                            ${cur.opts.map(o => `<button onclick="answerMp(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-indigo-900/50 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
                         </div>
                     </div>
                 `;
@@ -1951,6 +2101,16 @@
                 if (state.stamina < 85 || getCurrentAge() < 40) return;
                 state.stamina -= 85;
                 updateHUD();
+
+                // 🕶️ AI 안경을 쓴 채 최종 단계 선출에 나서면 부정행위 적발 리스크 (적발되면 도전 무산)
+                if (aiGlassesRisk('election') === 'caught') {
+                    const loss = aiGlassesConfiscate(AI_CAUGHT_FAME.election);
+                    state.ageOffset += 1;
+                    applyAging();
+                    addLog(`🕶️🚨 <b>[AI 안경 부정행위 적발!]</b> 후보 검증 과정에서 스마트 안경이 포착되어 도전이 무산되었습니다! (명성 -${loss}, 안경 압수)`, "text-rose-400 font-bold");
+                    renderIdleScreen(aiCaughtScreen('election', loss));
+                    return;
+                }
                 flow = {
                     kind: 'presCampaign', hadFailPenalty: state.mpLastTermFailed,
                     vote: state.mpLastTermFailed ? 40.0 : 43.5,
@@ -2023,9 +2183,10 @@
                         </div>
                         ${hadFailPenalty ? `<div class="bg-rose-950/80 border border-rose-500/50 text-rose-200 text-[11px] px-3 py-1.5 rounded-lg font-bold">⚠️ 직전 ${state.mpTerms}선 국회 임기 실패 패널티 적용 중 (초기 전국 지지율 -3.5%)</div>` : ''}
                         <div class="text-xs font-black text-amber-200">${cur.phase}</div>
+                        ${aiGlassesBanner()}
                         <p class="text-xs sm:text-sm font-bold text-white bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">${cur.q}</p>
                         <div class="space-y-2">
-                            ${cur.opts.map(o => `<button onclick="answerPresCampaign(${o.delta}, ${!!o.illegal})" class="btn-game w-full bg-slate-800 hover:bg-amber-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white">${o.text}</button>`).join('')}
+                            ${cur.opts.map((o, i) => `<button onclick="answerPresCampaign(${o.delta}, ${!!o.illegal})" class="btn-game w-full bg-slate-800 hover:bg-amber-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(i === aiBestDeltaIndex(cur.opts))}">${o.text}${aiTag(i === aiBestDeltaIndex(cur.opts))}</button>`).join('')}
                         </div>
                     </div>
                 `;
@@ -2067,6 +2228,12 @@
             };
             const flowSeed = flow.seed;
             if (!resumeFlow) { state.election = flow; state.screen = 'election'; scheduleSave(); }
+            // 🕶️ AI 안경을 쓴 채 임기에 들어가면 부정행위 적발 리스크 (임기는 계속되지만 명성 타격 + 안경 압수)
+            let termCaughtLoss = 0;
+            if (!resumeFlow && aiGlassesRisk('term') === 'caught') {
+                termCaughtLoss = aiGlassesConfiscate(AI_CAUGHT_FAME.term);
+                addLog(`🕶️🚨 <b>[AI 안경 부정행위 적발!]</b> 임기 활동 중 스마트 안경이 포착되었습니다! (명성 -${termCaughtLoss}, 안경 압수 · 임기는 계속)`, "text-rose-400 font-bold");
+            }
             let approval = flow.approval;
             let yearIdx = flow.step;
 
@@ -2126,9 +2293,11 @@
                             <span class="font-black text-amber-300">👑 제21대 대통령 (${ev.year})</span>
                             <span class="font-black ${approval < 38 ? 'text-rose-400 animate-pulse' : 'text-emerald-300'}">지지율: ${approval}% (하야선 30%)</span>
                         </div>
+                        ${termCaughtLoss > 0 ? `<div class="bg-rose-950/80 border border-rose-500/60 text-rose-200 text-[11px] font-bold p-2 rounded-lg text-left">🕶️🚨 임기 중 AI 안경 적발 — 명성 -${termCaughtLoss} · 안경 압수 (이후 정답 표시 없음)</div>` : ''}
+                        ${aiGlassesBanner()}
                         <p class="text-xs sm:text-sm font-bold text-white bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">${ev.q}</p>
                         <div class="space-y-2">
-                            ${ev.opts.map(o => `<button onclick="answerPres(${o.delta}, ${!!o.impeach})" class="btn-game w-full bg-slate-800 hover:bg-amber-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white">${o.text}</button>`).join('')}
+                            ${ev.opts.map((o, i) => `<button onclick="answerPres(${o.delta}, ${!!o.impeach})" class="btn-game w-full bg-slate-800 hover:bg-amber-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(i === aiBestDeltaIndex(ev.opts))}">${o.text}${aiTag(i === aiBestDeltaIndex(ev.opts))}</button>`).join('')}
                         </div>
                     </div>
                 `;
@@ -2461,7 +2630,9 @@
                 patrolsSinceHist: Math.max(0, Math.floor(numOr(raw.patrolsSinceHist, 0))),
                 usedBroadcastIdx: { youtube: [], lecture: [], tv: [] },
                 broadcastDone: { youtube: 0, lecture: 0, tv: 0 },
-                agedYears: Math.max(0, Math.floor(numOr(raw.agedYears, 0)))
+                agedYears: Math.max(0, Math.floor(numOr(raw.agedYears, 0))),
+                hasAiGlasses: raw.hasAiGlasses === true,
+                aiGlassesWorn: raw.hasAiGlasses === true && raw.aiGlassesWorn === true
             };
             s.stamina = Math.max(0, Math.min(s.maxStamina, Math.round(numOr(raw.stamina, s.maxStamina))));
 

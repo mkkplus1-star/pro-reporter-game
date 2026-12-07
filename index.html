@@ -265,6 +265,8 @@
                 usedHistIdx: [],
                 patrolsSinceHist: 0,
                 usedBroadcastIdx: { youtube: [], lecture: [], tv: [] },
+                broadcastDone: { youtube: 0, lecture: 0, tv: 0 },  // 방송 출연 성공 횟수 (직업 승급 조건)
+                agedYears: 0,       // 노화로 이미 깎은 햇수 (만 40세 이후)
                 election: null,     // 진행 중인 선출·임기 흐름 (없으면 null)
                 screen: null        // 마지막으로 보던 화면 (진행 중 흐름이 있으면 'election')
             };
@@ -305,10 +307,71 @@
             return 32 + Math.floor((state.day - 1) / 2) + state.ageOffset;
         }
 
+        // ----- 노화: 만 40세부터 1년마다 최대 체력이 줄어든다 -----
+        const AGING_START_AGE = 40;
+        const AGING_PER_YEAR = 3;
+        const AGING_FLOOR = 90;      // 하한선: 대통령 출마(체력 85 소모)가 가능한 수준
+
+        function agingYearsFor(age) {
+            return Math.max(0, age - AGING_START_AGE);
+        }
+
+        // 상태 객체(s)에 노화를 반영한다. 이미 반영한 햇수(s.agedYears)는 다시 깎지 않는다.
+        function syncAging(s) {
+            const years = agingYearsFor(32 + Math.floor((s.day - 1) / 2) + s.ageOffset);
+            if (!(s.agedYears >= 0)) s.agedYears = 0;
+            if (s.agedYears > years) s.agedYears = years;
+            let lost = 0;
+            while (s.agedYears < years) {
+                s.agedYears += 1;
+                if (s.maxStamina > AGING_FLOOR) {
+                    const before = s.maxStamina;
+                    s.maxStamina = Math.max(AGING_FLOOR, s.maxStamina - AGING_PER_YEAR);
+                    lost += before - s.maxStamina;
+                }
+            }
+            if (lost > 0 && s.stamina > s.maxStamina) s.stamina = s.maxStamina;
+            return lost;
+        }
+
+        // 현재 상태에 노화를 적용하고, 줄어든 게 있으면 로그로 알린다.
+        function applyAging() {
+            const lost = syncAging(state);
+            if (lost > 0) {
+                addLog(`👴 <b>[노화]</b> 만 ${getCurrentAge()}세 — 나이를 먹어 최대 체력이 ${lost} 줄었습니다. (지금 최대 ${state.maxStamina} · 40세부터 매년 -${AGING_PER_YEAR} · 하한 ${AGING_FLOOR})`, "text-orange-300 font-bold");
+            }
+            return lost;
+        }
+
         function getDailyLivingCost() {
             return 35000 + (state.level - 1) * 5000;
         }
 
+        // 방송 출연 성공 횟수 (직업 승급의 필수 조건)
+        function broadcastDoneCount(type) {
+            const b = state.broadcastDone;
+            const n = b && typeof b[type] === 'number' ? b[type] : 0;
+            return n > 0 ? Math.floor(n) : 0;
+        }
+
+        function hasAllBroadcasts() {
+            return broadcastDoneCount('youtube') > 0 && broadcastDoneCount('lecture') > 0 && broadcastDoneCount('tv') > 0;
+        }
+
+        // 레벨 + 실제 출연 성공을 모두 갖춰야 오르는 방송 직업 사다리
+        const RANK_GOALS = [
+            { level: 4, kind: 'youtube', title: '블박 참교육 유튜버', how: '블박 제보 채널 출연 성공' },
+            { level: 6, kind: 'lecture', title: '지자체 공익신고 일타강사', how: '일타강사 특강 성공' },
+            { level: 8, kind: 'tv', title: '공중파 출연 프로신고러', how: '공중파 시사토론 출연 성공' },
+            { level: 11, kind: 'all', title: '국민 공익감시관', how: '방송 3종(블박·특강·공중파) 모두 출연 성공' }
+        ];
+
+        function rankGoalMet(goal) {
+            if (state.level < goal.level) return false;
+            return goal.kind === 'all' ? hasAllBroadcasts() : broadcastDoneCount(goal.kind) > 0;
+        }
+
+        // 직업/칭호: 레벨만으로는 바뀌지 않는다. 해당 방송 출연·당선을 실제로 성공해야 승급한다.
         function getRankTitle() {
             if (state.mpTerms >= 6) return `Lv.${state.level} ${state.mpTerms}선 국회의원 (국회의장급 원로)`;
             if (state.mpTerms === 5) return `Lv.${state.level} 5선 국회의원 (국회부의장)`;
@@ -316,11 +379,18 @@
             if (state.mpTerms === 3) return `Lv.${state.level} 3선 국회의원 (상임위원장)`;
             if (state.mpTerms === 2) return `Lv.${state.level} 재선 국회의원 (상임위 간사)`;
             if (state.mpTerms === 1) return `Lv.${state.level} 초선 국회의원`;
-            if (state.level >= 12) return `Lv.${state.level} 국민 공익감시관`;
-            if (state.level >= 7) return `Lv.${state.level} 공중파 출연 프로신고러`;
-            if (state.level >= 5) return `Lv.${state.level} 지자체 공익신고 일타강사`;
-            if (state.level >= 3) return `Lv.${state.level} 블박 참교육 유튜버`;
+            for (let i = RANK_GOALS.length - 1; i >= 0; i--) {
+                if (rankGoalMet(RANK_GOALS[i])) return `Lv.${state.level} ${RANK_GOALS[i].title}`;
+            }
             return `Lv.${state.level} 동네 백수 파파라치`;
+        }
+
+        // 아직 못 오른 다음 직업 (대기 화면 안내용)
+        function getNextRankGoal() {
+            for (let i = 0; i < RANK_GOALS.length; i++) {
+                if (!rankGoalMet(RANK_GOALS[i])) return RANK_GOALS[i];
+            }
+            return null;
         }
 
         function addLog(html, cls = "text-slate-300") {
@@ -368,11 +438,24 @@
             return { finalFameLoss, finalExpLoss };
         }
 
+        let lastLoggedRankTitle = null;   // 직업 승급 로그용 (저장하지 않음)
+
+        function syncRankTitleLog() {
+            const now = getRankTitle();
+            if (lastLoggedRankTitle === null) { lastLoggedRankTitle = now; return; }
+            if (now !== lastLoggedRankTitle) {
+                addLog(`🎖️ <b>[직업 승급!]</b> ${lastLoggedRankTitle} ➜ <b>${now}</b>`, "text-amber-300 font-bold");
+                lastLoggedRankTitle = now;
+            }
+        }
+
         function updateHUD() {
+            applyAging();
             const age = getCurrentAge();
             document.getElementById('hud-day').textContent = `DAY ${state.day}`;
             document.getElementById('hud-age').textContent = `만 ${age}세`;
             document.getElementById('hud-rank').textContent = getRankTitle();
+            syncRankTitleLog();
             document.getElementById('hud-money').textContent = `${state.money.toLocaleString()}원`;
             document.getElementById('hud-money').className = `text-xs sm:text-sm font-black ${state.money < 0 ? 'text-rose-400' : 'text-emerald-400'}`;
             document.getElementById('hud-fame').textContent = state.fame.toLocaleString();
@@ -425,6 +508,15 @@
             updateHUD();
             if (state.gameEnded) return;
             const age = getCurrentAge();
+            const nextGoal = getNextRankGoal();
+            const rankHint = state.mpTerms > 0
+                ? `다음 직업: ${state.mpTerms + 1}선 당선 (방송·정계 화면에서 도전)`
+                : nextGoal
+                    ? `다음 직업: <b class="text-slate-300">${nextGoal.title}</b> · Lv.${nextGoal.level} + ${nextGoal.how}${state.level >= nextGoal.level ? ' <span class="text-amber-300">(레벨 충족 · 출연만 남음)</span>' : ''}`
+                    : '방송 직업 최고 단계 달성 — 선거 당선으로 이어가세요';
+            const agingLine = age >= AGING_START_AGE
+                ? `<p class="text-[11px] text-orange-300/90 mt-1">👴 노화: 매년 최대 체력 -${AGING_PER_YEAR} (만 40세부터)${state.maxStamina <= AGING_FLOOR ? ` · 하한 ${AGING_FLOOR} 도달` : ` · 하한 ${AGING_FLOOR}`}</p>`
+                : '';
             document.getElementById('game-stage').innerHTML = `
                 <div class="w-full max-w-md text-center space-y-4">
                     <div class="inline-flex items-center gap-2 bg-slate-800/90 border border-slate-700 px-3.5 py-1.5 rounded-full text-xs text-slate-300">
@@ -435,8 +527,10 @@
                     <div class="text-5xl animate-float">🕵️‍♂️📱</div>
                     <div>
                         <h2 class="text-lg sm:text-xl font-black text-white">${getRankTitle()} (만 ${age}세)</h2>
+                        <p class="text-[11px] text-slate-500 mt-1">${rankHint}</p>
                         <p class="text-xs text-slate-400 mt-1">오늘의 순찰 또는 방송·선거·의정 활동을 선택하세요. (순찰 1회 체력 -35)</p>
                         <p class="text-[11px] text-slate-500 mt-1">체력이 모자라면 순찰 버튼을 누르세요. 광고를 보고 체력을 채울 수 있습니다.</p>
+                        ${agingLine}
                     </div>
                     ${state.stamina <= 30 ? `<div class="bg-orange-950/70 border border-orange-500/50 text-orange-200 text-xs p-2.5 rounded-xl">⚠️ <b>피로 누적(체력 30 이하):</b> 촬영 흔들림(반려율 35%) 및 오신고 페널티 1.5배가 적용됩니다!</div>` : ''}
                     ${extraHtml}
@@ -1340,6 +1434,7 @@
                 if (ok) {
                     state.money += p;
                     state.fame += f;
+                    state.broadcastDone[type] = broadcastDoneCount(type) + 1;   // 출연 성공 기록 → 직업 승급 조건
                     const gained = gainExp(e);
                     addLog(`🎙️ <b>[생방송 대성공!]</b> 출연료 +${p.toLocaleString()}원, 명성 +${f}, EXP +${gained}`, "text-emerald-400 font-bold");
                     renderIdleScreen(`<div class="bg-emerald-950/70 border border-emerald-500/50 p-3.5 rounded-xl text-xs text-emerald-200">🎙️ 명쾌한 법령 해설로 시청자 극찬! (+${p.toLocaleString()}원, 명성 +${f}, EXP +${gained})</div>`);
@@ -1548,6 +1643,7 @@
                 if (dqReason) {
                     clearFlow();
                     state.ageOffset += 1;
+                    applyAging();
                     const pen = applyMistakePenalty(180, 120);
                     addLog(`🚨 <b>[총선 후보직 박탈!]</b> ${dqReason} (명성 -${pen.finalFameLoss})`, "text-rose-400 font-bold");
                     renderIdleScreen(`
@@ -1578,6 +1674,7 @@
                         startMpTerm(state.mpTerms, voteShare);
                     } else {
                         state.ageOffset += 1;
+                        applyAging();
                         const pen = applyMistakePenalty(110, 70);
                         addLog(`🗳️ <b>[총선 낙선!]</b> 최종 득표율 ${voteShare.toFixed(1)}% (당선 기준 ${winThreshold.toFixed(1)}% 미달)로 ${nextTerm}선 도전에 실패했습니다. (명성 -${pen.finalFameLoss})`, "text-rose-400 font-bold");
                         renderIdleScreen(`
@@ -1808,6 +1905,7 @@
             function finishMpTerm(sc) {
                 clearFlow();
                 state.ageOffset += 4;
+                applyAging();
                 if (sc === 4) {
                     state.mpLastTermFailed = false;
                     const termBonus = currentTerm * 300000;
@@ -2043,6 +2141,7 @@
                 }
                 approval = Math.max(0, Math.min(100, approval + delta));
                 state.ageOffset += 1;
+                applyAging();
                 if (approval < 30) {
                     clearFlow();
                     triggerEnding('bad_impeach', approval);
@@ -2094,6 +2193,7 @@
             }
 
             state.day++;
+            applyAging();      // 만 40세 이상이면 새 나이만큼 최대 체력이 줄어든다
             state.stamina = state.maxStamina;
             updateHUD();
             if (state.gameEnded) return;
@@ -2358,7 +2458,9 @@
                 claimedMilestones: intArray(raw.claimedMilestones),
                 usedHistIdx: intArray(raw.usedHistIdx),
                 patrolsSinceHist: Math.max(0, Math.floor(numOr(raw.patrolsSinceHist, 0))),
-                usedBroadcastIdx: { youtube: [], lecture: [], tv: [] }
+                usedBroadcastIdx: { youtube: [], lecture: [], tv: [] },
+                broadcastDone: { youtube: 0, lecture: 0, tv: 0 },
+                agedYears: Math.max(0, Math.floor(numOr(raw.agedYears, 0)))
             };
             s.stamina = Math.max(0, Math.min(s.maxStamina, Math.round(numOr(raw.stamina, s.maxStamina))));
 
@@ -2374,6 +2476,13 @@
 
             const b = (raw.usedBroadcastIdx && typeof raw.usedBroadcastIdx === 'object') ? raw.usedBroadcastIdx : {};
             s.usedBroadcastIdx = { youtube: intArray(b.youtube), lecture: intArray(b.lecture), tv: intArray(b.tv) };
+            const bd = (raw.broadcastDone && typeof raw.broadcastDone === 'object') ? raw.broadcastDone : null;
+            ['youtube', 'lecture', 'tv'].forEach(function (k) {
+                // 옛 저장본에는 출연 성공 기록이 없다 → 그 채널 출연 이력(usedBroadcastIdx)이 있으면 1회 성공으로 인정
+                const done = bd ? Math.floor(numOr(bd[k], 0)) : (s.usedBroadcastIdx[k].length > 0 ? 1 : 0);
+                s.broadcastDone[k] = Math.max(0, Math.min(999, done));
+            });
+            syncAging(s);      // 저장 당시 나이까지의 노화를 따라잡는다
             s.election = normalizeElectionFlow(raw.election);
             s.screen = s.election ? 'election' : null;
             return s;
@@ -2519,6 +2628,7 @@
         function offerResume(record) {
             pendingSave = record;
             state = record.state;
+            lastLoggedRankTitle = null;
             lastSavedSig = stateSignature();
             updateHUD();
 
@@ -2567,6 +2677,7 @@
             pendingSave = null;
             if (!record) { beginNewSession(); return; }
             state = record.state;
+            lastLoggedRankTitle = null;
             lastSavedSig = stateSignature();
             updateHUD();
             if (state.gameEnded && state.endingType) {
@@ -2617,6 +2728,7 @@
             pendingSave = null;
             clearSavedGame();
             state = defaultState();
+            lastLoggedRankTitle = null;
             const logBox = document.getElementById('log-box');
             if (logBox) logBox.innerHTML = '';
             const stageEl = document.getElementById('game-stage');

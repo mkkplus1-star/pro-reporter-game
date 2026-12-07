@@ -643,5 +643,83 @@ def t14_rest_during_campaign():
 
 check('유세 중 하루마감 → 같은 유세 단계 복원', t14_rest_during_campaign)
 
+
+# ---------------------------------------------------------------- 15. 직업 승급 기록·노화 햇수 저장/복원
+def t15_rank_and_aging_save():
+    c = new_ctx()
+    c.eval(r"""
+    window.onload();
+    state.level = 8; state.fame = 99999; state.maxStamina = 200; state.stamina = 200;
+    startBroadcast('youtube', 45, 85000, 45, 55);
+    window.resolveBroadcast(true, 85000, 45, 55);
+    state.ageOffset = 9;              // 만 41세
+    applyAging();
+    assert(state.maxStamina === 197, 'aged max before save: ' + state.maxStamina);
+    saveGame(true);
+    var payload = JSON.parse(localStorage.getItem('proReporterSave.v1'));
+    assert(payload.state.broadcastDone.youtube === 1, 'appearance count saved');
+    assert(payload.state.agedYears === 1, 'aged years saved');
+    assert(payload.state.maxStamina === 197, 'aged max stamina saved');
+    """)
+    save = c.eval("localStorage.getItem('proReporterSave.v1')")
+
+    c2 = new_ctx(save)
+    c2.eval(r"""
+    window.onload();
+    assert(state.broadcastDone.youtube === 1, 'appearance count restored');
+    assert(state.agedYears === 1, 'aged years restored');
+    assert(state.maxStamina === 197, 'max stamina not aged twice: ' + state.maxStamina);
+    resumeSavedGame();
+    assert(getRankTitle().indexOf('유튜버') >= 0, 'rank restored from the appearance record: ' + getRankTitle());
+    """)
+
+
+check('직업 승급 기록·노화 햇수 저장/복원', t15_rank_and_aging_save)
+
+
+# ---------------------------------------------------------------- 16. 새 필드가 없는 옛 저장본(직업·노화) 호환
+def t16_legacy_rank_aging():
+    # (a) 출연 이력만 있는 옛 저장본 → 그 채널 1회 성공으로 인정, 당선 기록은 그대로
+    st = dict(FULL_STATE)
+    st['usedBroadcastIdx'] = {'youtube': [1], 'lecture': [], 'tv': [2]}
+    seed = json.dumps({'version': 1, 'savedAt': 1, 'state': st}, ensure_ascii=False)
+    c = new_ctx(seed)
+    c.eval(r"""
+    window.onload();
+    assert(state.broadcastDone.youtube === 1 && state.broadcastDone.tv === 1, 'legacy appearance history counted once');
+    assert(state.broadcastDone.lecture === 0, 'channel without history stays 0');
+    assert(state.agedYears === 0, 'agedYears defaults to 0 before 40');
+    assert(state.maxStamina === 125, 'legacy max stamina untouched under 40: ' + state.maxStamina);
+    assert(state.mpTerms === 2, 'elected terms preserved');
+    resumeSavedGame();
+    assert(getRankTitle().indexOf('재선') >= 0, 'elected title preserved on legacy save: ' + getRankTitle());
+    assert(stage().length > 0, 'legacy save renders');
+    """)
+
+    # (b) 만 53세 옛 저장본 → 불러올 때 지난 노화를 따라잡고, 다시 저장/복원해도 중복 감소 없음
+    old = dict(FULL_STATE)
+    old['ageOffset'] = 16
+    old['maxStamina'] = 130
+    old['stamina'] = 55
+    seed2 = json.dumps({'version': 1, 'savedAt': 2, 'state': old}, ensure_ascii=False)
+    c2 = new_ctx(seed2)
+    c2.eval(r"""
+    window.onload();
+    assert(getCurrentAge() === 53, 'legacy age 53: ' + getCurrentAge());
+    assert(state.agedYears === 13, '13 aged years caught up: ' + state.agedYears);
+    assert(state.maxStamina === 91, 'legacy stamina aged down once: ' + state.maxStamina);
+    resumeSavedGame();
+    saveGame(true);
+    """)
+    save = c2.eval("localStorage.getItem('proReporterSave.v1')")
+    c3 = new_ctx(save)
+    c3.eval(r"""
+    window.onload();
+    assert(state.maxStamina === 91 && state.agedYears === 13, 'no double aging after reload: ' + state.maxStamina);
+    """)
+
+
+check('옛 저장본 직업·노화 호환', t16_legacy_rank_aging)
+
 print('RESULT:', 'FAIL' if fail else 'OK')
 sys.exit(1 if fail else 0)

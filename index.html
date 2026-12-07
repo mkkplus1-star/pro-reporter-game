@@ -267,7 +267,7 @@
                 usedBroadcastIdx: { youtube: [], lecture: [], tv: [] },
                 broadcastDone: { youtube: 0, lecture: 0, tv: 0 },  // 방송 출연 성공 횟수 (직업 승급 조건)
                 agedYears: 0,       // 노화로 이미 깎은 햇수 (만 40세 이후)
-                hasAiGlasses: false,   // 🕶️ AI 스마트 안경 보유 여부 (1,000,000원 장비)
+                hasAiGlasses: false,   // 👓 AI 스마트 안경 보유 여부 (1,000,000원 장비)
                 aiGlassesWorn: false,  // AI 안경 착용 여부 (구매하면 바로 착용)
                 election: null,     // 진행 중인 선출·임기 흐름 (없으면 null)
                 screen: null        // 마지막으로 보던 화면 (진행 중 흐름이 있으면 'election')
@@ -345,7 +345,7 @@
             return lost;
         }
 
-        // ===== 🕶️ AI 스마트 안경 (1,000,000원 장비) =====
+        // ===== 👓 AI 스마트 안경 (1,000,000원 장비) =====
         // 순찰에서는 정답 선택지를 표시해 주지만, 방송·선출·임기 활동에서 쓰면 부정행위 적발 리스크가 따른다.
         const AI_GLASSES_PRICE = 1000000;
         const AI_RISK_BROADCAST = 0.30;   // 방송 출연 1회당 적발 확률
@@ -363,7 +363,7 @@
         // 정답 선택지에 붙는 표식·테두리 (안경을 쓰고 있을 때만)
         function aiTag(isBest) {
             if (!isBest || !aiGlassesWorn()) return '';
-            return '<span class="ai-tag ml-1 bg-cyan-500/25 text-cyan-200 border border-cyan-400/70 text-[10px] font-black px-1.5 py-0.5 rounded align-middle">🕶️ AI 정답</span>';
+            return '<span class="ai-tag ml-1 bg-cyan-500/25 text-cyan-200 border border-cyan-400/70 text-[10px] font-black px-1.5 py-0.5 rounded align-middle">👓 AI 정답</span>';
         }
         function aiRing(isBest) {
             return (isBest && aiGlassesWorn()) ? ' ring-2 ring-cyan-400/80' : '';
@@ -402,7 +402,7 @@
             };
             const l = lines[kind] || lines.broadcast;
             return `<div class="bg-rose-950/80 border border-rose-500/60 p-4 rounded-xl text-left text-xs space-y-1.5">
-                            <div class="font-black text-rose-300 text-sm">🕶️🚨 ${l[1]}!</div>
+                            <div class="font-black text-rose-300 text-sm">👓🚨 ${l[1]}!</div>
                             <div class="text-rose-100">${l[0]}</div>
                             <div class="text-rose-300 font-bold">명성 -${loss} · AI 안경 압수 (다시 사려면 1,000,000원)</div>
                         </div>`;
@@ -414,7 +414,7 @@
             state.money -= AI_GLASSES_PRICE;
             state.hasAiGlasses = true;
             state.aiGlassesWorn = true;
-            addLog(`🕶️ <b>[AI 스마트 안경 구매!]</b> 1,000,000원 — 순찰에서 정답이 보입니다. 방송·선출에 쓴 채 들어가면 부정행위로 적발될 수 있습니다!`, "text-cyan-300 font-bold");
+            addLog(`👓 <b>[AI 스마트 안경 구매!]</b> 1,000,000원 — 순찰에서 정답이 보입니다. 방송·선출에 쓴 채 들어가면 부정행위로 적발될 수 있습니다!`, "text-cyan-300 font-bold");
             updateHUD();
             if (typeof openShopAndInvest === 'function') openShopAndInvest();
         }
@@ -424,8 +424,8 @@
             if (!state.hasAiGlasses) return;
             state.aiGlassesWorn = !state.aiGlassesWorn;
             addLog(state.aiGlassesWorn
-                ? '🕶️ AI 안경을 다시 착용했습니다. (정답 표시 ON · 방송·선출 적발 리스크 ON)'
-                : '🕶️ AI 안경을 벗었습니다. (정답 표시 없음 · 적발 리스크 없음)', "text-cyan-300 font-bold");
+                ? '👓 AI 안경을 다시 착용했습니다. (정답 표시 ON · 방송·선출 적발 리스크 ON)'
+                : '👓 AI 안경을 벗었습니다. (정답 표시 없음 · 적발 리스크 없음)', "text-cyan-300 font-bold");
             updateHUD();
             if (from === 'sidejob') openSideJobModal();
             else if (from === 'shop') openShopAndInvest();
@@ -435,7 +435,7 @@
         // 방송·선출 화면 상단 경고 배너
         function aiGlassesBanner() {
             if (!aiGlassesWorn()) return '';
-            return `<div class="bg-cyan-950/70 border border-cyan-500/50 text-cyan-200 text-[11px] p-2 rounded-lg text-left font-bold leading-relaxed">🕶️ <b>AI 안경 착용 중</b> — 모든 퀴즈에 <b>AI 정답</b> 표시. 방송 출연 적발 ${AI_RISK_TEXT.broadcast} · 선출 도전 ${AI_RISK_TEXT.election} · 임기 활동 ${AI_RISK_TEXT.term} → 걸리면 명성 대폭 하락 + 안경 압수!</div>`;
+            return `<div class="bg-cyan-950/70 border border-cyan-500/50 text-cyan-200 text-[11px] p-2 rounded-lg text-left font-bold leading-relaxed">👓 <b>AI 안경 착용 중</b> — 모든 퀴즈에 <b>AI 정답</b> 표시. 방송 출연 적발 ${AI_RISK_TEXT.broadcast} · 선출 도전 ${AI_RISK_TEXT.election} · 임기 활동 ${AI_RISK_TEXT.term} → 걸리면 명성 대폭 하락 + 안경 압수!</div>`;
         }
 
         function getDailyLivingCost() {
@@ -618,7 +618,7 @@
                         <span>📱 안전신문고 단말기 Lv.${state.upgrades.camera}</span>
                         <span>•</span>
                         <span>남은 체력: <b id="stage-stamina-text" class="text-sky-400">${state.stamina} / ${state.maxStamina}</b></span>
-                        ${aiGlassesWorn() ? '<span>•</span><span class="text-cyan-300 font-black">🕶️ AI 안경 ON</span>' : ''}
+                        ${aiGlassesWorn() ? '<span>•</span><span class="text-cyan-300 font-black">👓 AI 안경 ON</span>' : ''}
                     </div>
                     <div class="text-5xl animate-float">🕵️‍♂️📱</div>
                     <div>
@@ -1283,15 +1283,15 @@
                     ${state.hasAiGlasses ? `
                     <div class="w-full bg-slate-900 border ${aiGlassesWorn() ? 'border-cyan-500' : 'border-slate-700'} p-3 rounded-xl space-y-2">
                         <div class="flex justify-between items-center">
-                            <div class="text-xs font-black text-cyan-200">🕶️ AI 스마트 안경 (보유 · ${aiGlassesWorn() ? '착용 중' : '벗음'})</div>
+                            <div class="text-xs font-black text-cyan-200">👓 AI 스마트 안경 (보유 · ${aiGlassesWorn() ? '착용 중' : '벗음'})</div>
                             <span class="text-[11px] font-black ${aiGlassesWorn() ? 'text-emerald-300' : 'text-slate-400'}">${aiGlassesWorn() ? 'ON' : 'OFF'}</span>
                         </div>
-                        <button onclick="toggleAiGlasses('shop')" class="btn-game w-full ${aiGlassesWorn() ? 'bg-slate-700 hover:bg-slate-600' : 'bg-cyan-600 hover:bg-cyan-500'} text-white font-black py-2 rounded-lg text-[11px]">${aiGlassesWorn() ? '🕶️ 벗기 (정답 표시·적발 리스크 없어짐)' : '🕶️ 다시 쓰기 (정답 표시 · 적발 리스크)'}</button>
+                        <button onclick="toggleAiGlasses('shop')" class="btn-game w-full ${aiGlassesWorn() ? 'bg-slate-700 hover:bg-slate-600' : 'bg-cyan-600 hover:bg-cyan-500'} text-white font-black py-2 rounded-lg text-[11px]">${aiGlassesWorn() ? '👓 벗기 (정답 표시·적발 리스크 없어짐)' : '👓 다시 쓰기 (정답 표시 · 적발 리스크)'}</button>
                         <div class="text-[10px] text-slate-400 leading-relaxed">순찰: 정답 표시 / 방송 출연: 적발 ${AI_RISK_TEXT.broadcast} · 선출 도전: ${AI_RISK_TEXT.election} · 임기 활동: ${AI_RISK_TEXT.term} → 걸리면 명성 -${AI_CAUGHT_FAME.broadcast}~-${AI_CAUGHT_FAME.election} + 안경 압수(재구매 필요)</div>
                     </div>` : `
                     <button onclick="buyAiGlasses()" ${state.money < AI_GLASSES_PRICE ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-cyan-700/70 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
-                            <div class="text-xs font-black text-cyan-200">🕶️ AI 스마트 안경</div>
+                            <div class="text-xs font-black text-cyan-200">👓 AI 스마트 안경</div>
                             <div class="text-[11px] text-slate-400">순찰 선택지에 정답 표시 · 방송·선출에 쓴 채 들어가면 부정행위 적발 리스크</div>
                         </div>
                         <span class="text-right"><span class="block text-xs font-black ${state.money < AI_GLASSES_PRICE ? 'text-slate-500' : 'text-amber-300'}">1,000,000원</span>${state.money < AI_GLASSES_PRICE ? '<span class="block text-[10px] font-black text-rose-400">자금 부족</span>' : ''}</span>
@@ -1480,7 +1480,7 @@
                     ${state.hasAiGlasses ? `
                     <div class="bg-cyan-950/60 border ${aiGlassesWorn() ? 'border-cyan-500/60' : 'border-slate-700'} p-2.5 rounded-xl text-left space-y-1.5">
                         <div class="flex justify-between items-center">
-                            <span class="text-[11px] font-black ${aiGlassesWorn() ? 'text-cyan-200' : 'text-slate-300'}">🕶️ AI 안경 ${aiGlassesWorn() ? '착용 ON — 정답 표시 중 (적발 리스크)' : '벗음 — 힌트 없음 · 적발 없음'}</span>
+                            <span class="text-[11px] font-black ${aiGlassesWorn() ? 'text-cyan-200' : 'text-slate-300'}">👓 AI 안경 ${aiGlassesWorn() ? '착용 ON — 정답 표시 중 (적발 리스크)' : '벗음 — 힌트 없음 · 적발 없음'}</span>
                             <button onclick="toggleAiGlasses('sidejob')" class="text-[11px] font-black px-2 py-1 rounded bg-slate-800 border border-slate-600 text-white">${aiGlassesWorn() ? '벗기' : '쓰기'}</button>
                         </div>
                         <div class="text-[10px] text-slate-400 leading-relaxed">방송 출연 적발 ${AI_RISK_TEXT.broadcast} · 선출 도전 ${AI_RISK_TEXT.election} · 임기 활동 ${AI_RISK_TEXT.term} — 걸리면 명성 대폭 하락 + 안경 압수</div>
@@ -1534,10 +1534,10 @@
             state.stamina -= stamCost;
             updateHUD();
 
-            // 🕶️ AI 안경을 쓴 채 방송에 나가면 부정행위 적발 리스크 (적발되면 출연 무산)
+            // 👓 AI 안경을 쓴 채 방송에 나가면 부정행위 적발 리스크 (적발되면 출연 무산)
             if (aiGlassesRisk('broadcast') === 'caught') {
                 const loss = aiGlassesConfiscate(AI_CAUGHT_FAME.broadcast);
-                addLog(`🕶️🚨 <b>[AI 안경 부정행위 적발!]</b> 생방송 중 스마트 안경이 포착되어 출연이 중단되었습니다! (명성 -${loss}, 안경 압수)`, "text-rose-400 font-bold");
+                addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 생방송 중 스마트 안경이 포착되어 출연이 중단되었습니다! (명성 -${loss}, 안경 압수)`, "text-rose-400 font-bold");
                 renderIdleScreen(aiCaughtScreen('broadcast', loss));
                 return;
             }
@@ -1729,12 +1729,12 @@
                 state.stamina -= 60;
                 updateHUD();
 
-                // 🕶️ AI 안경을 쓴 채 선출 도전에 나서면 부정행위 적발 리스크 (적발되면 도전 무산)
+                // 👓 AI 안경을 쓴 채 선출 도전에 나서면 부정행위 적발 리스크 (적발되면 도전 무산)
                 if (aiGlassesRisk('election') === 'caught') {
                     const loss = aiGlassesConfiscate(AI_CAUGHT_FAME.election);
                     state.ageOffset += 1;
                     applyAging();
-                    addLog(`🕶️🚨 <b>[AI 안경 부정행위 적발!]</b> 유세 현장에서 스마트 안경이 포착되어 후보 등록이 무산되었습니다! (명성 -${loss}, 안경 압수)`, "text-rose-400 font-bold");
+                    addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 유세 현장에서 스마트 안경이 포착되어 후보 등록이 무산되었습니다! (명성 -${loss}, 안경 압수)`, "text-rose-400 font-bold");
                     renderIdleScreen(aiCaughtScreen('election', loss));
                     return;
                 }
@@ -1842,11 +1842,11 @@
             };
             const flowSeed = flow.seed;
             if (!resumeFlow) { state.election = flow; state.screen = 'election'; scheduleSave(); }
-            // 🕶️ AI 안경을 쓴 채 임기에 들어가면 부정행위 적발 리스크 (임기는 계속되지만 명성 타격 + 안경 압수)
+            // 👓 AI 안경을 쓴 채 임기에 들어가면 부정행위 적발 리스크 (임기는 계속되지만 명성 타격 + 안경 압수)
             let termCaughtLoss = 0;
             if (!resumeFlow && aiGlassesRisk('term') === 'caught') {
                 termCaughtLoss = aiGlassesConfiscate(AI_CAUGHT_FAME.term);
-                addLog(`🕶️🚨 <b>[AI 안경 부정행위 적발!]</b> 임기 활동 중 스마트 안경이 포착되었습니다! (명성 -${termCaughtLoss}, 안경 압수 · 임기는 계속)`, "text-rose-400 font-bold");
+                addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 임기 활동 중 스마트 안경이 포착되었습니다! (명성 -${termCaughtLoss}, 안경 압수 · 임기는 계속)`, "text-rose-400 font-bold");
             }
             let issues = [];
             withFlowSeed(flowSeed, function () {
@@ -2024,7 +2024,7 @@
                             <span class="font-black text-indigo-300">🏛️ ${currentTerm}선 국회의원 (${cur.year})</span>
                             <span class="font-black ${approval < 40 ? 'text-rose-400 animate-pulse' : 'text-amber-300'}">의정 지지율: ${approval}% · 통과 점수: ${score}/${step} (4/4 필수)</span>
                         </div>
-                        ${termCaughtLoss > 0 ? `<div class="bg-rose-950/80 border border-rose-500/60 text-rose-200 text-[11px] font-bold p-2 rounded-lg text-left">🕶️🚨 임기 중 AI 안경 적발 — 명성 -${termCaughtLoss} · 안경 압수 (이후 정답 표시 없음)</div>` : ''}
+                        ${termCaughtLoss > 0 ? `<div class="bg-rose-950/80 border border-rose-500/60 text-rose-200 text-[11px] font-bold p-2 rounded-lg text-left">👓🚨 임기 중 AI 안경 적발 — 명성 -${termCaughtLoss} · 안경 압수 (이후 정답 표시 없음)</div>` : ''}
                         ${aiGlassesBanner()}
                         <p class="text-xs sm:text-sm font-bold text-white bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">${cur.q}</p>
                         <div class="space-y-2">
@@ -2102,12 +2102,12 @@
                 state.stamina -= 85;
                 updateHUD();
 
-                // 🕶️ AI 안경을 쓴 채 최종 단계 선출에 나서면 부정행위 적발 리스크 (적발되면 도전 무산)
+                // 👓 AI 안경을 쓴 채 최종 단계 선출에 나서면 부정행위 적발 리스크 (적발되면 도전 무산)
                 if (aiGlassesRisk('election') === 'caught') {
                     const loss = aiGlassesConfiscate(AI_CAUGHT_FAME.election);
                     state.ageOffset += 1;
                     applyAging();
-                    addLog(`🕶️🚨 <b>[AI 안경 부정행위 적발!]</b> 후보 검증 과정에서 스마트 안경이 포착되어 도전이 무산되었습니다! (명성 -${loss}, 안경 압수)`, "text-rose-400 font-bold");
+                    addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 후보 검증 과정에서 스마트 안경이 포착되어 도전이 무산되었습니다! (명성 -${loss}, 안경 압수)`, "text-rose-400 font-bold");
                     renderIdleScreen(aiCaughtScreen('election', loss));
                     return;
                 }
@@ -2228,11 +2228,11 @@
             };
             const flowSeed = flow.seed;
             if (!resumeFlow) { state.election = flow; state.screen = 'election'; scheduleSave(); }
-            // 🕶️ AI 안경을 쓴 채 임기에 들어가면 부정행위 적발 리스크 (임기는 계속되지만 명성 타격 + 안경 압수)
+            // 👓 AI 안경을 쓴 채 임기에 들어가면 부정행위 적발 리스크 (임기는 계속되지만 명성 타격 + 안경 압수)
             let termCaughtLoss = 0;
             if (!resumeFlow && aiGlassesRisk('term') === 'caught') {
                 termCaughtLoss = aiGlassesConfiscate(AI_CAUGHT_FAME.term);
-                addLog(`🕶️🚨 <b>[AI 안경 부정행위 적발!]</b> 임기 활동 중 스마트 안경이 포착되었습니다! (명성 -${termCaughtLoss}, 안경 압수 · 임기는 계속)`, "text-rose-400 font-bold");
+                addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 임기 활동 중 스마트 안경이 포착되었습니다! (명성 -${termCaughtLoss}, 안경 압수 · 임기는 계속)`, "text-rose-400 font-bold");
             }
             let approval = flow.approval;
             let yearIdx = flow.step;
@@ -2293,7 +2293,7 @@
                             <span class="font-black text-amber-300">👑 제21대 대통령 (${ev.year})</span>
                             <span class="font-black ${approval < 38 ? 'text-rose-400 animate-pulse' : 'text-emerald-300'}">지지율: ${approval}% (하야선 30%)</span>
                         </div>
-                        ${termCaughtLoss > 0 ? `<div class="bg-rose-950/80 border border-rose-500/60 text-rose-200 text-[11px] font-bold p-2 rounded-lg text-left">🕶️🚨 임기 중 AI 안경 적발 — 명성 -${termCaughtLoss} · 안경 압수 (이후 정답 표시 없음)</div>` : ''}
+                        ${termCaughtLoss > 0 ? `<div class="bg-rose-950/80 border border-rose-500/60 text-rose-200 text-[11px] font-bold p-2 rounded-lg text-left">👓🚨 임기 중 AI 안경 적발 — 명성 -${termCaughtLoss} · 안경 압수 (이후 정답 표시 없음)</div>` : ''}
                         ${aiGlassesBanner()}
                         <p class="text-xs sm:text-sm font-bold text-white bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">${ev.q}</p>
                         <div class="space-y-2">

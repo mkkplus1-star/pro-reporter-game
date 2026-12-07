@@ -155,3 +155,55 @@ python3 toss_logic_test.py repo/toss/dist/index.html
 cd repo && python3 toss/tests/logic_test.py && python3 toss/tests/save_test.py && python3 toss/check_neutral.py && cd ..
 python3 static_check.py repo/index.html
 ```
+
+## 직업 승급 연동 · 만 40세 이상 노화 — 2026-12-08 (커밋 `6918ee7`·`cf7fa05`)
+
+### 1) 직업/칭호는 레벨 + 실제 출연·당선으로만 오른다
+
+기존에는 `state.level`만 넘으면 상단 직업이 바뀌었습니다(레벨 3·5·7·12). 이제는 해당 방송 출연을 실제로 성공한 기록(`state.broadcastDone`)이 있어야 하고, 레벨 기준도 상향된 Lv.4/6/8/11과 맞췄습니다.
+
+| 칭호 | 조건 |
+| --- | --- |
+| 동네 백수 파파라치 | 기본 |
+| 블박 참교육 유튜버 | Lv.4 이상 + 블박 제보 채널 출연 성공 1회 이상 |
+| 지자체 공익신고 일타강사 | Lv.6 이상 + 일타강사 특강 성공 1회 이상 |
+| 공중파 출연 프로신고러 | Lv.8 이상 + 공중파 시사토론 출연 성공 1회 이상 |
+| 국민 공익감시관 (토스: 도시 공익감시관) | Lv.11 이상 + 방송 3종 모두 출연 성공 |
+| 초선~N선 국회의원 (토스: 명예 시민대표) | 총선 당선 기록(`mpTerms`)만으로 표시 — 레벨 무관 |
+
+- 출연 성공은 `resolveBroadcast(ok=true)`에서만 `state.broadcastDone[type]`을 1 올립니다. 오답(말실수)은 기록하지 않습니다.
+- 승급 시 `🎖️ [직업 승급!] 이전 칭호 ➜ 새 칭호` 로그가 남고, 대기 화면에 `다음 직업: ○○ · Lv.X + △△ 출연 성공` 안내가 표시됩니다(레벨이 이미 찼으면 "레벨 충족 · 출연만 남음").
+- 옛 저장본에는 `broadcastDone`이 없습니다. 그 채널의 출연 이력(`usedBroadcastIdx[type]` 길이 > 0)이 있으면 1회 성공으로 인정해, 이미 출연했던 저장본의 직업이 백수로 되돌아가지 않게 했습니다. 당선 칭호(`mpTerms`)는 그대로 보존됩니다.
+
+### 2) 만 40세 이상 노화 체력 감소
+
+| 항목 | 값 |
+| --- | --- |
+| 시작 | 만 40세 (그 해는 감소 없음, 41세부터 1년마다) |
+| 감소 | 1년(게임 2일)마다 최대 체력 **-3** |
+| 하한 | **90** — 대통령(안전국장) 선거 출마 체력 85 소모가 계속 가능 |
+| 반영 시점 | 하루마감(`state.day++` 직후, 회복 전), 선거 실패·후보직 박탈·임기 경과로 `ageOffset` 증가 직후, 저장본 로드 |
+| 로그 | `👴 [노화] 만 N세 — 나이를 먹어 최대 체력이 N 줄었습니다. (지금 최대 N · 40세부터 매년 -3 · 하한 90)` |
+| 화면 표시 | 대기 화면 하단 `👴 노화: 매년 최대 체력 -3 (만 40세부터) · 하한 90` (하한이면 "하한 90 도달") |
+
+- 이미 적용한 햇수를 `state.agedYears`로 저장합니다. 같은 나이를 두 번 깎지 않고(멱등), 옛 저장본을 불러오면 지난 노화를 한 번에 따라잡습니다.
+- 휴식은 `stamina = maxStamina` 구조이므로 최대 체력이 줄면 매일 쓸 수 있는 체력도 자연히 줄어듭니다. 레벨업 +2는 하한 위에서만 더해지고, 다음 생일에 다시 하한까지 줄어듭니다.
+
+### 검증
+
+| 항목 | 결과 |
+| --- | --- |
+| `difficulty_test.py` 10번 | Lv.3/10/12 + 출연 0회 → 백수 유지, 블박 출연 성공 → 즉시 유튜버 승급 + 로그, 오답은 미집계, Lv.4/6/8/11 경계별 칭호, 한 채널만 출연 시 Lv.11이어도 그 직업 유지, 당선 칭호는 별도 분기 |
+| `difficulty_test.py` 11번 | 40세 0감소 / 41세 -3 / 멱등 / 45세·62세 하한 90 유지 / 하루마감으로 나이 오르면 그날부터 97로 회복 / 레벨업 +2 후 다음 생일 90 복귀 / 하한 90에서 대선 출마 가능(85 소모) |
+| `toss/tests/save_test.py` 15번 | `broadcastDone`·`agedYears`·줄어든 `maxStamina` 저장 → 재로드 시 그대로, 중복 감소 없음, 직업 복원 |
+| `toss/tests/save_test.py` 16번 | 필드 없는 옛 저장본: 출연 이력 → 1회 성공 인정, 당선 기록 보존, 만 53세 저장본은 로드 시 13년치 노화(130→91) 따라잡고 재저장·재로드에도 91 유지 |
+| 회귀 | `logic_test.py`, `difficulty_test.py`(1~11), `toss_logic_test.py`, `toss/tests/logic_test.py`, `toss/tests/save_test.py` 21건, `static_check.py`, `toss/check_neutral.py`(민감 0·비속어 0·dist==src) — 웹·토스 src·토스 dist 전부 통과 |
+
+### 라이브 (커밋 `cf7fa05`)
+
+| URL | 확인 내용 | 스크린샷 |
+| --- | --- | --- |
+| `/` (웹) | 새 빌드 로드: `applyAging`·`getNextRankGoal`·`AGING_FLOOR=90` 존재, 저장본(만 41세) 로드 시 `agedYears=1`·`maxStamina 100→97` 적용, 직업 `Lv.14 재선 국회의원 (상임위 간사)` 유지 | `work/pro-reporter/evidence/rank-aging/1-live-web.png` |
+| `/toss/dist/index.html` (토스 중립 빌드) | 같은 확인 + 순화 문구(`Lv.14 재선 명예 시민대표 (분과 간사)`), 민감 표현 0건 | `work/pro-reporter/evidence/rank-aging/2-live-toss-dist.png` |
+
+- 배포 본문 확인: 두 URL 모두 `AGING_FLOOR = 90`, `다음 직업:`, `노화: 매년 최대 체력` 문자열 포함(curl 확인).

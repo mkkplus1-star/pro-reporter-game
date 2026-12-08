@@ -386,7 +386,7 @@ def t8_mp_campaign_midway():
     c.eval(r"""
     window.onload();
     state.level = 12; state.fame = 6000; state.stamina = 100; state.maxStamina = 100;
-    state.mpTerms = 0; state.mpLastTermFailed = false;
+    state.mpTerms = 0; state.mpLastTermFailed = false; state.ageOffset = 4;   // 만 36세 (4년 주기)
     startMpElection();
     assert(!!state.election && state.election.kind === 'mpCampaign', 'flow stored in state');
     assert(state.election.step === 0, 'starts at stage 1');
@@ -618,6 +618,7 @@ def t14_rest_during_campaign():
     c.eval(r"""
     window.onload();
     state.level = 12; state.fame = 6000; state.stamina = 100; state.money = 500000;
+    state.ageOffset = 4;             // 만 36세 (4년 주기)
     startMpElection();
     window.answerMpCampaign(4.2, '');
     assert(state.election.step === 1, 'campaign progress kept');

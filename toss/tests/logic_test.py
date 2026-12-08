@@ -172,9 +172,42 @@ function runIssues(fnName) {
   throw new Error(fnName + ' did not finish (loop)');
 }
 
+// ---- 선출 주기: 시민대표 4년(만 36·40·44…) · 안전국장 5년(만 40·45·50…) ----
+assert(mpElectionAgeOk(36) && mpElectionAgeOk(40) && mpElectionAgeOk(44) && !mpElectionAgeOk(38) && !mpElectionAgeOk(34), 'mp 4-year cycle');
+assert(presElectionAgeOk(40) && presElectionAgeOk(45) && presElectionAgeOk(50) && !presElectionAgeOk(41) && !presElectionAgeOk(35), 'pres 5-year cycle');
+assert(nextElectionAge(34, 36, 4) === 36 && nextElectionAge(38, 36, 4) === 40 && nextElectionAge(45, 36, 4) === 48, 'next mp age');
+assert(nextElectionAge(35, 40, 5) === 40 && nextElectionAge(41, 40, 5) === 45, 'next pres age');
+assert(daysUntilElectionAge(40, 38) === 4, '2 days per year');
+
+// 주기 밖 나이(만 34세)에서는 선출이 막히고 버튼이 대기 상태를 보여 준다
+state = defaultState(); state.level = 12; state.fame = 6000; state.stamina = 200; state.maxStamina = 200; state.day = 5;
+assert(getCurrentAge() === 34, 'age 34 at day 5');
+openSideJobModal();
+assert(stage().indexOf('만 36세 시민대표 선출 대기') >= 0, 'mp cycle wait label: ' + stage().slice(0, 200));
+assert(stage().indexOf('만 40세 안전국장 선출 대기') >= 0, 'director cycle wait label');
+var stamBefore = state.stamina;
+startMpElection();
+assert(state.election === null && state.stamina === stamBefore, 'mp blocked off-cycle');
+startPresidentialElection();
+assert(state.election === null && state.stamina === stamBefore, 'director blocked off-cycle');
+
+// 만 36세(4년 주기)가 되면 열린다
+state.day = 9;
+assert(getCurrentAge() === 36, 'age 36 at day 9');
+openSideJobModal();
+assert(stage().indexOf('선출 도전 ➔') >= 0, 'mp open at 36');
+assert(stage().indexOf('시민대표 선출 대기') < 0, 'no wait label at 36');
+
+// 만 36세 임기를 마치면 +4세 → 만 40세라 다시 4년 주기, 만 38세는 대기
+state.day = 13;
+assert(getCurrentAge() === 38, 'age 38 at day 13');
+openSideJobModal();
+assert(stage().indexOf('만 40세 시민대표 선출 대기') >= 0, 'next cycle shown at 38: ' + stage().slice(0, 120));
+state.day = 1;
+
 // ---- 명예 시민대표 1선 ----
 state.gameEnded = false; state.level = 12; state.fame = 5000; state.stamina = 200; state.maxStamina = 200;
-state.mpTerms = 0; state.mpLastTermFailed = false;
+state.mpTerms = 0; state.mpLastTermFailed = false; state.ageOffset = 4;   // 만 36세 (4년 주기)
 startMpElection();
 assert(stage().indexOf('명예 시민대표 선출') >= 0, 'mp campaign screen');
 runCampaign('x', 'answerMpCampaign');
@@ -210,7 +243,7 @@ if (state.mpTerms === 4) {
 
 // ---- 안전국장 선출 → 5년 임기 → 레전드 엔딩 ----
 state.gameEnded = false; state.level = 15; state.fame = 50000; state.stamina = 200;
-state.mpLastTermFailed = false;
+state.mpLastTermFailed = false; state.ageOffset = 8;   // 만 40세 (5년 주기)
 startPresidentialElection();
 assert(stage().indexOf('안전국장 선출') >= 0, 'director campaign screen');
 var guard2 = 0;

@@ -317,6 +317,31 @@
         function getCurrentAge() {
             return 32 + Math.floor((state.day - 1) / 2) + state.ageOffset;
         }
+        // ----- 선출 주기: 명예 시민대표 4년 · 안전국장 5년 -----
+        //  임기가 끝나는 해에만 다음 선출이 열린다(현실과 같은 주기).
+        //    시민대표(4년): 만 36세부터 36·40·44·48·52·56…세 해에만 도전
+        //    안전국장(5년): 만 40세부터 40·45·50·55·60·65…세 해에만 도전
+        //  나이는 2일에 1살씩 오르므로 다음 주기까지 남은 날은 (나이 차 × 2)일이다.
+        const MP_MIN_AGE = 36;
+        const MP_CYCLE = 4;
+        const PRES_MIN_AGE = 40;
+        const PRES_CYCLE = 5;
+
+        function isElectionCycleAge(age, minAge, cycle) {
+            const a = Math.floor(numOr(age, 0));
+            return a >= minAge && a % cycle === 0;
+        }
+        function mpElectionAgeOk(age) { return isElectionCycleAge(age, MP_MIN_AGE, MP_CYCLE); }
+        function presElectionAgeOk(age) { return isElectionCycleAge(age, PRES_MIN_AGE, PRES_CYCLE); }
+        // 지금 나이에서 도전할 수 있는 가장 가까운 주기 나이(이미 주기면 지금 나이)
+        function nextElectionAge(age, minAge, cycle) {
+            const a = Math.max(minAge, Math.floor(numOr(age, 0)));
+            const rest = a % cycle;
+            return rest === 0 ? a : a + (cycle - rest);
+        }
+        function daysUntilElectionAge(nextAge, age) {
+            return Math.max(0, Math.round((nextAge - numOr(age, 0)) * 2));
+        }
 
         // ----- 노화: 만 40세부터 1년마다 최대 체력이 줄어든다 -----
         const AGING_START_AGE = 40;
@@ -1628,9 +1653,9 @@
                 maxLevel: 3,
                 ending: 'biz_tech_unicorn',
                 stages: [
-                    { level: 1, cost: 3000000, income: 60000, title: "1인 공익신고 앱 '찍었다' 출시" },
-                    { level: 2, cost: 8000000, income: 180000, title: 'AI 채증 솔루션 B2B 법인 설립' },
-                    { level: 3, cost: 18000000, income: 450000, title: '코스닥 상장 · 유니콘 등극' }
+                    { level: 1, cost: 2500000, income: 55000, title: "1인 공익신고 앱 '찍었다' 출시" },
+                    { level: 2, cost: 6500000, income: 150000, title: 'AI 채증 솔루션 B2B 법인 설립' },
+                    { level: 3, cost: 14000000, income: 380000, title: '코스닥 상장 · 유니콘 등극' }
                 ]
             },
             media: {
@@ -1712,22 +1737,22 @@
             if (key === 'tech') {
                 reqs = [
                     { label: 'AI 채증·보안 테크 Lv.3 (코스닥 상장)', met: lv >= 3 },
-                    { label: '빌런 도감 12종 이상', met: vCount >= 12 },
-                    { label: '보유 자산 5,000,000원 이상', met: state.money >= 5000000 },
+                    { label: '빌런 도감 16종 이상', met: vCount >= 16 },
+                    { label: '보유 자산 4,000,000원 이상', met: state.money >= 4000000 },
                     { label: '👓 AI 안경 보유 또는 채증 장비 Lv.3 이상', met: state.hasAiGlasses === true || state.upgrades.camera >= 3 }
                 ];
             } else if (key === 'media') {
                 reqs = [
                     { label: '미디어 사업 Lv.2 (방송국 인수)', met: lv >= 2 },
                     { label: '방송 3종(블박·특강·공중파) 출연 성공', met: hasAllBroadcasts() },
-                    { label: '빌런 도감 10종 이상', met: vCount >= 10 },
+                    { label: '빌런 도감 15종 이상', met: vCount >= 15 },
                     { label: '정의 명성 5,000 이상', met: state.fame >= 5000 },
                     { label: '보유 자산 4,000,000원 이상', met: state.money >= 4000000 }
                 ];
             } else if (key === 'detective') {
                 reqs = [
                     { label: '탐정·법률 컨설팅 Lv.2 (대형 법인 전환)', met: lv >= 2 },
-                    { label: '빌런 도감 12종 이상', met: vCount >= 12 },
+                    { label: '빌런 도감 14종 이상', met: vCount >= 14 },
                     { label: 'Lv.10 이상', met: state.level >= 10 },
                     { label: '보유 자산 3,000,000원 이상', met: state.money >= 3000000 }
                 ];
@@ -1819,16 +1844,24 @@
         function openSideJobModal() {
             const age = getCurrentAge();
             const vCount = Object.keys(state.villains).length;
-            const canYt = state.level >= 4 && state.fame >= 700 && vCount >= 5;
-            const canLec = state.level >= 6 && state.fame >= 1600 && vCount >= 8;
-            const canTv = state.level >= 8 && state.fame >= 3200 && vCount >= 10;
+            const canYt = state.level >= 4 && state.fame >= 700 && vCount >= 7;
+            const canLec = state.level >= 6 && state.fame >= 1600 && vCount >= 11;
+            const canTv = state.level >= 8 && state.fame >= 3200 && vCount >= 14;
             const nextMpTerm = state.mpTerms + 1;
             const penaltyFame = state.mpLastTermFailed ? 500 : 0;
             const requiredMpFame = 4800 + state.mpTerms * 900 + penaltyFame;
-            const canMp = state.level >= 11 && state.fame >= requiredMpFame;
+            const mpAgeOk = mpElectionAgeOk(age);
+            const presAgeOk = presElectionAgeOk(age);
+            const nextMpAge = nextElectionAge(age, MP_MIN_AGE, MP_CYCLE);
+            const nextPresAge = nextElectionAge(age, PRES_MIN_AGE, PRES_CYCLE);
+            const canMp = state.level >= 11 && state.fame >= requiredMpFame && mpAgeOk;
             const presPenaltyFame = state.mpLastTermFailed ? 1000 : 0;
             const requiredPresFame = 9500 + presPenaltyFame;
-            const canPres = state.level >= 15 && state.fame >= requiredPresFame && age >= 40;
+            const canPres = state.level >= 15 && state.fame >= requiredPresFame && presAgeOk;
+            const mpWaitHtml = mpAgeOk ? ''
+                : `<div class="text-[10px] font-bold text-amber-400">🗳️ 시민대표 선출은 4년 주기 — 만 ${nextMpAge}세 선출까지 약 ${daysUntilElectionAge(nextMpAge, age)}일 남음 (현재 만 ${age}세)</div>`;
+            const presWaitHtml = presAgeOk ? ''
+                : `<div class="text-[10px] font-bold text-amber-400">🛡️ 안전국장 선출은 5년 주기 — 만 ${nextPresAge}세 선출까지 약 ${daysUntilElectionAge(nextPresAge, age)}일 남음 (현재 만 ${age}세)</div>`;
 
             document.getElementById('game-stage').innerHTML = `
                 <div class="w-full max-w-md space-y-2.5">
@@ -1849,7 +1882,7 @@
                     <button onclick="startBroadcast('youtube', 45, 85000, 45, 55)" ${!canYt || state.stamina < 45 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📺 <블박 제보 채널> 블랙박스 제보 출연</div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.4 · 명성 700 · 도감 5종 (${vCount}/5) | 체력 -45</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.4 · 명성 700 · 도감 7종 (${vCount}/7) | 체력 -45</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canYt ? '출연 ➔' : '조건 미달'}</span>
                     </button>
@@ -1857,7 +1890,7 @@
                     <button onclick="startBroadcast('lecture', 55, 180000, 70, 85)" ${!canLec || state.stamina < 55 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">🎓 동네 공익신고 일타강사 특강</div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.6 · 명성 1,600 · 도감 8종 (${vCount}/8) | 체력 -55</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.6 · 명성 1,600 · 도감 11종 (${vCount}/11) | 체력 -55</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canLec ? '강연 ➔' : '조건 미달'}</span>
                     </button>
@@ -1865,25 +1898,27 @@
                     <button onclick="startBroadcast('tv', 70, 320000, 110, 120)" ${!canTv || state.stamina < 70 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📡 공중파 시민토론 <현장 리포트 24></div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.8 · 명성 3,200 · 도감 10종 (${vCount}/10) | 체력 -70</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.8 · 명성 3,200 · 도감 14종 (${vCount}/14) | 체력 -70</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canTv ? '출연 ➔' : '조건 미달'}</span>
                     </button>
 
                     <button onclick="startMpElection()" ${!canMp || state.stamina < 60 ? 'disabled' : ''} class="btn-game w-full bg-indigo-950 hover:bg-indigo-900 border ${state.mpLastTermFailed ? 'border-rose-500' : 'border-indigo-600'} p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
-                            <div class="text-sm font-black text-indigo-200">🏛️ 명예 시민대표 선출 도전 (${nextMpTerm}선 · 시민투표 + 위원회 활동)</div>
-                            <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-indigo-300'}">조건: Lv.11 · 명성 ${requiredMpFame.toLocaleString()} 이상 ${state.mpLastTermFailed ? '(⚠️ 직전 활동 평가 미달 패널티: 명성+500 & 초기 득표율 -3.5%)' : ''} | 체력 -60</div>
+                            <div class="text-sm font-black text-indigo-200">🏛️ 명예 시민대표 선출 도전 (${nextMpTerm}선 · 4년 임기)</div>
+                            <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-indigo-300'}">조건: Lv.11 · 명성 ${requiredMpFame.toLocaleString()} 이상 · 만 36세 이상 4년 주기(36·40·44…) ${state.mpLastTermFailed ? '(⚠️ 직전 활동 평가 미달 패널티: 명성+500 & 초기 득표율 -3.5%)' : ''} | 체력 -60</div>
+                            ${mpWaitHtml}
                         </div>
-                        <span class="text-xs font-black text-amber-300">${canMp ? '선출 도전 ➔' : '조건 미달'}</span>
+                        <span class="text-xs font-black text-amber-300 whitespace-nowrap">${canMp ? '선출 도전 ➔' : (mpAgeOk ? '조건 미달' : `만 ${nextMpAge}세 시민대표 선출 대기`)}</span>
                     </button>
 
                     <button onclick="startPresidentialElection()" ${!canPres || state.stamina < 85 ? 'disabled' : ''} class="btn-game w-full bg-amber-950 hover:bg-amber-900 border ${state.mpLastTermFailed ? 'border-rose-500' : 'border-amber-500'} p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-amber-300">🛡️ 안전국장 선출 도전 (후보 검증·시민투표 + 5년 임기)</div>
-                            <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-amber-200'}">조건: Lv.15 · 명성 ${requiredPresFame.toLocaleString()} 이상 · 만 40세 이상 ${state.mpLastTermFailed ? '(⚠️ 직전 시민대표 활동 평가 미달 패널티: 명성+1,000 & 초기 신뢰도 -3.5%)' : ''} | 체력 -85</div>
+                            <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-amber-200'}">조건: Lv.15 · 명성 ${requiredPresFame.toLocaleString()} 이상 · 만 40세 이상 5년 주기(40·45·50…) ${state.mpLastTermFailed ? '(⚠️ 직전 시민대표 활동 평가 미달 패널티: 명성+1,000 & 초기 신뢰도 -3.5%)' : ''} | 체력 -85</div>
+                            ${presWaitHtml}
                         </div>
-                        <span class="text-xs font-black text-amber-300">${canPres ? '안전국장 도전 ➔' : (age < 40 ? '만 40세 필요' : '조건 미달')}</span>
+                        <span class="text-xs font-black text-amber-300 whitespace-nowrap">${canPres ? '안전국장 도전 ➔' : (presAgeOk ? '조건 미달' : `만 ${nextPresAge}세 안전국장 선출 대기`)}</span>
                     </button>
                 </div>
             `;
@@ -2086,6 +2121,7 @@
                 flow = resumeFlow;
             } else {
                 if (state.stamina < 60) return;
+                if (!mpElectionAgeOk(getCurrentAge())) return;   // 4년 주기(만 36·40·44…)에만 선출 도전
                 state.stamina -= 60;
                 updateHUD();
 
@@ -2458,7 +2494,7 @@
             if (resumeFlow) {
                 flow = resumeFlow;
             } else {
-                if (state.stamina < 85 || getCurrentAge() < 40) return;
+                if (state.stamina < 85 || !presElectionAgeOk(getCurrentAge())) return;   // 5년 주기(만 40·45·50…)에만 선출 도전
                 state.stamina -= 85;
                 updateHUD();
 

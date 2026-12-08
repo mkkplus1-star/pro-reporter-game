@@ -105,6 +105,13 @@ assert(stage().indexOf('18종') >= 0, 'book shows 18 species total');
 VILLAIN_MILESTONES.forEach(function (m) { window.claimVillainMilestone(m.count); });
 assert(state.claimedMilestones.join(',') === '6,12,18', 'milestones 6/12/18: ' + state.claimedMilestones.join(','));
 assert(state.money === 30000 + 150000 + 450000 + 1500000, 'milestone money total: ' + state.money);
+
+// ---- 옛 저장본의 마일스톤 배열(4/8/12)도 그대로 읽혀 도감 화면이 깨지지 않는다 ----
+var oldRec = parseSave(JSON.stringify({ version: 1, savedAt: 1, state: { day: 5, level: 3, money: 50000, claimedMilestones: [4, 8, 12], villains: { smoker: 1 } } }));
+assert(oldRec.state.claimedMilestones.join(',') === '4,8,12', 'old milestone array kept: ' + oldRec.state.claimedMilestones.join(','));
+state = oldRec.state;
+openVillainBook();
+assert(stage().indexOf('18종') >= 0, 'book renders with old milestone array');
 // 긴급특보 10종 전부 문제/정답/해설이 채워졌는지
 assert(HISTORICAL_EVENTS.length === 10, '10 special reports');
 for (var h = 0; h < HISTORICAL_EVENTS.length; h++) {

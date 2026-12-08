@@ -641,6 +641,7 @@
                         ${agingLine}
                     </div>
                     ${state.stamina <= 30 ? `<div class="bg-orange-950/70 border border-orange-500/50 text-orange-200 text-xs p-2.5 rounded-xl">⚠️ <b>피로 누적(체력 30 이하):</b> 촬영 흔들림(반려율 35%) 및 오신고 페널티 1.5배가 적용됩니다!</div>` : ''}
+                    ${extraHtml}
                     <button onclick="openBusinessScreen()" class="btn-game w-full bg-slate-900 hover:bg-slate-800 border border-indigo-700/60 p-2.5 rounded-xl text-left flex justify-between items-center gap-2">
                         <div class="min-w-0">
                             <div class="text-xs font-black text-indigo-200">🏢 사업 경영 ${bizOwnedCount() > 0 ? `(${bizOwnedCount()}곳 운영 중)` : '— 아직 사업 없음'}</div>
@@ -648,7 +649,6 @@
                         </div>
                         <span class="text-[11px] font-black ${getBusinessDailyIncome() > 0 ? 'text-emerald-300' : 'text-slate-500'} whitespace-nowrap">일일 +${getBusinessDailyIncome().toLocaleString()}원</span>
                     </button>
-                    ${extraHtml}
                 </div>
             `;
         }

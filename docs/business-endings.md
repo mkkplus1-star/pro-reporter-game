@@ -92,6 +92,7 @@
 | `/` (웹) | 같은 방식으로 `BIZ ENDING 3` 국내 1호 탐정·공익법무 그룹 대표(6,000,000원) | `biz-6-ending-detective-web-2026-12-08-124217.png` |
 | `/toss/dist/index.html` | 중립 빌드 사업 화면: 같은 3종·조건·투자비, 정치 표현 없음 | `biz-7-screen-toss-2026-12-08-124239.png` |
 | `/toss/dist/index.html` | 버튼 클릭 → `BIZ ENDING 1` 엔딩(중립 문구 그대로) | `biz-8-ending-tech-toss-2026-12-08-124249.png` |
+| `/mobile-check.html` (390px iframe) | 사업 화면이 390px 폭에서 잘리지 않고 3종 카드·조건 목록이 정상 표시(가로 스크롤 없음) | `biz-9-mobile390-web-2026-12-08-124401.png` |
 
 - 캡처는 라이브 페이지에서 **게임 상태(자산·사업 단계·도감)만 콘솔로 맞춘 뒤**, 투자·하루마감·엔딩 도전은 실제 버튼 클릭으로 진행했습니다. 캡처 중 `saveGame`/`scheduleSave`를 무력화해 저장하지 않았고, 캡처 후 새로고침해 기존 저장본(`DAY 3 · 300,000원 · 명성 50,015 · 유세 2/4단계 · 12.08 07:18 저장`)이 그대로 남은 것을 확인했습니다.
 - 두 URL 모두 새 빌드 문자열(`openBusinessScreen`, `biz_tech_unicorn` 등) 포함을 curl로 확인했습니다.

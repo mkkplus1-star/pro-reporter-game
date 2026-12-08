@@ -1498,9 +1498,9 @@
                 maxLevel: 3,
                 ending: 'biz_tech_unicorn',
                 stages: [
-                    { level: 1, cost: 250000, income: 60000, title: "1인 공익신고 앱 '찍었다' 출시" },
-                    { level: 2, cost: 1200000, income: 220000, title: 'AI 채증 솔루션 B2B 법인 설립' },
-                    { level: 3, cost: 5000000, income: 1000000, title: '코스닥 상장 · 유니콘 등극' }
+                    { level: 1, cost: 1500000, income: 20000, title: "1인 공익신고 앱 '찍었다' 출시" },
+                    { level: 2, cost: 4000000, income: 60000, title: 'AI 채증 솔루션 B2B 법인 설립' },
+                    { level: 3, cost: 8000000, income: 150000, title: '코스닥 상장 · 유니콘 등극' }
                 ]
             },
             media: {
@@ -1512,8 +1512,8 @@
                 maxLevel: 2,
                 ending: 'biz_media_empire',
                 stages: [
-                    { level: 1, cost: 800000, income: 150000, title: '공익제보 채널 MCN 법인 설립' },
-                    { level: 2, cost: 3500000, income: 700000, title: '방송국 인수 · 미디어 제국 완성' }
+                    { level: 1, cost: 3000000, income: 45000, title: '공익제보 채널 MCN 법인 설립' },
+                    { level: 2, cost: 7000000, income: 120000, title: '방송국 인수 · 미디어 제국 완성' }
                 ]
             },
             detective: {
@@ -1525,8 +1525,8 @@
                 maxLevel: 2,
                 ending: 'biz_detective_firm',
                 stages: [
-                    { level: 1, cost: 500000, income: 110000, title: '탐정·공익법무 컨설팅 사무소 개업' },
-                    { level: 2, cost: 2500000, income: 550000, title: '대기업·지자체 자문 대형 법인 전환' }
+                    { level: 1, cost: 2000000, income: 30000, title: '탐정·공익법무 컨설팅 사무소 개업' },
+                    { level: 2, cost: 5000000, income: 85000, title: '대기업·지자체 자문 대형 법인 전환' }
                 ]
             }
         };
@@ -1552,6 +1552,14 @@
             return Object.keys(BUSINESS_DEFS).reduce(function (sum, k) { return sum + bizIncomeOf(k); }, 0);
         }
 
+        // 그 사업에 지금까지 넣은 투자금 합계
+        function bizInvestedOf(key) {
+            const def = BUSINESS_DEFS[key];
+            const lv = bizLevelOf(key);
+            if (!def) return 0;
+            return def.stages.reduce(function (sum, s) { return s.level <= lv ? sum + s.cost : sum; }, 0);
+        }
+
         function bizOwnedCount() {
             return Object.keys(BUSINESS_DEFS).filter(function (k) { return bizLevelOf(k) > 0; }).length;
         }
@@ -1574,7 +1582,7 @@
             if (key === 'tech') {
                 reqs = [
                     { label: 'AI 채증·보안 테크 Lv.3 (코스닥 상장)', met: lv >= 3 },
-                    { label: '보유 자산 10,000,000원 이상', met: state.money >= 10000000 },
+                    { label: '보유 자산 3,000,000원 이상', met: state.money >= 3000000 },
                     { label: '👓 AI 안경 보유 또는 채증 장비 Lv.3 이상', met: state.hasAiGlasses === true || state.upgrades.camera >= 3 }
                 ];
             } else if (key === 'media') {
@@ -1582,14 +1590,14 @@
                     { label: '미디어 사업 Lv.2 (방송국 인수)', met: lv >= 2 },
                     { label: '방송 3종(블박·특강·공중파) 출연 성공', met: hasAllBroadcasts() },
                     { label: '정의 명성 5,000 이상', met: state.fame >= 5000 },
-                    { label: '보유 자산 8,000,000원 이상', met: state.money >= 8000000 }
+                    { label: '보유 자산 2,500,000원 이상', met: state.money >= 2500000 }
                 ];
             } else if (key === 'detective') {
                 reqs = [
                     { label: '탐정·법률 컨설팅 Lv.2 (대형 법인 전환)', met: lv >= 2 },
                     { label: '빌런 도감 8종 이상', met: vCount >= 8 },
                     { label: 'Lv.10 이상', met: state.level >= 10 },
-                    { label: '보유 자산 5,000,000원 이상', met: state.money >= 5000000 }
+                    { label: '보유 자산 2,000,000원 이상', met: state.money >= 2000000 }
                 ];
             }
             return { ok: reqs.length > 0 && reqs.every(function (r) { return r.met; }), reqs: reqs };
@@ -1633,11 +1641,11 @@
                     ? `<button onclick="buyBusinessStage('${key}')" ${state.money < next.cost ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-2.5 rounded-xl text-left flex justify-between items-center gap-2">
                             <div class="min-w-0">
                                 <div class="text-[11px] font-black text-white">${next.level}단계 · ${next.title}</div>
-                                <div class="text-[10px] text-slate-400">투자하면 일일 배당 ${next.income.toLocaleString()}원</div>
+                                <div class="text-[10px] text-slate-400">투자하면 일일 배당 ${next.income.toLocaleString()}원 · 회수 약 ${Math.ceil(next.cost / next.income)}일</div>
                             </div>
                             <span class="text-[11px] font-black ${state.money < next.cost ? 'text-slate-500' : 'text-amber-300'} whitespace-nowrap">${next.cost.toLocaleString()}원</span>
                         </button>`
-                    : `<div class="text-[11px] font-black text-amber-300">✅ 사업 최종 단계 달성 · 일일 배당 +${bizIncomeOf(key).toLocaleString()}원</div>`;
+                    : `<div class="text-[11px] font-black text-amber-300">✅ 사업 최종 단계 달성 · 일일 배당 +${bizIncomeOf(key).toLocaleString()}원 <span class="text-slate-400">(누적 투자 회수 약 ${Math.ceil(bizInvestedOf(key) / Math.max(1, bizIncomeOf(key)))}일)</span></div>`;
                 return `
                     <div class="bg-slate-950 border ${lv >= def.maxLevel ? 'border-amber-500/50' : 'border-slate-800'} p-3 rounded-xl space-y-2 text-left">
                         <div class="flex justify-between items-start gap-2">

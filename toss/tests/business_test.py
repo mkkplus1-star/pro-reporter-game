@@ -7,11 +7,13 @@
 
 검증 항목
 - 사업 3종 초기 상태(0) · 사업 화면 렌더 · 일일 배당 합계
-- 단계별 투자: 비용 차감·단계 상승·자금 부족 시 무효·최종 단계 이후 추가 투자 무효
+- 단계별 투자: 비용 차감(150만/400만/800만 등)·단계 상승·자금 부족 시 무효·최종 단계 이후 추가 투자 무효
+- 누적 투자금(bizInvestedOf)과 '회수 약 N일' 표시
 - 하루마감: 사업 배당 입금 → 생활비 정산, 배당으로 생활비 충당, 배당 없으면 기존과 동일
-- 사업 엔딩 3종 조건(자산·명성·도감·레벨·방송·장비) 충족/미달 판정과 실제 엔딩 발동
+- 사업 엔딩 3종 조건(자산 300만/250만/200만·명성·도감·레벨·방송·장비) 충족/미달 판정과 실제 엔딩 발동
 - 저장·복원: 사업 단계가 proReporterSave.v1 로 저장되고 새 컨텍스트에서 복원
 - 옛 저장본(사업 필드 없음) → 0 호환, 범위 밖 값 보정
+- '놀고먹기' 차단: 배당만으로는 생활비를 못 버티고, 누적 투자 회수에 80일 이상 걸린다
 - 엔딩 13종 전부 렌더 오류 없음
 """
 import json, re, sys, pathlib, quickjs
@@ -132,40 +134,49 @@ def t2_invest():
     c = new_ctx()
     c.eval(r"""
     window.onload();
-    state.money = 300000;
+    // 1단계 투자금 1,500,000원 — 160만으로는 1단계만 가능
+    state.money = 1600000;
     buyBusinessStage('tech');
     assert(state.bizTechLevel === 1, 'tech stage 1 bought');
-    assert(state.money === 50000, 'tech stage1 cost 250000: ' + state.money);
-    assert(bizIncomeOf('tech') === 60000, 'tech stage1 income 60000');
-    assert(getBusinessDailyIncome() === 60000, 'daily income total');
+    assert(state.money === 100000, 'tech stage1 cost 1500000: ' + state.money);
+    assert(bizIncomeOf('tech') === 20000, 'tech stage1 income 20000');
+    assert(getBusinessDailyIncome() === 20000, 'daily income total');
     assert(logs().indexOf('사업 투자') >= 0, 'invest log');
 
-    // 자금 부족 → 무효
+    // 자금 부족 → 무효 (2단계 400만)
     var beforeMoney = state.money;
     buyBusinessStage('tech');
     assert(state.bizTechLevel === 1 && state.money === beforeMoney, 'no buy without money');
 
-    // 최종 단계까지
+    // 최종 단계까지 (2단계 400만 + 3단계 800만)
     state.money = 50000000;
     buyBusinessStage('tech');
+    assert(state.money === 46000000, 'tech stage2 cost 4000000: ' + state.money);
     buyBusinessStage('tech');
+    assert(state.money === 38000000, 'tech stage3 cost 8000000: ' + state.money);
     assert(state.bizTechLevel === 3, 'tech maxed');
-    assert(bizIncomeOf('tech') === 1000000, 'tech stage3 income 1000000');
+    assert(bizIncomeOf('tech') === 150000, 'tech stage3 income 150000');
     var beforeMax = state.money;
     buyBusinessStage('tech');
     assert(state.bizTechLevel === 3 && state.money === beforeMax, 'cannot invest past max');
 
-    // 미디어·탐정
+    // 미디어(300만)·탐정(200만)
     buyBusinessStage('media');
     buyBusinessStage('detective');
     assert(state.bizMediaLevel === 1 && state.bizDetectiveLevel === 1, 'media/detective stage1');
-    assert(getBusinessDailyIncome() === 1000000 + 150000 + 110000, 'stacked daily income');
+    assert(getBusinessDailyIncome() === 150000 + 45000 + 30000, 'stacked daily income');
 
-    // 사업 화면에 현재 단계·배당 반영
+    // 누적 투자금 (회수 기간 표시용)
+    assert(bizInvestedOf('tech') === 13500000, 'tech invested total: ' + bizInvestedOf('tech'));
+    assert(bizInvestedOf('media') === 3000000, 'media invested total');
+    assert(bizInvestedOf('detective') === 2000000, 'detective invested total');
+
+    // 사업 화면에 현재 단계·배당·회수 기간 반영
     openBusinessScreen();
     assert(stage().indexOf('Lv.3/3') >= 0, 'tech Lv.3/3 shown');
     assert(stage().indexOf('일일 배당') >= 0, 'daily income shown on card');
-    assert(stage().indexOf('1000000') >= 0, 'tech stage3 income value on card');
+    assert(stage().indexOf('150000') >= 0 || stage().indexOf('150,000') >= 0, 'tech stage3 income value on card');
+    assert(stage().indexOf('회수 약') >= 0, 'payback days shown on card');
     """)
 
 
@@ -183,25 +194,25 @@ def t3_daily():
     assert(state.money === 100000 - 35000, 'living cost only: ' + state.money);
     assert(logs().indexOf('사업 배당') < 0, 'no biz log without business');
 
-    // 테크 1단계: 6만 배당 → 3.5만 생활비
+    // 테크 1단계: 2만 배당 → 3.5만 생활비
     state = defaultState();
     state.bizTechLevel = 1;
     state.money = 100000;
     nextDay();
-    assert(state.money === 100000 + 60000 - 35000, 'income then living cost: ' + state.money);
+    assert(state.money === 100000 + 20000 - 35000, 'income then living cost: ' + state.money);
     assert(state.day === 2, 'day 2');
     assert(logs().indexOf('사업 배당 입금') >= 0, 'biz income log');
     assert(stage().indexOf('사업 배당') >= 0 && stage().indexOf('입금') >= 0, 'rest card shows income: ' + stage().slice(0, 200));
     assert(state.stamina === state.maxStamina, 'rest refilled stamina');
 
-    // 배당으로 생활비 충당 (잔고 0원)
+    // 배당으로 생활비 충당 (잔고 0원 · 테크 최종 단계 15만)
     state = defaultState();
-    state.bizTechLevel = 1;
+    state.bizTechLevel = 3;
     state.money = 0;
     state.debtDays = 0;
     nextDay();
     assert(state.day === 2, 'day advanced thanks to dividend');
-    assert(state.money === 25000, 'dividend covered living cost: ' + state.money);
+    assert(state.money === 150000 - 35000, 'dividend covered living cost: ' + state.money);
     assert(state.debtDays === 0, 'no debt');
 
     // 배당이 없고 잔고도 없으면 기존처럼 생활비 부족 화면
@@ -220,13 +231,13 @@ def t3_daily():
     showLivingCostShortage(35000);
     assert(stage().indexOf('생활비 부족') >= 0, 'shortage screen with small dividend');
     """)
-    # 배당(6만)이 생활비(3.5만)보다 크면 nextDay 자체가 막히지 않는다
+    # 테크 최종 단계 배당(15만)이면 생활비(3.5만)를 넘기므로 nextDay 자체가 막히지 않는다
     c.eval(r"""
     state = defaultState();
-    state.bizTechLevel = 1;
+    state.bizTechLevel = 3;
     state.money = 0;
     nextDay();
-    assert(state.money === 25000, 'dividend-first path ok');
+    assert(state.money === 115000, 'dividend-first path ok');
     """)
 
 
@@ -237,7 +248,7 @@ def t4_tech_ending():
     window.onload();
     state = defaultState();
     state.bizTechLevel = 3;
-    state.money = 10000000;
+    state.money = 3000000;
     state.upgrades.camera = 3;
     var chk = bizEndingCheck('tech');
     assert(chk.ok === true, 'tech ending ready');
@@ -249,7 +260,7 @@ def t4_tech_ending():
     achieveBusinessEnding('tech');
     assert(state.gameEnded === true, 'game ended');
     assert(state.endingType === 'biz_tech_unicorn', 'tech ending type');
-    assert(state.endingVal === 10000000, 'final asset recorded');
+    assert(state.endingVal === 3000000, 'final asset recorded');
     var s = stage();
     assert(s.indexOf('BIZ ENDING 1') >= 0, 'tech ending badge');
     assert(s.indexOf('유니콘') >= 0, 'tech ending title');
@@ -258,7 +269,7 @@ def t4_tech_ending():
     // 조건 미달: 장비 없음
     state = defaultState();
     state.bizTechLevel = 3;
-    state.money = 10000000;
+    state.money = 3000000;
     state.upgrades.camera = 2;
     state.hasAiGlasses = false;
     assert(bizEndingCheck('tech').ok === false, 'blocked without gear');
@@ -273,11 +284,11 @@ def t4_tech_ending():
     assert(bizEndingCheck('tech').ok === true, 'AI glasses satisfy gear requirement');
 
     // 자산 조건 미달
-    state.money = 9999999;
+    state.money = 2999999;
     assert(bizEndingCheck('tech').ok === false, 'asset just below threshold');
 
     // 사업 단계 미달
-    state.money = 10000000;
+    state.money = 3000000;
     state.bizTechLevel = 2;
     assert(bizEndingCheck('tech').ok === false, 'stage below max');
     """)
@@ -291,7 +302,7 @@ def t5_media_ending():
     state = defaultState();
     state.bizMediaLevel = 2;
     state.fame = 5000;
-    state.money = 8000000;
+    state.money = 2500000;
     state.broadcastDone = { youtube: 1, lecture: 1, tv: 1 };
     assert(hasAllBroadcasts() === true, 'all broadcasts done');
     assert(bizEndingCheck('media').ok === true, 'media ending ready');
@@ -306,7 +317,7 @@ def t5_media_ending():
     state = defaultState();
     state.bizMediaLevel = 2;
     state.fame = 5000;
-    state.money = 8000000;
+    state.money = 2500000;
     state.broadcastDone = { youtube: 1, lecture: 1, tv: 0 };
     assert(bizEndingCheck('media').ok === false, 'blocked without all broadcasts');
 
@@ -317,7 +328,7 @@ def t5_media_ending():
 
     // 자산 미달
     state.fame = 5000;
-    state.money = 7999999;
+    state.money = 2499999;
     assert(bizEndingCheck('media').ok === false, 'blocked on asset');
     """)
 
@@ -330,7 +341,7 @@ def t6_detective_ending():
     state = defaultState();
     state.bizDetectiveLevel = 2;
     state.level = 10;
-    state.money = 5000000;
+    state.money = 2000000;
     ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump'].forEach(function(id){ state.villains[id] = 1; });
     assert(Object.keys(state.villains).length === 8, '8 villains');
     assert(bizEndingCheck('detective').ok === true, 'detective ending ready');
@@ -345,7 +356,7 @@ def t6_detective_ending():
     state = defaultState();
     state.bizDetectiveLevel = 2;
     state.level = 10;
-    state.money = 5000000;
+    state.money = 2000000;
     ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant'].forEach(function(id){ state.villains[id] = 1; });
     assert(bizEndingCheck('detective').ok === false, 'blocked at 7 villains');
 
@@ -356,7 +367,7 @@ def t6_detective_ending():
 
     // 자산 미달
     state.level = 10;
-    state.money = 4999999;
+    state.money = 1999999;
     assert(bizEndingCheck('detective').ok === false, 'blocked on asset');
     """)
 
@@ -391,7 +402,7 @@ def t7_save_restore():
     assert(state.bizTechLevel === 3, 'tech restored');
     assert(state.bizMediaLevel === 1, 'media restored');
     assert(state.bizDetectiveLevel === 1, 'detective restored');
-    assert(getBusinessDailyIncome() === 1000000 + 150000 + 110000, 'income restored');
+    assert(getBusinessDailyIncome() === 150000 + 45000 + 30000, 'income restored');
     assert(bizOwnedCount() === 3, '3 ventures restored');
     resumeSavedGame();
     openBusinessScreen();
@@ -444,6 +455,65 @@ def t9_all_endings():
     """)
 
 
+# ---------------------------------------------------------------- 10. '놀고먹기' 차단 (배당만으로는 못 버틴다)
+def t10_no_freeload():
+    c = new_ctx()
+    c.eval(r"""
+    window.onload();
+
+    // 1) 사업 없이 하루마감만 반복 → 생활비가 모자라 '생활비 부족' 화면에 막힌다
+    state = defaultState();
+    state.money = 50000;
+    nextDay();
+    assert(state.money === 15000, 'living cost only 1: ' + state.money);
+    nextDay();
+    assert(state.day === 2 && stage().indexOf('생활비 부족') >= 0, 'blocked at shortage screen');
+    // '그래도 하루 마감'을 누르면 연체가 쌓여 3일째 파산한다
+    completeDayEnd(getDailyLivingCost());
+    assert(state.money === -20000 && state.debtDays === 1, 'debt dot 1: ' + state.money);
+    completeDayEnd(getDailyLivingCost());
+    completeDayEnd(getDailyLivingCost());
+    assert(state.gameEnded === true && state.endingType === 'bad_bankrupt', 'idle only -> bankrupt');
+
+    // 2) 테크 1단계(일 2만)만 투자하고 하루마감만 반복 → 배당이 생활비(3.5만)보다 작아 적자
+    state = defaultState();
+    state.bizTechLevel = 1;
+    state.money = 30000;
+    nextDay();
+    assert(state.money === 15000, 'Lv1 dividend < living cost: ' + state.money);
+    completeDayEnd(getDailyLivingCost(), getBusinessDailyIncome());
+    assert(state.money === 0, 'Lv1 dividend still short: ' + state.money);
+    completeDayEnd(getDailyLivingCost(), getBusinessDailyIncome());
+    assert(state.money === -15000 && state.debtDays === 1, 'Lv1 idle goes into debt: ' + state.money);
+
+    // 3) 투자 회수 기간이 길다 (놀고먹기 방지) — 단계별·누적
+    assert(Math.ceil(1500000 / 20000) === 75, 'tech Lv1 payback 75d');
+    assert(Math.ceil(8000000 / 150000) === 54, 'tech Lv3 stage payback 54d');
+    assert(Math.ceil(13500000 / 150000) === 90, 'tech cumulative payback 90d');
+    assert(Math.ceil(10000000 / 120000) === 84, 'media cumulative payback 84d');
+    assert(Math.ceil(7000000 / 85000) === 83, 'detective cumulative payback 83d');
+
+    // 4) 세 사업을 모두 풀업해도 하루 최대 355,000원 · 누적 투자 30,500,000원
+    state = defaultState();
+    state.bizTechLevel = 3;
+    state.bizMediaLevel = 2;
+    state.bizDetectiveLevel = 2;
+    assert(getBusinessDailyIncome() === 355000, 'all max daily 355000');
+    var totalInvest = bizInvestedOf('tech') + bizInvestedOf('media') + bizInvestedOf('detective');
+    assert(totalInvest === 30500000, 'all max invested 30500000: ' + totalInvest);
+    assert(Math.ceil(totalInvest / getBusinessDailyIncome()) === 86, 'all max payback 86d');
+
+    // 5) 초반에는 1단계조차 열기 어렵다 — 시작 자금 3만 원으로는 어떤 사업도 못 산다
+    state = defaultState();
+    ['tech', 'media', 'detective'].forEach(function (k) { buyBusinessStage(k); });
+    assert(state.bizTechLevel === 0 && state.bizMediaLevel === 0 && state.bizDetectiveLevel === 0, 'cannot buy at start');
+    assert(BUSINESS_DEFS.tech.stages[0].cost === 1500000, 'tech Lv1 1500000');
+    assert(BUSINESS_DEFS.tech.stages[1].cost === 4000000 && BUSINESS_DEFS.tech.stages[2].cost === 8000000, 'tech Lv2/Lv3 costs');
+    assert(BUSINESS_DEFS.media.stages[0].cost === 3000000 && BUSINESS_DEFS.media.stages[1].cost === 7000000, 'media costs');
+    assert(BUSINESS_DEFS.detective.stages[0].cost === 2000000 && BUSINESS_DEFS.detective.stages[1].cost === 5000000, 'detective costs');
+    """)
+
+
 check('1. 초기 상태·사업 화면', t1_initial)
 check('2. 단계별 사업 투자', t2_invest)
 check('3. 하루마감 사업 배당 정산', t3_daily)
@@ -453,6 +523,7 @@ check('6. 탐정·법률 컨설팅 엔딩', t6_detective_ending)
 check('7. 사업 단계 저장·복원', t7_save_restore)
 check('8. 옛 저장본 호환·값 보정', t8_old_save)
 check('9. 엔딩 13종 렌더', t9_all_endings)
+check('10. 놀고먹기 차단·투자 회수', t10_no_freeload)
 
 print('RESULT:', 'FAIL' if fail else 'OK')
 sys.exit(1 if fail else 0)

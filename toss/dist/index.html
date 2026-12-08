@@ -1676,8 +1676,8 @@
                 maxLevel: 2,
                 ending: 'biz_media_empire',
                 stages: [
-                    { level: 1, cost: 5000000, income: 120000, title: '공익제보 채널 MCN 법인 설립' },
-                    { level: 2, cost: 14000000, income: 390000, title: '방송국 인수 · 미디어 제국 완성' }
+                    { level: 1, cost: 3500000, income: 90000, title: '공익제보 채널 MCN 법인 설립' },
+                    { level: 2, cost: 10000000, income: 280000, title: '방송국 인수 · 미디어 제국 완성' }
                 ]
             },
             detective: {
@@ -1754,14 +1754,13 @@
                 reqs = [
                     { label: '미디어 사업 Lv.2 (방송국 인수)', met: lv >= 2 },
                     { label: '방송 3종(블박·특강·공중파) 출연 성공', met: hasAllBroadcasts() },
-                    { label: '빌런 도감 13종 이상', met: vCount >= 13 },
                     { label: '정의 명성 5,000 이상', met: state.fame >= 5000 },
-                    { label: '보유 자산 4,000,000원 이상', met: state.money >= 4000000 }
+                    { label: '보유 자산 3,500,000원 이상', met: state.money >= 3500000 }
                 ];
             } else if (key === 'detective') {
                 reqs = [
                     { label: '탐정·법률 컨설팅 Lv.2 (대형 법인 전환)', met: lv >= 2 },
-                    { label: '빌런 도감 12종 이상', met: vCount >= 12 },
+                    { label: '빌런 도감 13종 이상', met: vCount >= 13 },
                     { label: 'Lv.10 이상', met: state.level >= 10 },
                     { label: '보유 자산 3,000,000원 이상', met: state.money >= 3000000 }
                 ];
@@ -1854,8 +1853,8 @@
             const age = getCurrentAge();
             const vCount = Object.keys(state.villains).length;
             const canYt = state.level >= 4 && state.fame >= 700 && vCount >= 7;
-            const canLec = state.level >= 6 && state.fame >= 1600 && vCount >= 11;
-            const canTv = state.level >= 8 && state.fame >= 3200 && vCount >= 14;
+            const canLec = state.level >= 6 && state.fame >= 1600 && vCount >= 10;
+            const canTv = state.level >= 8 && state.fame >= 3200 && vCount >= 13;
             const nextMpTerm = state.mpTerms + 1;
             const penaltyFame = state.mpLastTermFailed ? 500 : 0;
             const requiredMpFame = 4800 + state.mpTerms * 900 + penaltyFame;
@@ -1865,7 +1864,7 @@
             const nextPresAge = nextElectionAge(age, PRES_MIN_AGE, PRES_CYCLE);
             const canMp = state.level >= 11 && state.fame >= requiredMpFame && mpAgeOk;
             const presPenaltyFame = state.mpLastTermFailed ? 1000 : 0;
-            const requiredPresFame = 8000 + presPenaltyFame;
+            const requiredPresFame = 8500 + presPenaltyFame;
             const canPres = state.level >= 15 && state.fame >= requiredPresFame && presAgeOk;
             const mpWaitHtml = mpAgeOk ? ''
                 : `<div class="text-[10px] font-bold text-amber-400">🗳️ 시민대표 선출은 4년 주기 — 만 ${nextMpAge}세 선출까지 약 ${daysUntilElectionAge(nextMpAge, age)}일 남음 (현재 만 ${age}세)</div>`;
@@ -1899,7 +1898,7 @@
                     <button onclick="startBroadcast('lecture', 55, 180000, 70, 85)" ${!canLec || state.stamina < 55 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">🎓 동네 공익신고 일타강사 특강</div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.6 · 명성 1,600 · 도감 11종 (${vCount}/11) | 체력 -55</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.6 · 명성 1,600 · 도감 10종 (${vCount}/10) | 체력 -55</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canLec ? '강연 ➔' : '조건 미달'}</span>
                     </button>
@@ -1907,7 +1906,7 @@
                     <button onclick="startBroadcast('tv', 70, 320000, 110, 120)" ${!canTv || state.stamina < 70 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📡 공중파 시민토론 <현장 리포트 24></div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.8 · 명성 3,200 · 도감 14종 (${vCount}/14) | 체력 -70</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.8 · 명성 3,200 · 도감 13종 (${vCount}/13) | 체력 -70</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canTv ? '출연 ➔' : '조건 미달'}</span>
                     </button>

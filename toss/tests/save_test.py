@@ -179,7 +179,7 @@ def t2_reload_resume():
     assert(logs().indexOf('이어서 하기') >= 0, 'resume log');
     assert(document.getElementById('hud-day').textContent === 'DAY 12', 'HUD day');
     assert(document.getElementById('hud-money').textContent.replace(/,/g,'') === '1234567원', 'HUD money');
-    assert(document.getElementById('btn-villain-count').textContent === '2 / 12', 'HUD villain count');
+    assert(document.getElementById('btn-villain-count').textContent === '2 / 18', 'HUD villain count');
 
     // 이어하기 직후에는 불필요한 재저장이 없다
     var w = __writes;

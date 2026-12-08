@@ -238,13 +238,19 @@
             { id: 'banner', icon: '🪧', name: '게릴라 불법 현수막 업자', grade: '일반', criterion: '가로수·전봇대 불법 현수막 수거 및 위치 촬영', law: '옥외광고물법 (수거보상제 지급)' },
             { id: 'origin_fake', icon: '🥩', name: '원산지 둔갑 눈속임 업주', grade: '영웅', criterion: '수입산 식재료 박스·거래명세서 대조로 허위표시 적발', law: '농수산물의 원산지 표시법 (최대 포상금 1,000만 원급)' },
             { id: 'valley_occupy', icon: '🏕️', name: '계곡 평상 자릿세 점용 빌런', grade: '희귀', criterion: '국유지 하천·계곡 무단 평상 설치 및 영업행위 채증', law: '하천법 제95조 (2년 이하 징역/2천만 원 벌금)' },
-            { id: 'wastewater', icon: '☣️', name: '심야 폐수 무단방류 공장', grade: '전설', criterion: '비밀 배출구 폐수 방류 채증 및 환경신문고(128) 신고', law: '물환경보전법 (5년 이하 징역/5천만 원 벌금)' }
+            { id: 'wastewater', icon: '☣️', name: '심야 폐수 무단방류 공장', grade: '전설', criterion: '비밀 배출구 폐수 방류 채증 및 환경신문고(128) 신고', law: '물환경보전법 (5년 이하 징역/5천만 원 벌금)' },
+            { id: 'pm_scooter', icon: '🛴', name: '킥라니 전동킥보드 빌런', grade: '일반', criterion: '무면허·2인 탑승·보도(인도) 주행 장면과 킥보드 번호 채증', law: '도로교통법 (무면허 범칙금 10만 원·2인 탑승 4만 원·보도 주행 3만 원)' },
+            { id: 'corridor_fire', icon: '🧯', name: '복도 적치물 피난로 막는 빌런', grade: '희귀', criterion: '공동주택 복도·계단참에 수납장·자전거를 상시 적치한 현장 채증', law: '소방시설법 제16조 (과태료 300만 원 이하·시정명령 불이행 시 3년 이하 징역)' },
+            { id: 'food_hygiene', icon: '🍱', name: '배달음식점 위생불량·소비기한 변조 업주', grade: '영웅', criterion: '주방 위생 상태와 소비기한 라벨 덮어붙이기 현장 채증', law: '식품위생법 제44조·제97조 / 식품표시광고법 제4조 (3년 이하 징역/3천만 원 이하 벌금)' },
+            { id: 'ticket_scalping', icon: '🎫', name: '매크로 암표 재판매상', grade: '영웅', criterion: '정가 초과 웃돈 판매글·매크로 구매 정황 캡처 신고', law: '공연법 제4조의2·제41조 (1년 이하 징역/1천만 원 이하 벌금·판매금액 50배 과징금)' },
+            { id: 'water_occupy', icon: '🛶', name: '공유수면 무단 점용·투기 빌런', grade: '희귀', criterion: '허가 표지 없는 데크·평상 설치와 강변 쓰레기 투기 채증', law: '공유수면법 제8조·제62조 (3년 이하 징역/3천만 원 이하 벌금)' },
+            { id: 'secret_lodging', icon: '🏨', name: '미신고 불법 숙박업 빌런', grade: '전설', criterion: '영업신고증 없는 단기 임대 객실과 투숙객 출입 반복 채증', law: '공중위생관리법 제3조·제20조 (2년 이하 징역/2천만 원 이하 벌금)' }
         ];
 
         const VILLAIN_MILESTONES = [
-            { count: 4, title: '초보 도감 수집가', rewardMoney: 100000, rewardFame: 80, desc: '빌런 4종 등록 달성' },
-            { count: 8, title: '베테랑 감시관', rewardMoney: 300000, rewardFame: 220, desc: '빌런 8종 등록 달성' },
-            { count: 12, title: '전설의 빌런 헌터 (도감 완성)', rewardMoney: 1000000, rewardFame: 650, desc: '전체 12종 빌런 완벽 수집!' }
+            { count: 6, title: '초보 도감 수집가', rewardMoney: 150000, rewardFame: 110, desc: '빌런 6종 등록 달성' },
+            { count: 12, title: '베테랑 감시관', rewardMoney: 450000, rewardFame: 300, desc: '빌런 12종 등록 달성' },
+            { count: 18, title: '전설의 빌런 헌터 (도감 완성)', rewardMoney: 1500000, rewardFame: 850, desc: '전체 18종 빌런 완벽 수집!' }
         ];
 
         function defaultState() {
@@ -700,7 +706,7 @@
         }
 
         // ==========================================
-        // 3. 순찰 및 현장 채증 (11종 생활 단속 + 10종 가상 긴급특보)
+        // 3. 순찰 및 현장 채증 (17종 생활 단속 + 10종 가상 긴급특보)
         // ==========================================
         function startPatrol() {
             if (state.gameEnded) return;
@@ -726,7 +732,13 @@
                 scenarioIllegalBanner,
                 scenarioOriginFake,
                 scenarioValleyOccupy,
-                scenarioWastewater
+                scenarioWastewater,
+                scenarioPmScooter,
+                scenarioCorridorClutter,
+                scenarioFoodHygiene,
+                scenarioTicketScalping,
+                scenarioWaterOccupy,
+                scenarioSecretLodging
             ];
             const pick = scenarios[randInt(0, scenarios.length - 1)];
             pick();
@@ -1035,6 +1047,133 @@
             window.resolveWater = (ok) => {
                 if (ok) succeedReport('wastewater', "폐수 무단방류 적발", 160000, 70, 85, "물환경보전법상 배출허용기준 초과 및 비밀배출구 방류는 엄중한 형사처벌 및 환경포상금 지급 대상입니다.");
                 else failReport("무단침입 위법행위 또는 오인으로 신고가 기각되었습니다.", 30, 22);
+            };
+        }
+
+        // 신규 현장 13~18: 생활밀착 공익신고 6종 (전동킥보드·피난로 적치·식품위생·암표·공유수면·불법 숙박)
+        function scenarioPmScooter() {
+            const opts = shuffleArray([
+                { text: "🛴 2인 탑승·인도 주행 장면과 킥보드 번호·일시·장소를 한 화면에 담아 촬영한 뒤 관할 경찰서 교통민원실(112)에 제출한다", ok: true },
+                { text: "🪖 안전모만 쓰고 있으면 2인 탑승은 처벌 대상이 아니니 그냥 지나친다", ok: false },
+                { text: "📞 대여 업체 고객센터에 항의 전화만 걸고 현장은 그대로 둔다", ok: false }
+            ]);
+            document.getElementById('game-stage').innerHTML = `
+                <div class="w-full max-w-md space-y-3 text-center">
+                    <span class="bg-orange-500/20 text-orange-300 text-xs font-black px-3 py-1 rounded-full">🛴 전동킥보드 2인 탑승·인도 주행</span>
+                    <p class="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">대여 전동킥보드 한 대에 성인 두 명이 함께 타고 인도로 질주합니다. 가장 정확한 신고·채증 방법은?</p>
+                    <div class="space-y-2">
+                        ${opts.map(o => `<button onclick="resolvePm(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-orange-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
+                    </div>
+                </div>
+            `;
+            window.resolvePm = (ok) => {
+                if (ok) succeedReport('pm_scooter', "전동킥보드 2인 탑승·인도 주행", 45000, 24, 40, "도로교통법상 개인형 이동장치는 원동기장치자전거로 분류됩니다. 무면허 운전 범칙금 10만 원, 승차정원 초과(2인 탑승) 4만 원, 보도(인도) 주행 3만 원이 부과됩니다.");
+                else failReport("안전모 착용과 무관하게 2인 탑승·인도 주행은 도로교통법 위반입니다. 위반 장면과 킥보드 번호가 담기지 않아 단속이 어려워졌습니다.", 18, 14);
+            };
+        }
+
+        function scenarioCorridorClutter() {
+            const opts = shuffleArray([
+                { text: "🧯 적치물·층수·계단 위치가 한 장에 보이게 촬영해 관리사무소에 시정을 요청하고, 그대로면 소방서와 안전신문고 '소방안전' 창구에 신고한다", ok: true },
+                { text: "🔊 층간소음 문제이므로 이웃사이센터에 소방법 위반으로 신고한다", ok: false },
+                { text: "🚚 통행이 불편하니 적치물을 직접 들어 공용 창고로 옮겨 치운다", ok: false }
+            ]);
+            document.getElementById('game-stage').innerHTML = `
+                <div class="w-full max-w-md space-y-3 text-center">
+                    <span class="bg-red-500/20 text-red-300 text-xs font-black px-3 py-1 rounded-full">🧯 아파트 복도·계단 피난로 적치물</span>
+                    <p class="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">복도와 계단참에 대형 수납장과 자전거가 상시 놓여 피난 폭이 절반으로 줄었습니다. 올바른 대응은?</p>
+                    <div class="space-y-2">
+                        ${opts.map(o => `<button onclick="resolveCorridor(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-red-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
+                    </div>
+                </div>
+            `;
+            window.resolveCorridor = (ok) => {
+                if (ok) succeedReport('corridor_fire', "복도·계단 피난로 적치물", 70000, 38, 52, "소방시설 설치 및 관리에 관한 법률 제16조 제1항은 피난시설 주위에 물건을 쌓아두는 행위를 금지하고, 제61조에 따라 300만 원 이하의 과태료가 부과됩니다. 시정명령을 따르지 않으면 제57조에 따라 3년 이하 징역 또는 3천만 원 이하 벌금입니다.");
+                else failReport("층간소음은 소방시설법 대상이 아니고, 이웃의 적치물을 임의로 옮기면 손괴·분쟁 책임이 생깁니다. 사진과 시정 요청 기록이 먼저입니다.", 20, 15);
+            };
+        }
+
+        function scenarioFoodHygiene() {
+            const opts = shuffleArray([
+                { text: "🍱 냉장고 온도계·소비기한 라벨을 덮어 붙이는 장면·주문 영수증을 함께 채증해 식약처(1399)와 관할 보건소에 신고한다", ok: true },
+                { text: "⭐ 배달 앱에 별점 1점과 감정적인 글만 남기고 신고는 하지 않는다", ok: false },
+                { text: "🤐 업주에게서 현금을 받고 위생 문제를 덮어 준다", ok: false }
+            ]);
+            document.getElementById('game-stage').innerHTML = `
+                <div class="w-full max-w-md space-y-3 text-center">
+                    <span class="bg-amber-500/20 text-amber-300 text-xs font-black px-3 py-1 rounded-full">🍱 배달 전문점 주방 위생·소비기한</span>
+                    <p class="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">개방된 주방에서 냉장고 온도계가 20도를 가리키고, 소비기한이 지난 양념통에 새 라벨을 덮어 붙입니다. 올바른 조치는?</p>
+                    <div class="space-y-2">
+                        ${opts.map(o => `<button onclick="resolveFood(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-amber-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
+                    </div>
+                </div>
+            `;
+            window.resolveFood = (ok) => {
+                if (ok) succeedReport('food_hygiene', "배달음식점 위생불량·소비기한 변조", 130000, 58, 72, "식품위생법 제44조·제97조에 따라 소비기한이 지난 식품을 판매·보관하면 3년 이하 징역 또는 3천만 원 이하 벌금입니다. 소비기한 표시를 고쳐 붙이는 행위는 식품표시광고법 제4조 위반으로 같은 수준의 처벌을 받습니다.");
+                else failReport("리뷰 감정 표출이나 금품을 받고 덮는 행위는 신고로 인정되지 않습니다. 물증 없는 사적 금품 요구는 역고소 위험까지 생깁니다.", 35, 25);
+            };
+        }
+
+        function scenarioTicketScalping() {
+            const opts = shuffleArray([
+                { text: "🎫 판매글·정가 대비 웃돈 금액·'매크로로 잡았다'는 대화를 캡처해 문체부 신고기관과 경찰에 부정판매로 신고한다", ok: true },
+                { text: "💸 더 비싼 웃돈을 주고 티켓을 산 뒤 공연장 직원에게만 항의하고 끝낸다", ok: false },
+                { text: "🤖 다음 예매 때는 직접 매크로 프로그램을 사서 티켓을 선점한다", ok: false }
+            ]);
+            document.getElementById('game-stage').innerHTML = `
+                <div class="w-full max-w-md space-y-3 text-center">
+                    <span class="bg-fuchsia-500/20 text-fuchsia-300 text-xs font-black px-3 py-1 rounded-full">🎫 매크로 암표 재판매 추적</span>
+                    <p class="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">정가 15만 원짜리 공연 티켓이 45만 원에 여러 장 올라와 있고, 판매자가 '매크로로 잡았다'고 자랑합니다. 올바른 신고는?</p>
+                    <div class="space-y-2">
+                        ${opts.map(o => `<button onclick="resolveTicket(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-fuchsia-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
+                    </div>
+                </div>
+            `;
+            window.resolveTicket = (ok) => {
+                if (ok) succeedReport('ticket_scalping', "매크로 암표 부정판매", 120000, 55, 68, "공연법 제4조의2·제41조와 국민체육진흥법 제6조의2·제49조의2에 따라 공정한 구매를 우회한 부정구매와 상습·영업성 웃돈 판매는 1년 이하 징역 또는 1천만 원 이하 벌금이며, 판매금액의 50배 이하 과징금과 신고포상금이 적용됩니다.");
+                else failReport("웃돈을 주고 사는 것도, 매크로를 직접 쓰는 것도 처벌 대상입니다. 판매글과 대화 캡처가 있어야 신고가 진행됩니다.", 30, 22);
+            };
+        }
+
+        function scenarioWaterOccupy() {
+            const opts = shuffleArray([
+                { text: "🛶 허가 표지가 없는 데크·평상과 강변에 쌓인 쓰레기를 넓게 촬영해 지자체 공유수면 관리 부서와 안전신문고에 신고한다", ok: true },
+                { text: "🏕️ 평상 위 물건을 직접 걷어 강물에 던져 치운다", ok: false },
+                { text: "🎣 물가에 앉아 낚시하는 개인의 돗자리를 불법 점용으로 신고한다", ok: false }
+            ]);
+            document.getElementById('game-stage').innerHTML = `
+                <div class="w-full max-w-md space-y-3 text-center">
+                    <span class="bg-cyan-500/20 text-cyan-300 text-xs font-black px-3 py-1 rounded-full">🛶 공유수면 불법 점용·강변 투기</span>
+                    <p class="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">하천변 공유수면에 허가 표지 없는 데크와 평상이 수십 개 들어서고 주변에 쓰레기가 쌓였습니다. 올바른 신고 대상은?</p>
+                    <div class="space-y-2">
+                        ${opts.map(o => `<button onclick="resolveWaterOccupy(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-cyan-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
+                    </div>
+                </div>
+            `;
+            window.resolveWaterOccupy = (ok) => {
+                if (ok) succeedReport('water_occupy', "공유수면 무단 점용·투기", 90000, 44, 58, "공유수면 관리 및 매립에 관한 법률 제8조 제1항에 따른 점용·사용허가 없이 데크·평상 같은 시설을 설치하면 제62조에 따라 3년 이하 징역 또는 3천만 원 이하 벌금입니다. 쓰레기 투기는 폐기물관리법 제8조 위반으로 과태료가 부과됩니다.");
+                else failReport("물건을 강에 버리면 오히려 투기·손괴이고, 개인의 낚시나 돗자리는 점용·사용허가 대상이 아닙니다. 허가 없는 시설물과 투기만 신고 대상입니다.", 22, 16);
+            };
+        }
+
+        function scenarioSecretLodging() {
+            const opts = shuffleArray([
+                { text: "🏨 예약 플랫폼 게시글·현관의 영업신고증 부재·짐을 든 투숙객 출입 장면을 모아 관할 구청 위생 부서와 플랫폼에 신고한다", ok: true },
+                { text: "🔒 문에 '불법 숙박' 스티커를 붙이고 출입문 잠금장치를 임의로 바꾼다", ok: false },
+                { text: "🛏️ 하루만 묵는 단기 임대는 신고 없이도 처벌 대상이 아니므로 그냥 둔다", ok: false }
+            ]);
+            document.getElementById('game-stage').innerHTML = `
+                <div class="w-full max-w-md space-y-3 text-center">
+                    <span class="bg-indigo-500/20 text-indigo-300 text-xs font-black px-3 py-1 rounded-full">🏨 미신고 불법 숙박업 추적</span>
+                    <p class="text-xs text-slate-300 bg-slate-950 p-3 rounded-xl border border-slate-800">오피스텔 여러 호실이 '단기 임대'로 매일 다른 손님을 받고, 현관에는 숙박업 신고증이 없습니다. 올바른 대응은?</p>
+                    <div class="space-y-2">
+                        ${opts.map(o => `<button onclick="resolveLodging(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-indigo-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
+                    </div>
+                </div>
+            `;
+            window.resolveLodging = (ok) => {
+                if (ok) succeedReport('secret_lodging', "미신고 불법 숙박업", 170000, 72, 88, "공중위생관리법 제3조 제1항에 따라 숙박업은 시·군·구에 신고해야 하며, 신고 없이 숙박업을 하면 제20조 제1항에 따라 2년 이하 징역 또는 2천만 원 이하 벌금입니다. 2026년 11월 12일부터는 예약 중개 플랫폼도 영업신고증 확인 의무를 집니다.");
+                else failReport("문에 스티커를 붙이거나 잠금장치를 바꾸면 재물손괴·무단침입이 됩니다. 하루라도 영리를 목적으로 반복해 묵게 하면 신고 대상 숙박업입니다.", 30, 22);
             };
         }
 
@@ -1498,9 +1637,9 @@
                 maxLevel: 3,
                 ending: 'biz_tech_unicorn',
                 stages: [
-                    { level: 1, cost: 1500000, income: 27000, title: "1인 공익신고 앱 '찍었다' 출시" },
-                    { level: 2, cost: 4000000, income: 80000, title: 'AI 채증 솔루션 B2B 법인 설립' },
-                    { level: 3, cost: 8000000, income: 200000, title: '코스닥 상장 · 유니콘 등극' }
+                    { level: 1, cost: 3000000, income: 60000, title: "1인 공익신고 앱 '찍었다' 출시" },
+                    { level: 2, cost: 8000000, income: 180000, title: 'AI 채증 솔루션 B2B 법인 설립' },
+                    { level: 3, cost: 18000000, income: 450000, title: '코스닥 상장 · 유니콘 등극' }
                 ]
             },
             media: {
@@ -1512,8 +1651,8 @@
                 maxLevel: 2,
                 ending: 'biz_media_empire',
                 stages: [
-                    { level: 1, cost: 3000000, income: 60000, title: '공익제보 채널 MCN 법인 설립' },
-                    { level: 2, cost: 7000000, income: 160000, title: '방송국 인수 · 미디어 제국 완성' }
+                    { level: 1, cost: 5000000, income: 110000, title: '공익제보 채널 MCN 법인 설립' },
+                    { level: 2, cost: 14000000, income: 350000, title: '방송국 인수 · 미디어 제국 완성' }
                 ]
             },
             detective: {
@@ -1525,8 +1664,8 @@
                 maxLevel: 2,
                 ending: 'biz_detective_firm',
                 stages: [
-                    { level: 1, cost: 2000000, income: 40000, title: '탐정·공익법무 컨설팅 사무소 개업' },
-                    { level: 2, cost: 5000000, income: 115000, title: '대기업·지자체 자문 대형 법인 전환' }
+                    { level: 1, cost: 3500000, income: 75000, title: '탐정·공익법무 컨설팅 사무소 개업' },
+                    { level: 2, cost: 10000000, income: 240000, title: '대기업·지자체 자문 대형 법인 전환' }
                 ]
             }
         };
@@ -1582,22 +1721,24 @@
             if (key === 'tech') {
                 reqs = [
                     { label: 'AI 채증·보안 테크 Lv.3 (코스닥 상장)', met: lv >= 3 },
-                    { label: '보유 자산 3,000,000원 이상', met: state.money >= 3000000 },
+                    { label: '빌런 도감 12종 이상', met: vCount >= 12 },
+                    { label: '보유 자산 5,000,000원 이상', met: state.money >= 5000000 },
                     { label: '👓 AI 안경 보유 또는 채증 장비 Lv.3 이상', met: state.hasAiGlasses === true || state.upgrades.camera >= 3 }
                 ];
             } else if (key === 'media') {
                 reqs = [
                     { label: '미디어 사업 Lv.2 (방송국 인수)', met: lv >= 2 },
                     { label: '방송 3종(블박·특강·공중파) 출연 성공', met: hasAllBroadcasts() },
+                    { label: '빌런 도감 10종 이상', met: vCount >= 10 },
                     { label: '정의 명성 5,000 이상', met: state.fame >= 5000 },
-                    { label: '보유 자산 2,500,000원 이상', met: state.money >= 2500000 }
+                    { label: '보유 자산 4,000,000원 이상', met: state.money >= 4000000 }
                 ];
             } else if (key === 'detective') {
                 reqs = [
                     { label: '탐정·법률 컨설팅 Lv.2 (대형 법인 전환)', met: lv >= 2 },
-                    { label: '빌런 도감 8종 이상', met: vCount >= 8 },
+                    { label: '빌런 도감 12종 이상', met: vCount >= 12 },
                     { label: 'Lv.10 이상', met: state.level >= 10 },
-                    { label: '보유 자산 2,000,000원 이상', met: state.money >= 2000000 }
+                    { label: '보유 자산 3,000,000원 이상', met: state.money >= 3000000 }
                 ];
             }
             return { ok: reqs.length > 0 && reqs.every(function (r) { return r.met; }), reqs: reqs };
@@ -1701,7 +1842,7 @@
             document.getElementById('game-stage').innerHTML = `
                 <div class="w-full max-w-md space-y-2.5">
                     <div class="flex items-center justify-between">
-                        <span class="bg-emerald-500/20 text-emerald-300 text-xs font-black px-3 py-1 rounded-full">🎙️ 방송·시민활동 (만 ${age}세 · 도감 ${vCount}/12종)</span>
+                        <span class="bg-emerald-500/20 text-emerald-300 text-xs font-black px-3 py-1 rounded-full">🎙️ 방송·시민활동 (만 ${age}세 · 도감 ${vCount}/${VILLAIN_MASTER.length}종)</span>
                         <button onclick="renderIdleScreen()" class="text-xs text-slate-400 hover:text-white font-bold">✕ 닫기</button>
                     </div>
 

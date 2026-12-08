@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """토스(앱인토스) 순화 빌드 전용 헤드리스 테스트.
 - DOM 스텁 + QuickJS 로 게임 로직을 돌린다.
-- 순찰 12종, 도감/상점/방송, 광고 리워드 3종, 하루마감,
+- 순찰 17종(빌런 18종), 도감/상점/방송, 광고 리워드 3종, 하루마감,
   명예 시민대표 선출(1~3선) → 안전국장 선출 → 5년 임기 → 엔딩까지 실제 선택지로 진행.
 - 민감 표현/비속어 0건 검사도 포함.
 """
@@ -57,21 +57,54 @@ TESTS = r"""
 window.onload();
 
 assert(typeof state === 'object' && state.day === 1, 'state init');
-assert(document.getElementById('btn-villain-count').textContent === '0 / 12', 'villain 0/12');
+assert(document.getElementById('btn-villain-count').textContent === '0 / 18', 'villain 0/18');
 assert(document.getElementById('reward-exp-count').textContent.indexOf('남음') >= 0, 'reward counter');
 assert(AdBridge.env() === 'web', 'web env');
 
-// ---- 순찰 12종 전부 렌더 ----
+// ---- 순찰 18종(생활 단속 17 + 긴급특보 1) 전부 렌더 ----
 state.stamina = 100;
 startPatrol();
 assert(state.stamina === 65, 'patrol stamina -35');
 var scen = [scenarioDisabledParking, scenarioForgedDisabledTag, scenarioSmoker, scenarioRecklessDriving, scenarioSchoolZone,
             scenarioFireHydrant, scenarioTrashDump, scenarioIllegalBanner, scenarioOriginFake, scenarioValleyOccupy, scenarioWastewater,
+            scenarioPmScooter, scenarioCorridorClutter, scenarioFoodHygiene, scenarioTicketScalping, scenarioWaterOccupy, scenarioSecretLodging,
             scenarioHistoricalEvent];
 for (var i = 0; i < scen.length; i++) {
   try { scen[i](); } catch (e) { throw new Error('scenario ' + i + ' error: ' + e); }
   assert(stage().length > 200, 'scenario ' + i + ' rendered');
 }
+
+// ---- 빌런 도감 18종: id 중복 없음 + 신규 6종 정답 선택 시 도감 등록 ----
+assert(VILLAIN_MASTER.length === 18, 'villain master 18: ' + VILLAIN_MASTER.length);
+var vIds = {};
+for (var vi = 0; vi < VILLAIN_MASTER.length; vi++) { vIds[VILLAIN_MASTER[vi].id] = 1; }
+assert(Object.keys(vIds).length === 18, 'unique villain ids');
+var NEW_SCEN = [
+  ['scenarioPmScooter', 'resolvePm', 'pm_scooter'],
+  ['scenarioCorridorClutter', 'resolveCorridor', 'corridor_fire'],
+  ['scenarioFoodHygiene', 'resolveFood', 'food_hygiene'],
+  ['scenarioTicketScalping', 'resolveTicket', 'ticket_scalping'],
+  ['scenarioWaterOccupy', 'resolveWaterOccupy', 'water_occupy'],
+  ['scenarioSecretLodging', 'resolveLodging', 'secret_lodging']
+];
+for (var nc = 0; nc < NEW_SCEN.length; nc++) {
+  state = defaultState();
+  state.stamina = 100;
+  window[NEW_SCEN[nc][0]]();
+  window[NEW_SCEN[nc][1]](true);
+  assert(state.villains[NEW_SCEN[nc][2]] === 1, 'registered ' + NEW_SCEN[nc][2]);
+  assert(stage().indexOf('수용') >= 0, 'report accepted ' + NEW_SCEN[nc][2]);
+  assert(state.reportsSuccess === 1, 'report counted ' + NEW_SCEN[nc][2]);
+}
+
+// ---- 도감 마일스톤 6/12/18 수령 ----
+state = defaultState();
+VILLAIN_MASTER.forEach(function (v) { state.villains[v.id] = 1; });
+openVillainBook();
+assert(stage().indexOf('18종') >= 0, 'book shows 18 species total');
+VILLAIN_MILESTONES.forEach(function (m) { window.claimVillainMilestone(m.count); });
+assert(state.claimedMilestones.join(',') === '6,12,18', 'milestones 6/12/18: ' + state.claimedMilestones.join(','));
+assert(state.money === 30000 + 150000 + 450000 + 1500000, 'milestone money total: ' + state.money);
 // 긴급특보 10종 전부 문제/정답/해설이 채워졌는지
 assert(HISTORICAL_EVENTS.length === 10, '10 special reports');
 for (var h = 0; h < HISTORICAL_EVENTS.length; h++) {

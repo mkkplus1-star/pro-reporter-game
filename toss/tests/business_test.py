@@ -1,0 +1,458 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""《프로신고러 키우기》 사업·부자 엔딩 3종 테스트 (웹 빌드 / 토스 순화 빌드 공통).
+
+    python3 toss/tests/business_test.py                 # 토스 src
+    python3 toss/tests/business_test.py index.html      # 웹 빌드
+
+검증 항목
+- 사업 3종 초기 상태(0) · 사업 화면 렌더 · 일일 배당 합계
+- 단계별 투자: 비용 차감·단계 상승·자금 부족 시 무효·최종 단계 이후 추가 투자 무효
+- 하루마감: 사업 배당 입금 → 생활비 정산, 배당으로 생활비 충당, 배당 없으면 기존과 동일
+- 사업 엔딩 3종 조건(자산·명성·도감·레벨·방송·장비) 충족/미달 판정과 실제 엔딩 발동
+- 저장·복원: 사업 단계가 proReporterSave.v1 로 저장되고 새 컨텍스트에서 복원
+- 옛 저장본(사업 필드 없음) → 0 호환, 범위 밖 값 보정
+- 엔딩 13종 전부 렌더 오류 없음
+"""
+import json, re, sys, pathlib, quickjs
+
+PATH = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'toss/src/index.html')
+html = PATH.read_text(encoding='utf-8')
+scripts = [s for s in re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', html, re.S) if s.strip()]
+game = max(scripts, key=len)
+print('html:', PATH, 'bytes:', len(html.encode('utf-8')), '/ game script chars:', len(game))
+
+STUB = r"""
+var __log = [];
+function El(id){
+  this.id = id; this._html = ''; this.textContent = ''; this.disabled = false;
+  this.style = {}; this.dataset = {}; this.children = []; this.onclick = null; this.value = '';
+  var set = new Set();
+  this.classList = {
+    add: function(c){ set.add(c); }, remove: function(c){ set.delete(c); },
+    contains: function(c){ return set.has(c); }, toggle: function(c){ if(set.has(c)){set.delete(c);}else{set.add(c);} }
+  };
+}
+Object.defineProperty(El.prototype, 'innerHTML', { get: function(){ return this._html; }, set: function(v){ this._html = String(v); } });
+El.prototype.prepend = function(c){ this.children.unshift(c); };
+El.prototype.appendChild = function(c){ this.children.push(c); return c; };
+El.prototype.remove = function(){};
+El.prototype.addEventListener = function(){};
+El.prototype.querySelector = function(){ return new El('q'); };
+El.prototype.querySelectorAll = function(){ return []; };
+El.prototype.focus = function(){};
+var document = {
+  _els: {},
+  getElementById: function(id){ if(!this._els[id]) this._els[id] = new El(id); return this._els[id]; },
+  createElement: function(){ return new El('new'); },
+  head: { appendChild: function(){} },
+  body: { appendChild: function(){} },
+  querySelector: function(){ return new El('q'); },
+  documentElement: { scrollWidth: 0 }
+};
+var window = this;
+var navigator = { userAgent: 'Mozilla/5.0 (Linux; Android 13) Chrome/120 Mobile Safari/537.36' };
+var location = { reload: function(){}, href: 'http://localhost/' };
+var localStorage = {
+  _d: {},
+  getItem: function(k){ return Object.prototype.hasOwnProperty.call(this._d,k) ? this._d[k] : null; },
+  setItem: function(k,v){ this._d[k] = String(v); },
+  removeItem: function(k){ delete this._d[k]; }
+};
+function setTimeout(fn, ms){ return 0; }
+function setInterval(fn, ms){ return 0; }
+function clearInterval(){ }
+function clearTimeout(){ }
+var gtagCalls = [];
+function gtag(){ gtagCalls.push([].slice.call(arguments)); }
+function assert(cond, msg){ if(!cond){ throw new Error('ASSERT FAILED: ' + msg); } __log.push('ok: ' + msg); }
+function stage(){ return document.getElementById('game-stage')._html; }
+function logs(){ return document.getElementById('log-box').children.map(function(c){ return c.innerHTML; }).join(' | '); }
+"""
+
+KEY = 'proReporterSave.v1'
+
+
+def new_ctx(seed=None):
+    c = quickjs.Context()
+    c.eval(STUB)
+    if seed is not None:
+        c.eval("localStorage.setItem(" + json.dumps(KEY) + ", " + json.dumps(seed) + ");")
+    c.eval(game)
+    return c
+
+
+fail = 0
+
+
+def check(name, fn):
+    global fail
+    try:
+        fn()
+        print('PASS', name)
+    except Exception as e:
+        fail = 1
+        print('FAIL', name, '->', e)
+
+
+# ---------------------------------------------------------------- 1. 초기 상태·사업 화면
+def t1_initial():
+    c = new_ctx()
+    c.eval(r"""
+    window.onload();
+    assert(state.bizTechLevel === 0, 'tech level 0');
+    assert(state.bizMediaLevel === 0, 'media level 0');
+    assert(state.bizDetectiveLevel === 0, 'detective level 0');
+    assert(getBusinessDailyIncome() === 0, 'no daily income at start');
+    assert(bizOwnedCount() === 0, 'no venture owned');
+    assert(BUSINESS_DEFS.tech.maxLevel === 3, 'tech has 3 stages');
+    assert(BUSINESS_DEFS.media.maxLevel === 2 && BUSINESS_DEFS.detective.maxLevel === 2, 'media/detective 2 stages');
+
+    // 대기 화면 사업 카드
+    assert(stage().indexOf('사업 경영') >= 0, 'idle biz card: ' + stage().slice(0, 120));
+    assert(stage().indexOf('아직 사업 없음') >= 0, 'idle biz card empty state');
+
+    // 사업 화면
+    openBusinessScreen();
+    var s = stage();
+    assert(s.indexOf('사업 경영') >= 0, 'business screen title');
+    assert(s.indexOf('AI 채증·보안 테크') >= 0 && s.indexOf('미디어 제국') >= 0 && s.indexOf('탐정·법률 컨설팅') >= 0, 'three ventures listed');
+    assert(s.indexOf('조건 미달') >= 0, 'ending blocked when unmet');
+    assert(s.indexOf('achieveBusinessEnding') >= 0, 'ending button present');
+
+    // 장비·투자 탭에서 사업 화면 진입
+    openShopAndInvest();
+    assert(stage().indexOf('사업 경영') >= 0, 'shop links to business screen');
+    assert(stage().indexOf('openBusinessScreen()') >= 0, 'shop business button wired');
+    """)
+
+
+# ---------------------------------------------------------------- 2. 단계별 투자
+def t2_invest():
+    c = new_ctx()
+    c.eval(r"""
+    window.onload();
+    state.money = 300000;
+    buyBusinessStage('tech');
+    assert(state.bizTechLevel === 1, 'tech stage 1 bought');
+    assert(state.money === 50000, 'tech stage1 cost 250000: ' + state.money);
+    assert(bizIncomeOf('tech') === 60000, 'tech stage1 income 60000');
+    assert(getBusinessDailyIncome() === 60000, 'daily income total');
+    assert(logs().indexOf('사업 투자') >= 0, 'invest log');
+
+    // 자금 부족 → 무효
+    var beforeMoney = state.money;
+    buyBusinessStage('tech');
+    assert(state.bizTechLevel === 1 && state.money === beforeMoney, 'no buy without money');
+
+    // 최종 단계까지
+    state.money = 50000000;
+    buyBusinessStage('tech');
+    buyBusinessStage('tech');
+    assert(state.bizTechLevel === 3, 'tech maxed');
+    assert(bizIncomeOf('tech') === 1000000, 'tech stage3 income 1000000');
+    var beforeMax = state.money;
+    buyBusinessStage('tech');
+    assert(state.bizTechLevel === 3 && state.money === beforeMax, 'cannot invest past max');
+
+    // 미디어·탐정
+    buyBusinessStage('media');
+    buyBusinessStage('detective');
+    assert(state.bizMediaLevel === 1 && state.bizDetectiveLevel === 1, 'media/detective stage1');
+    assert(getBusinessDailyIncome() === 1000000 + 150000 + 110000, 'stacked daily income');
+
+    // 사업 화면에 현재 단계·배당 반영
+    openBusinessScreen();
+    assert(stage().indexOf('Lv.3/3') >= 0, 'tech Lv.3/3 shown');
+    assert(stage().indexOf('일일 배당') >= 0, 'daily income shown on card');
+    assert(stage().indexOf('1000000') >= 0, 'tech stage3 income value on card');
+    """)
+
+
+# ---------------------------------------------------------------- 3. 하루마감 배당 정산
+def t3_daily():
+    c = new_ctx()
+    c.eval(r"""
+    window.onload();
+    // 배당 없음 → 기존과 동일
+    state = defaultState();
+    state.money = 100000;
+    var d0 = state.day;
+    nextDay();
+    assert(state.day === d0 + 1, 'day advanced without business');
+    assert(state.money === 100000 - 35000, 'living cost only: ' + state.money);
+    assert(logs().indexOf('사업 배당') < 0, 'no biz log without business');
+
+    // 테크 1단계: 6만 배당 → 3.5만 생활비
+    state = defaultState();
+    state.bizTechLevel = 1;
+    state.money = 100000;
+    nextDay();
+    assert(state.money === 100000 + 60000 - 35000, 'income then living cost: ' + state.money);
+    assert(state.day === 2, 'day 2');
+    assert(logs().indexOf('사업 배당 입금') >= 0, 'biz income log');
+    assert(stage().indexOf('사업 배당') >= 0 && stage().indexOf('입금') >= 0, 'rest card shows income: ' + stage().slice(0, 200));
+    assert(state.stamina === state.maxStamina, 'rest refilled stamina');
+
+    // 배당으로 생활비 충당 (잔고 0원)
+    state = defaultState();
+    state.bizTechLevel = 1;
+    state.money = 0;
+    state.debtDays = 0;
+    nextDay();
+    assert(state.day === 2, 'day advanced thanks to dividend');
+    assert(state.money === 25000, 'dividend covered living cost: ' + state.money);
+    assert(state.debtDays === 0, 'no debt');
+
+    // 배당이 없고 잔고도 없으면 기존처럼 생활비 부족 화면
+    state = defaultState();
+    state.money = 0;
+    nextDay();
+    assert(state.day === 1, 'stays on same day when short');
+    assert(stage().indexOf('생활비 부족') >= 0, 'shortage screen');
+
+    // 생활비 부족 화면의 부족액은 배당을 반영한다
+    state.bizTechLevel = 0;
+    state.money = 10000;
+    showLivingCostShortage(35000);
+    assert(stage().indexOf('25000') >= 0, 'lack excludes dividend: ' + stage().slice(0, 400));
+    state.bizTechLevel = 1;
+    showLivingCostShortage(35000);
+    assert(stage().indexOf('생활비 부족') >= 0, 'shortage screen with small dividend');
+    """)
+    # 배당(6만)이 생활비(3.5만)보다 크면 nextDay 자체가 막히지 않는다
+    c.eval(r"""
+    state = defaultState();
+    state.bizTechLevel = 1;
+    state.money = 0;
+    nextDay();
+    assert(state.money === 25000, 'dividend-first path ok');
+    """)
+
+
+# ---------------------------------------------------------------- 4. 테크 엔딩
+def t4_tech_ending():
+    c = new_ctx()
+    c.eval(r"""
+    window.onload();
+    state = defaultState();
+    state.bizTechLevel = 3;
+    state.money = 10000000;
+    state.upgrades.camera = 3;
+    var chk = bizEndingCheck('tech');
+    assert(chk.ok === true, 'tech ending ready');
+    assert(chk.reqs.length === 3, 'tech has 3 requirements');
+
+    openBusinessScreen();
+    assert(stage().indexOf('사업 엔딩 도전!') >= 0, 'ready button shown: ' + stage().slice(0, 200));
+
+    achieveBusinessEnding('tech');
+    assert(state.gameEnded === true, 'game ended');
+    assert(state.endingType === 'biz_tech_unicorn', 'tech ending type');
+    assert(state.endingVal === 10000000, 'final asset recorded');
+    var s = stage();
+    assert(s.indexOf('BIZ ENDING 1') >= 0, 'tech ending badge');
+    assert(s.indexOf('유니콘') >= 0, 'tech ending title');
+    assert(s.length > 400, 'tech ending rendered');
+
+    // 조건 미달: 장비 없음
+    state = defaultState();
+    state.bizTechLevel = 3;
+    state.money = 10000000;
+    state.upgrades.camera = 2;
+    state.hasAiGlasses = false;
+    assert(bizEndingCheck('tech').ok === false, 'blocked without gear');
+    openBusinessScreen();
+    assert(stage().indexOf('조건 미달') >= 0, 'blocked button label');
+    achieveBusinessEnding('tech');
+    assert(state.gameEnded === false && state.endingType === null, 'no ending when blocked');
+
+    // AI 안경으로 조건 충족
+    state.hasAiGlasses = true;
+    state.aiGlassesWorn = true;
+    assert(bizEndingCheck('tech').ok === true, 'AI glasses satisfy gear requirement');
+
+    // 자산 조건 미달
+    state.money = 9999999;
+    assert(bizEndingCheck('tech').ok === false, 'asset just below threshold');
+
+    // 사업 단계 미달
+    state.money = 10000000;
+    state.bizTechLevel = 2;
+    assert(bizEndingCheck('tech').ok === false, 'stage below max');
+    """)
+
+
+# ---------------------------------------------------------------- 5. 미디어 엔딩
+def t5_media_ending():
+    c = new_ctx()
+    c.eval(r"""
+    window.onload();
+    state = defaultState();
+    state.bizMediaLevel = 2;
+    state.fame = 5000;
+    state.money = 8000000;
+    state.broadcastDone = { youtube: 1, lecture: 1, tv: 1 };
+    assert(hasAllBroadcasts() === true, 'all broadcasts done');
+    assert(bizEndingCheck('media').ok === true, 'media ending ready');
+
+    achieveBusinessEnding('media');
+    assert(state.gameEnded === true && state.endingType === 'biz_media_empire', 'media ending fired');
+    var s = stage();
+    assert(s.indexOf('BIZ ENDING 2') >= 0, 'media ending badge');
+    assert(s.indexOf('1,000만') >= 0, 'media ending title');
+
+    // 방송 3종 미완 → 미달
+    state = defaultState();
+    state.bizMediaLevel = 2;
+    state.fame = 5000;
+    state.money = 8000000;
+    state.broadcastDone = { youtube: 1, lecture: 1, tv: 0 };
+    assert(bizEndingCheck('media').ok === false, 'blocked without all broadcasts');
+
+    // 명성 미달
+    state.broadcastDone = { youtube: 1, lecture: 1, tv: 1 };
+    state.fame = 4999;
+    assert(bizEndingCheck('media').ok === false, 'blocked on fame');
+
+    // 자산 미달
+    state.fame = 5000;
+    state.money = 7999999;
+    assert(bizEndingCheck('media').ok === false, 'blocked on asset');
+    """)
+
+
+# ---------------------------------------------------------------- 6. 탐정 엔딩
+def t6_detective_ending():
+    c = new_ctx()
+    c.eval(r"""
+    window.onload();
+    state = defaultState();
+    state.bizDetectiveLevel = 2;
+    state.level = 10;
+    state.money = 5000000;
+    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump'].forEach(function(id){ state.villains[id] = 1; });
+    assert(Object.keys(state.villains).length === 8, '8 villains');
+    assert(bizEndingCheck('detective').ok === true, 'detective ending ready');
+
+    achieveBusinessEnding('detective');
+    assert(state.gameEnded === true && state.endingType === 'biz_detective_firm', 'detective ending fired');
+    var s = stage();
+    assert(s.indexOf('BIZ ENDING 3') >= 0, 'detective ending badge');
+    assert(s.indexOf('탐정') >= 0, 'detective ending title');
+
+    // 도감 7종 → 미달
+    state = defaultState();
+    state.bizDetectiveLevel = 2;
+    state.level = 10;
+    state.money = 5000000;
+    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant'].forEach(function(id){ state.villains[id] = 1; });
+    assert(bizEndingCheck('detective').ok === false, 'blocked at 7 villains');
+
+    // 레벨 미달
+    state.villains['trash_dump'] = 1;
+    state.level = 9;
+    assert(bizEndingCheck('detective').ok === false, 'blocked on level');
+
+    // 자산 미달
+    state.level = 10;
+    state.money = 4999999;
+    assert(bizEndingCheck('detective').ok === false, 'blocked on asset');
+    """)
+
+
+# ---------------------------------------------------------------- 7. 저장·복원
+def t7_save_restore():
+    c = new_ctx()
+    c.eval(r"""
+    window.onload();
+    state = defaultState();
+    state.money = 20000000;
+    state.fame = 6000;
+    state.level = 12;
+    buyBusinessStage('tech');
+    buyBusinessStage('tech');
+    buyBusinessStage('tech');
+    buyBusinessStage('media');
+    buyBusinessStage('detective');
+    assert(state.bizTechLevel === 3 && state.bizMediaLevel === 1 && state.bizDetectiveLevel === 1, 'levels before save');
+    saveGame(true);
+    var payload = JSON.parse(localStorage.getItem('proReporterSave.v1'));
+    assert(payload.state.bizTechLevel === 3, 'tech saved');
+    assert(payload.state.bizMediaLevel === 1, 'media saved');
+    assert(payload.state.bizDetectiveLevel === 1, 'detective saved');
+    """)
+    seed = c.eval("localStorage.getItem(%s)" % json.dumps(KEY))
+    assert isinstance(seed, str) and seed
+
+    c2 = new_ctx(seed)
+    c2.eval(r"""
+    window.onload();
+    assert(state.bizTechLevel === 3, 'tech restored');
+    assert(state.bizMediaLevel === 1, 'media restored');
+    assert(state.bizDetectiveLevel === 1, 'detective restored');
+    assert(getBusinessDailyIncome() === 1000000 + 150000 + 110000, 'income restored');
+    assert(bizOwnedCount() === 3, '3 ventures restored');
+    resumeSavedGame();
+    openBusinessScreen();
+    assert(stage().indexOf('Lv.3/3') >= 0, 'screen after restore');
+    nextDay();
+    assert(logs().indexOf('사업 배당 입금') >= 0, 'dividend after restore');
+    """)
+
+
+# ---------------------------------------------------------------- 8. 옛 저장본 호환·값 보정
+def t8_old_save():
+    c = new_ctx()
+    c.eval(r"""
+    window.onload();
+    var old = { version: 1, savedAt: 1, state: { day: 5, level: 3, money: 50000 } };
+    var rec = parseSave(JSON.stringify(old));
+    assert(rec !== null, 'old save parses');
+    assert(rec.state.bizTechLevel === 0 && rec.state.bizMediaLevel === 0 && rec.state.bizDetectiveLevel === 0, 'old save -> 0');
+
+    var odd = { version: 1, savedAt: 1, state: { day: 5, level: 3, money: 50000, bizTechLevel: 99, bizMediaLevel: -4, bizDetectiveLevel: 'x' } };
+    var rec2 = parseSave(JSON.stringify(odd));
+    assert(rec2.state.bizTechLevel === 3, 'clamp max 3');
+    assert(rec2.state.bizMediaLevel === 0, 'clamp negative to 0');
+    assert(rec2.state.bizDetectiveLevel === 0, 'non number -> 0');
+
+    var frac = { version: 1, savedAt: 1, state: { day: 5, level: 3, money: 50000, bizTechLevel: 2.7 } };
+    assert(parseSave(JSON.stringify(frac)).state.bizTechLevel === 2, 'floor fraction');
+    """)
+
+
+# ---------------------------------------------------------------- 9. 엔딩 13종 렌더
+def t9_all_endings():
+    c = new_ctx()
+    c.eval(r"""
+    window.onload();
+    var keys = ['true_president_legend','true_president','hero_corp','star_mc','normal_runnerup','age80',
+                'bad_illegal','bad_impeach_coup','bad_impeach','bad_bankrupt',
+                'biz_tech_unicorn','biz_media_empire','biz_detective_firm'];
+    assert(keys.length === 13, '13 endings');
+    for (var k = 0; k < keys.length; k++) {
+      state = defaultState();
+      try { triggerEnding(keys[k], 55); } catch (e) { throw new Error('ending ' + keys[k] + ': ' + e); }
+      assert(stage().length > 400, 'ending ' + keys[k] + ' rendered');
+      assert(state.endingType === keys[k], 'ending type ' + keys[k]);
+      var svg = getEndingSvg(keys[k]);
+      assert(svg.indexOf('<svg') >= 0, 'ending svg ' + keys[k]);
+    }
+    assert(getEndingSvg('biz_tech_unicorn') !== getEndingSvg('hero_corp'), 'tech svg distinct');
+    assert(getEndingSvg('biz_media_empire') !== getEndingSvg('biz_detective_firm'), 'media/detective svg distinct');
+    """)
+
+
+check('1. 초기 상태·사업 화면', t1_initial)
+check('2. 단계별 사업 투자', t2_invest)
+check('3. 하루마감 사업 배당 정산', t3_daily)
+check('4. 테크 유니콘 엔딩', t4_tech_ending)
+check('5. 미디어 제국 엔딩', t5_media_ending)
+check('6. 탐정·법률 컨설팅 엔딩', t6_detective_ending)
+check('7. 사업 단계 저장·복원', t7_save_restore)
+check('8. 옛 저장본 호환·값 보정', t8_old_save)
+check('9. 엔딩 13종 렌더', t9_all_endings)
+
+print('RESULT:', 'FAIL' if fail else 'OK')
+sys.exit(1 if fail else 0)

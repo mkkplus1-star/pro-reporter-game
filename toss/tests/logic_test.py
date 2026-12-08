@@ -189,8 +189,8 @@ assert(state.gameEnded === true, 'ending triggered');
 assert(stage().indexOf('안전총괄장') >= 0 || stage().indexOf('안전국장') >= 0, 'director ending text');
 assert(stage().indexOf('시민 신뢰도') >= 0, 'trust wording: ' + stage().slice(0, 120));
 
-// ---- 엔딩 8종 전부 렌더 ----
-var keys = ['true_president_legend','true_president','hero_corp','star_mc','normal_runnerup','age80','bad_illegal','bad_impeach_coup','bad_impeach','bad_bankrupt'];
+// ---- 엔딩 13종 전부 렌더 ----
+var keys = ['true_president_legend','true_president','hero_corp','star_mc','normal_runnerup','age80','bad_illegal','bad_impeach_coup','bad_impeach','bad_bankrupt','biz_tech_unicorn','biz_media_empire','biz_detective_firm'];
 for (var k = 0; k < keys.length; k++) {
   state.gameEnded = false;
   try { triggerEnding(keys[k], 55); } catch (e) { throw new Error('ending ' + keys[k] + ': ' + e); }

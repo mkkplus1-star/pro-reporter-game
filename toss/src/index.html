@@ -269,6 +269,9 @@
                 agedYears: 0,       // 노화로 이미 깎은 햇수 (만 40세 이후)
                 hasAiGlasses: false,   // 👓 AI 스마트 안경 보유 여부 (1,000,000원 장비)
                 aiGlassesWorn: false,  // AI 안경 착용 여부 (구매하면 바로 착용)
+                bizTechLevel: 0,       // 🏢 AI 채증·보안 테크 사업 단계 (0~3)
+                bizMediaLevel: 0,      // 📺 미디어 제국 사업 단계 (0~2)
+                bizDetectiveLevel: 0,  // 🕵️ 탐정·법률 컨설팅 사업 단계 (0~2)
                 election: null,     // 진행 중인 선출·임기 흐름 (없으면 null)
                 screen: null        // 마지막으로 보던 화면 (진행 중 흐름이 있으면 'election')
             };
@@ -629,6 +632,13 @@
                         ${agingLine}
                     </div>
                     ${state.stamina <= 30 ? `<div class="bg-orange-950/70 border border-orange-500/50 text-orange-200 text-xs p-2.5 rounded-xl">⚠️ <b>피로 누적(체력 30 이하):</b> 촬영 흔들림(반려율 35%) 및 오신고 페널티 1.5배가 적용됩니다!</div>` : ''}
+                    <button onclick="openBusinessScreen()" class="btn-game w-full bg-slate-900 hover:bg-slate-800 border border-indigo-700/60 p-2.5 rounded-xl text-left flex justify-between items-center gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-black text-indigo-200">🏢 사업 경영 ${bizOwnedCount() > 0 ? `(${bizOwnedCount()}곳 운영 중)` : '— 아직 사업 없음'}</div>
+                            <div class="text-[11px] text-slate-400">단계별 투자로 매일 배당 · 사업 엔딩 3종</div>
+                        </div>
+                        <span class="text-[11px] font-black ${getBusinessDailyIncome() > 0 ? 'text-emerald-300' : 'text-slate-500'} whitespace-nowrap">일일 +${getBusinessDailyIncome().toLocaleString()}원</span>
+                    </button>
                     ${extraHtml}
                 </div>
             `;
@@ -1297,6 +1307,14 @@
                         <span class="text-right"><span class="block text-xs font-black ${state.money < AI_GLASSES_PRICE ? 'text-slate-500' : 'text-amber-300'}">1,000,000원</span>${state.money < AI_GLASSES_PRICE ? '<span class="block text-[10px] font-black text-rose-400">자금 부족</span>' : ''}</span>
                     </button>`}
 
+                    <button onclick="openBusinessScreen()" class="btn-game w-full bg-indigo-950 hover:bg-indigo-900 border border-indigo-500/70 p-3 rounded-xl text-left flex justify-between items-center gap-2">
+                        <div class="min-w-0">
+                            <div class="text-sm font-black text-indigo-200">🏢 사업 경영 — 창업 · 법인 설립 (3종)</div>
+                            <div class="text-[11px] text-indigo-300">단계별 투자로 매일 배당 수익 · 사업 엔딩 3종</div>
+                        </div>
+                        <span class="text-xs font-black text-emerald-300 whitespace-nowrap">일일 +${getBusinessDailyIncome().toLocaleString()}원</span>
+                    </button>
+
                     <div class="border-t border-slate-800 pt-2 text-[11px] font-bold text-indigo-300">💎 고액 자산 사회환원 & 하이리스크 탐사 투자</div>
 
                     <button onclick="doInvest('donate')" ${state.money < 300000 ? 'disabled' : ''} class="btn-game w-full bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2.5 rounded-xl text-left flex justify-between items-center">
@@ -1455,6 +1473,199 @@
                 }
             ]
         };
+
+        // ==========================================
+        // 5-1. 🏢 사업 경영 — 단계별 투자 → 매일 배당 → 사업 엔딩 3종
+        //   사업은 하루마감마다 배당금을 주고, 최종 단계 + 조건을 채우면
+        //   플레이어가 직접 '사업 엔딩 도전' 버튼을 눌러 엔딩을 볼 수 있다.
+        // ==========================================
+        const BUSINESS_DEFS = {
+            tech: {
+                key: 'tech',
+                icon: '🏢',
+                name: 'AI 채증·보안 테크',
+                tagline: '신고 앱 → B2B 법인 → 코스닥 상장',
+                field: 'bizTechLevel',
+                maxLevel: 3,
+                ending: 'biz_tech_unicorn',
+                stages: [
+                    { level: 1, cost: 250000, income: 60000, title: "1인 공익신고 앱 '찍었다' 출시" },
+                    { level: 2, cost: 1200000, income: 220000, title: 'AI 채증 솔루션 B2B 법인 설립' },
+                    { level: 3, cost: 5000000, income: 1000000, title: '코스닥 상장 · 유니콘 등극' }
+                ]
+            },
+            media: {
+                key: 'media',
+                icon: '📺',
+                name: '미디어 제국',
+                tagline: '제보 채널 MCN → 방송국 인수',
+                field: 'bizMediaLevel',
+                maxLevel: 2,
+                ending: 'biz_media_empire',
+                stages: [
+                    { level: 1, cost: 800000, income: 150000, title: '공익제보 채널 MCN 법인 설립' },
+                    { level: 2, cost: 3500000, income: 700000, title: '방송국 인수 · 미디어 제국 완성' }
+                ]
+            },
+            detective: {
+                key: 'detective',
+                icon: '🕵️',
+                name: '탐정·법률 컨설팅',
+                tagline: '사무소 개업 → 대기업·지자체 자문 법인',
+                field: 'bizDetectiveLevel',
+                maxLevel: 2,
+                ending: 'biz_detective_firm',
+                stages: [
+                    { level: 1, cost: 500000, income: 110000, title: '탐정·공익법무 컨설팅 사무소 개업' },
+                    { level: 2, cost: 2500000, income: 550000, title: '대기업·지자체 자문 대형 법인 전환' }
+                ]
+            }
+        };
+
+        function bizLevelOf(key) {
+            const def = BUSINESS_DEFS[key];
+            if (!def) return 0;
+            const v = Math.floor(numOr(state[def.field], 0));
+            return Math.max(0, Math.min(def.maxLevel, v));
+        }
+
+        // 그 사업의 현재 단계가 내는 하루 배당
+        function bizIncomeOf(key) {
+            const def = BUSINESS_DEFS[key];
+            const lv = bizLevelOf(key);
+            if (!def || lv <= 0) return 0;
+            const st = def.stages[lv - 1];
+            return st ? st.income : 0;
+        }
+
+        // 하루마감 때 통장에 들어오는 사업 배당 합계
+        function getBusinessDailyIncome() {
+            return Object.keys(BUSINESS_DEFS).reduce(function (sum, k) { return sum + bizIncomeOf(k); }, 0);
+        }
+
+        function bizOwnedCount() {
+            return Object.keys(BUSINESS_DEFS).filter(function (k) { return bizLevelOf(k) > 0; }).length;
+        }
+
+        function bizNextStage(key) {
+            const def = BUSINESS_DEFS[key];
+            if (!def) return null;
+            const lv = bizLevelOf(key);
+            for (let i = 0; i < def.stages.length; i++) {
+                if (def.stages[i].level === lv + 1) return def.stages[i];
+            }
+            return null;
+        }
+
+        // 사업 엔딩 조건 — 항목별 충족 여부와 전체 달성 가능 여부
+        function bizEndingCheck(key) {
+            const lv = bizLevelOf(key);
+            const vCount = Object.keys(state.villains).length;
+            let reqs = [];
+            if (key === 'tech') {
+                reqs = [
+                    { label: 'AI 채증·보안 테크 Lv.3 (코스닥 상장)', met: lv >= 3 },
+                    { label: '보유 자산 10,000,000원 이상', met: state.money >= 10000000 },
+                    { label: '👓 AI 안경 보유 또는 채증 장비 Lv.3 이상', met: state.hasAiGlasses === true || state.upgrades.camera >= 3 }
+                ];
+            } else if (key === 'media') {
+                reqs = [
+                    { label: '미디어 사업 Lv.2 (방송국 인수)', met: lv >= 2 },
+                    { label: '방송 3종(블박·특강·공중파) 출연 성공', met: hasAllBroadcasts() },
+                    { label: '정의 명성 5,000 이상', met: state.fame >= 5000 },
+                    { label: '보유 자산 8,000,000원 이상', met: state.money >= 8000000 }
+                ];
+            } else if (key === 'detective') {
+                reqs = [
+                    { label: '탐정·법률 컨설팅 Lv.2 (대형 법인 전환)', met: lv >= 2 },
+                    { label: '빌런 도감 8종 이상', met: vCount >= 8 },
+                    { label: 'Lv.10 이상', met: state.level >= 10 },
+                    { label: '보유 자산 5,000,000원 이상', met: state.money >= 5000000 }
+                ];
+            }
+            return { ok: reqs.length > 0 && reqs.every(function (r) { return r.met; }), reqs: reqs };
+        }
+
+        function buyBusinessStage(key) {
+            if (state.gameEnded) return;
+            const def = BUSINESS_DEFS[key];
+            const next = bizNextStage(key);
+            if (!def || !next) return;
+            if (state.money < next.cost) return;
+            state.money -= next.cost;
+            state[def.field] = bizLevelOf(key) + 1;
+            addLog(`🏢 <b>[사업 투자]</b> ${def.name} — '${next.title}' 완료! (${bizLevelOf(key)}단계 · 일일 배당 +${next.income.toLocaleString()}원)`, "text-indigo-300 font-bold");
+            updateHUD();
+            openBusinessScreen();
+        }
+
+        function achieveBusinessEnding(key) {
+            const def = BUSINESS_DEFS[key];
+            if (!def || state.gameEnded) return;
+            if (!bizEndingCheck(key).ok) return;
+            triggerEnding(def.ending, state.money);
+        }
+
+        function openBusinessScreen() {
+            const income = getBusinessDailyIncome();
+            const cards = Object.keys(BUSINESS_DEFS).map(function (key) {
+                const def = BUSINESS_DEFS[key];
+                const lv = bizLevelOf(key);
+                const next = bizNextStage(key);
+                const check = bizEndingCheck(key);
+                const pips = def.stages.map(function (s) {
+                    const on = lv >= s.level;
+                    return `<div class="flex-1 h-1.5 rounded-full ${on ? 'bg-indigo-400' : 'bg-slate-700'}"></div>`;
+                }).join('');
+                const reqHtml = check.reqs.map(function (r) {
+                    return `<div class="text-[10px] ${r.met ? 'text-emerald-300 font-bold' : 'text-slate-500'}">${r.met ? '✅' : '⬜'} ${r.label}</div>`;
+                }).join('');
+                const nextHtml = next
+                    ? `<button onclick="buyBusinessStage('${key}')" ${state.money < next.cost ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-2.5 rounded-xl text-left flex justify-between items-center gap-2">
+                            <div class="min-w-0">
+                                <div class="text-[11px] font-black text-white">${next.level}단계 · ${next.title}</div>
+                                <div class="text-[10px] text-slate-400">투자하면 일일 배당 ${next.income.toLocaleString()}원</div>
+                            </div>
+                            <span class="text-[11px] font-black ${state.money < next.cost ? 'text-slate-500' : 'text-amber-300'} whitespace-nowrap">${next.cost.toLocaleString()}원</span>
+                        </button>`
+                    : `<div class="text-[11px] font-black text-amber-300">✅ 사업 최종 단계 달성 · 일일 배당 +${bizIncomeOf(key).toLocaleString()}원</div>`;
+                return `
+                    <div class="bg-slate-950 border ${lv >= def.maxLevel ? 'border-amber-500/50' : 'border-slate-800'} p-3 rounded-xl space-y-2 text-left">
+                        <div class="flex justify-between items-start gap-2">
+                            <div class="min-w-0">
+                                <div class="text-sm font-black text-white">${def.icon} ${def.name}</div>
+                                <div class="text-[10px] text-slate-400">${def.tagline}</div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <div class="text-[10px] text-slate-500">사업 단계</div>
+                                <div class="text-xs font-black text-indigo-300">Lv.${lv}/${def.maxLevel}</div>
+                            </div>
+                        </div>
+                        <div class="flex gap-1">${pips}</div>
+                        <div class="text-[11px] font-black text-emerald-300">💵 일일 배당 +${bizIncomeOf(key).toLocaleString()}원</div>
+                        ${nextHtml}
+                        <div class="border-t border-slate-800 pt-2 space-y-1">
+                            <div class="text-[10px] font-black text-slate-400">🏁 사업 엔딩 조건</div>
+                            ${reqHtml}
+                            <button onclick="achieveBusinessEnding('${key}')" ${check.ok ? '' : 'disabled'} class="btn-game w-full ${check.ok ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-500'} font-black py-2 rounded-lg text-[11px]">${check.ok ? '🏁 사업 엔딩 도전!' : '조건 미달'}</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('game-stage').innerHTML = `
+                <div class="w-full max-w-md space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="bg-indigo-500/20 text-indigo-300 text-xs font-black px-3 py-1 rounded-full">🏢 사업 경영 · 일일 배당 ${income.toLocaleString()}원</span>
+                        <button onclick="renderIdleScreen()" class="text-xs text-slate-400 hover:text-white font-bold">✕ 닫기</button>
+                    </div>
+                    <div class="bg-slate-950 border border-slate-800 p-2.5 rounded-xl text-[11px] text-slate-400 leading-relaxed text-left">
+                        사업에 투자하면 <b class="text-emerald-300">하루마감마다 배당금</b>이 통장에 들어옵니다. 사업을 최종 단계까지 키우고 조건을 채우면 <b class="text-amber-300">사업 엔딩</b>에 도전할 수 있습니다.
+                    </div>
+                    ${cards}
+                </div>
+            `;
+        }
 
         function openSideJobModal() {
             const age = getCurrentAge();
@@ -2340,12 +2551,16 @@
         function nextDay() {
             if (state.gameEnded) return;
             const cost = getDailyLivingCost();
-            if (state.money < cost) { showLivingCostShortage(cost); return; }
-            completeDayEnd(cost);
+            const income = getBusinessDailyIncome();
+            if (state.money + income < cost) { showLivingCostShortage(cost); return; }
+            completeDayEnd(cost, income);
         }
 
-        function completeDayEnd(cost) {
+        function completeDayEnd(cost, bizIncome) {
             if (state.gameEnded) return;
+            // 🏢 사업 배당을 먼저 입금하고 생활비를 정산한다 (배당으로 생활비를 메울 수 있다)
+            const income = Math.max(0, Math.round(numOr(bizIncome, getBusinessDailyIncome())));
+            if (income > 0) state.money += income;
             state.money -= cost;
 
             if (state.money < 0) {
@@ -2370,19 +2585,81 @@
 
             // 휴식에는 질문이 없다: 날짜만 넘어가고 체력이 전부 회복된다
             addLog(`🛌 <b>[하루 마감]</b> 생활비 ${cost.toLocaleString()}원을 정산하고 푹 쉬었습니다. 체력 ${state.stamina}/${state.maxStamina} 회복!`, "text-sky-300 font-bold");
+            if (income > 0) {
+                addLog(`💼 <b>[사업 배당 입금]</b> 운영 중인 사업 ${bizOwnedCount()}곳에서 하루 배당 +${income.toLocaleString()}원이 들어왔습니다.`, "text-emerald-300 font-bold");
+            }
             saveGame();
             renderIdleScreen(`
                 <div class="bg-sky-950/70 border border-sky-500/50 p-3.5 rounded-xl text-left text-xs space-y-1">
                     <div class="font-black text-sky-300">🛌 휴식 완료 — 체력 전부 회복!</div>
                     <div class="text-slate-300">생활비 ${cost.toLocaleString()}원 자동 정산 · 체력 ${state.stamina}/${state.maxStamina} · DAY ${state.day} 시작</div>
+                    ${income > 0 ? `<div class="text-emerald-300 font-bold pt-1 border-t border-sky-800/60">🏢 사업 배당 +${income.toLocaleString()}원 입금 (일일 배당 합계)</div>` : ''}
                 </div>
             `);
         }
 
         // ==========================================
-        // 8. 10종 전용 SVG 일러스트 멀티 엔딩 시스템
+        // 8. 13종 전용 SVG 일러스트 멀티 엔딩 시스템 (사업 엔딩 3종 포함)
         // ==========================================
         function getEndingSvg(type) {
+            if (type === 'biz_tech_unicorn') {
+                return `
+                <svg viewBox="0 0 400 170" class="w-full h-36 sm:h-44 rounded-xl border border-cyan-400/60 bg-gradient-to-b from-cyan-950 via-slate-900 to-slate-950">
+                    <rect x="64" y="112" width="272" height="7" rx="3.5" fill="#0e7490" opacity="0.55"/>
+                    <rect x="118" y="50" width="60" height="62" rx="3" fill="#0f172a" stroke="#22d3ee" stroke-width="2"/>
+                    <rect x="186" y="72" width="48" height="40" rx="3" fill="#0f172a" stroke="#22d3ee" stroke-width="1.6"/>
+                    <rect x="242" y="88" width="40" height="24" rx="3" fill="#0f172a" stroke="#22d3ee" stroke-width="1.4"/>
+                    <g fill="#67e8f9" opacity="0.85">
+                        <rect x="126" y="60" width="11" height="7"/><rect x="144" y="60" width="11" height="7"/><rect x="162" y="60" width="8" height="7"/>
+                        <rect x="126" y="76" width="11" height="7"/><rect x="144" y="76" width="11" height="7"/><rect x="162" y="76" width="8" height="7"/>
+                        <rect x="126" y="92" width="11" height="7"/><rect x="144" y="92" width="11" height="7"/>
+                        <rect x="193" y="80" width="10" height="6"/><rect x="209" y="80" width="10" height="6"/><rect x="193" y="94" width="10" height="6"/>
+                        <rect x="248" y="94" width="9" height="6"/><rect x="263" y="94" width="9" height="6"/>
+                    </g>
+                    <polyline points="58,110 100,96 138,102 184,76 232,58 300,30 344,20" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="344" cy="20" r="5" fill="#34d399"/>
+                    <text x="200" y="140" text-anchor="middle" font-size="11" fill="#a5f3fc" font-weight="bold">AI 채증 특허 38건 · 코스닥 상장 유니콘</text>
+                    <text x="200" y="158" text-anchor="middle" font-size="10" fill="#67e8f9">기술로 세상을 바꾼 AI 보안 테크 총수</text>
+                </svg>`;
+            }
+            if (type === 'biz_media_empire') {
+                return `
+                <svg viewBox="0 0 400 170" class="w-full h-36 sm:h-44 rounded-xl border border-fuchsia-400/50 bg-gradient-to-b from-fuchsia-950 via-slate-900 to-slate-950">
+                    <rect x="28" y="34" width="126" height="78" rx="5" fill="#1e1b4b" stroke="#e879f9" stroke-width="2"/>
+                    <rect x="36" y="42" width="110" height="54" rx="3" fill="#0f172a"/>
+                    <rect x="46" y="52" width="58" height="7" rx="3.5" fill="#e879f9" opacity="0.85"/>
+                    <rect x="46" y="66" width="88" height="4" rx="2" fill="#67e8f9" opacity="0.65"/>
+                    <rect x="46" y="76" width="74" height="4" rx="2" fill="#67e8f9" opacity="0.45"/>
+                    <rect x="74" y="112" width="32" height="6" rx="3" fill="#a21caf"/>
+                    <circle cx="232" cy="70" r="36" fill="none" stroke="#f0abfc" stroke-width="2.5"/>
+                    <circle cx="232" cy="70" r="19" fill="#f0abfc" opacity="0.25"/>
+                    <polygon points="226,58 226,82 246,70" fill="#f0abfc"/>
+                    <path d="M320 104 L320 34" stroke="#e879f9" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M308 104 L332 104" stroke="#e879f9" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M300 62 Q320 34 340 62" fill="none" stroke="#f0abfc" stroke-width="2.5"/>
+                    <path d="M290 76 Q320 44 350 76" fill="none" stroke="#f0abfc" stroke-width="2" opacity="0.6"/>
+                    <text x="200" y="140" text-anchor="middle" font-size="11" fill="#f5d0fe" font-weight="bold">구독자 1,000만 · 방송국 인수 미디어 제국</text>
+                    <text x="200" y="158" text-anchor="middle" font-size="10" fill="#e879f9">제보가 세상을 바꾸는 채널을 세운 회장</text>
+                </svg>`;
+            }
+            if (type === 'biz_detective_firm') {
+                return `
+                <svg viewBox="0 0 400 170" class="w-full h-36 sm:h-44 rounded-xl border border-amber-400/50 bg-gradient-to-b from-amber-950 via-slate-900 to-slate-950">
+                    <rect x="150" y="104" width="100" height="14" rx="3" fill="#78350f" stroke="#fbbf24" stroke-width="1.5"/>
+                    <rect x="256" y="58" width="70" height="60" rx="3" fill="#0f172a" stroke="#fbbf24" stroke-width="1.6"/>
+                    <rect x="264" y="66" width="22" height="6" fill="#fde68a" opacity="0.8"/>
+                    <rect x="264" y="78" width="40" height="4" fill="#fde68a" opacity="0.55"/>
+                    <rect x="264" y="88" width="34" height="4" fill="#fde68a" opacity="0.45"/>
+                    <rect x="264" y="98" width="46" height="4" fill="#fde68a" opacity="0.35"/>
+                    <circle cx="120" cy="66" r="30" fill="none" stroke="#fbbf24" stroke-width="4"/>
+                    <line x1="142" y1="88" x2="168" y2="112" stroke="#fbbf24" stroke-width="6" stroke-linecap="round"/>
+                    <circle cx="120" cy="66" r="20" fill="#fde68a" opacity="0.18"/>
+                    <path d="M104 54 L136 54 M120 44 L120 84" stroke="#fde68a" stroke-width="2" opacity="0.7"/>
+                    <path d="M60 120 L90 120 M75 104 L75 120" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>
+                    <text x="200" y="140" text-anchor="middle" font-size="11" fill="#fde68a" font-weight="bold">국내 1호 탐정·공익법무 컨설팅 그룹</text>
+                    <text x="200" y="158" text-anchor="middle" font-size="10" fill="#fbbf24">대기업·지자체가 찾는 자문 대표</text>
+                </svg>`;
+            }
             if (type === 'true_president_legend') {
                 return `
                 <svg viewBox="0 0 400 170" class="w-full h-36 sm:h-44 rounded-xl border border-yellow-400/60 bg-gradient-to-b from-amber-900 via-indigo-950 to-slate-950">
@@ -2473,6 +2750,21 @@
                     badge: "🎖️ TRUE ENDING",
                     title: `고독한 개혁가 안전국장 임기 완주 (신뢰도 ${finalVal}%)`,
                     desc: "수많은 이해집단의 반발과 신뢰도 부침 속에서도 끝까지 규정과 법치를 지켜내며 5년 임기를 완주했습니다. 화려하진 않았으나 도시의 뿌리를 바로세운 안전국장으로 평가받습니다."
+                },
+                biz_tech_unicorn: {
+                    badge: "🏢 BIZ ENDING 1",
+                    title: `AI 채증·보안 테크 유니콘 총수 (최종 자산 ${finalVal.toLocaleString()}원)`,
+                    desc: "내가 직접 찍은 신고 데이터를 AI에 학습시켜 위법 행위를 실시간으로 잡아내는 채증 솔루션을 만들었습니다. B2B 보안 시장을 장악한 끝에 코스닥에 상장하며 기업가치 1조 원을 돌파, 기술로 거리의 질서를 바꾼 창업가로 기록됩니다."
+                },
+                biz_media_empire: {
+                    badge: "📺 BIZ ENDING 2",
+                    title: `구독자 1,000만 미디어 제국 회장 (최종 자산 ${finalVal.toLocaleString()}원)`,
+                    desc: "블박 제보 채널 하나로 시작해 공익 제보 MCN과 방송국까지 품에 안았습니다. 시민의 제보가 곧 권력이 되는 구조를 만들었고, 이제는 내 채널에 올라오는 제보만으로도 전국의 부조리가 바로잡힙니다."
+                },
+                biz_detective_firm: {
+                    badge: "🕵️ BIZ ENDING 3",
+                    title: `국내 1호 탐정·공익법무 그룹 대표 (최종 자산 ${finalVal.toLocaleString()}원)`,
+                    desc: "빌런 도감에 쌓아온 단속 경험과 법령 지식을 무기로 탐정·공익법무 컨설팅 법인을 세웠습니다. 대기업과 지자체가 앞다퉈 자문을 구하는 국내 1호 그룹으로 키워내며, 법과 증거로 세상을 바로 세우는 일을 평생의 업으로 삼았습니다."
                 },
                 hero_corp: {
                     badge: "🦅 HERO ENDING",
@@ -2632,7 +2924,11 @@
                 broadcastDone: { youtube: 0, lecture: 0, tv: 0 },
                 agedYears: Math.max(0, Math.floor(numOr(raw.agedYears, 0))),
                 hasAiGlasses: raw.hasAiGlasses === true,
-                aiGlassesWorn: raw.hasAiGlasses === true && raw.aiGlassesWorn === true
+                aiGlassesWorn: raw.hasAiGlasses === true && raw.aiGlassesWorn === true,
+                // 사업 단계 — 옛 저장본에는 없으므로 0 으로 시작한다
+                bizTechLevel: Math.max(0, Math.min(3, Math.floor(numOr(raw.bizTechLevel, 0)))),
+                bizMediaLevel: Math.max(0, Math.min(2, Math.floor(numOr(raw.bizMediaLevel, 0)))),
+                bizDetectiveLevel: Math.max(0, Math.min(2, Math.floor(numOr(raw.bizDetectiveLevel, 0))))
             };
             s.stamina = Math.max(0, Math.min(s.maxStamina, Math.round(numOr(raw.stamina, s.maxStamina))));
 
@@ -3429,7 +3725,7 @@
 
         function showLivingCostShortage(cost) {
             if (state.gameEnded) return;
-            const lack = cost - state.money;
+            const lack = cost - state.money - getBusinessDailyIncome();
             document.getElementById('game-stage').innerHTML = `
                 <div class="w-full max-w-md space-y-3 text-center">
                     <span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-black px-3 py-1 rounded-full">💸 생활비 부족</span>

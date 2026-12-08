@@ -10,7 +10,7 @@
 - 단계별 투자: 비용 차감(250만/650만/1,400만 등)·단계 상승·자금 부족 시 무효·최종 단계 이후 추가 투자 무효
 - 누적 투자금(bizInvestedOf)과 '회수 약 N일' 표시
 - 하루마감: 사업 배당 입금 → 생활비 정산, 배당으로 생활비 충당, 배당 없으면 기존과 동일
-- 사업 엔딩 3종 조건(자산 400만/400만/300만·명성·도감 16/15/14종·레벨·방송·장비) 충족/미달 판정과 실제 엔딩 발동
+- 사업 엔딩 3종 조건(자산 400만/400만/300만·명성·도감 14/13/12종·레벨·방송·장비) 충족/미달 판정과 실제 엔딩 발동
 - 저장·복원: 사업 단계가 proReporterSave.v1 로 저장되고 새 컨텍스트에서 복원
 - 옛 저장본(사업 필드 없음) → 0 호환, 범위 밖 값 보정
 - '놀고먹기' 차단: 테크 1단계 배당은 레벨 5에서 본전(생활비 5.5만)이고 레벨 6부터는 하루 -5,000원이며, 누적 투자 회수에 44~61일이 걸린다
@@ -251,8 +251,8 @@ def t4_tech_ending():
     state.bizTechLevel = 3;
     state.money = 4000000;
     state.upgrades.camera = 3;
-    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy','wastewater','pm_scooter','corridor_fire','food_hygiene','ticket_scalping'].forEach(function(id){ state.villains[id] = 1; });
-    assert(Object.keys(state.villains).length === 16, '16 villains');
+    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy','wastewater','pm_scooter','corridor_fire'].forEach(function(id){ state.villains[id] = 1; });
+    assert(Object.keys(state.villains).length === 14, '14 villains');
     var chk = bizEndingCheck('tech');
     assert(chk.ok === true, 'tech ending ready');
     assert(chk.reqs.length === 4, 'tech has 4 requirements');
@@ -275,7 +275,7 @@ def t4_tech_ending():
     state.money = 4000000;
     state.upgrades.camera = 2;
     state.hasAiGlasses = false;
-    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy','wastewater','pm_scooter','corridor_fire','food_hygiene','ticket_scalping'].forEach(function(id){ state.villains[id] = 1; });
+    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy','wastewater','pm_scooter','corridor_fire'].forEach(function(id){ state.villains[id] = 1; });
     assert(bizEndingCheck('tech').ok === false, 'blocked without gear');
     openBusinessScreen();
     assert(stage().indexOf('조건 미달') >= 0, 'blocked button label');
@@ -291,12 +291,12 @@ def t4_tech_ending():
     state.money = 3999999;
     assert(bizEndingCheck('tech').ok === false, 'asset just below threshold');
 
-    // 빌런 도감 15종 → 미달 (테크는 16종 이상)
+    // 빌런 도감 13종 → 미달 (테크는 14종 이상)
     state.money = 4000000;
-    delete state.villains['ticket_scalping'];
-    assert(Object.keys(state.villains).length === 15, '15 villains');
-    assert(bizEndingCheck('tech').ok === false, 'blocked at 15 villains');
-    state.villains['ticket_scalping'] = 1;
+    delete state.villains['corridor_fire'];
+    assert(Object.keys(state.villains).length === 13, '13 villains');
+    assert(bizEndingCheck('tech').ok === false, 'blocked at 13 villains');
+    state.villains['corridor_fire'] = 1;
 
     // 사업 단계 미달
     state.money = 4000000;
@@ -315,8 +315,8 @@ def t5_media_ending():
     state.fame = 5000;
     state.money = 4000000;
     state.broadcastDone = { youtube: 1, lecture: 1, tv: 1 };
-    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy','wastewater','pm_scooter','corridor_fire','food_hygiene'].forEach(function(id){ state.villains[id] = 1; });
-    assert(Object.keys(state.villains).length === 15, '15 villains');
+    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy','wastewater','pm_scooter'].forEach(function(id){ state.villains[id] = 1; });
+    assert(Object.keys(state.villains).length === 13, '13 villains');
     assert(hasAllBroadcasts() === true, 'all broadcasts done');
     assert(bizEndingCheck('media').ok === true, 'media ending ready');
 
@@ -332,7 +332,7 @@ def t5_media_ending():
     state.fame = 5000;
     state.money = 4000000;
     state.broadcastDone = { youtube: 1, lecture: 1, tv: 0 };
-    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy','wastewater','pm_scooter','corridor_fire','food_hygiene'].forEach(function(id){ state.villains[id] = 1; });
+    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy','wastewater','pm_scooter'].forEach(function(id){ state.villains[id] = 1; });
     assert(bizEndingCheck('media').ok === false, 'blocked without all broadcasts');
 
     // 명성 미달
@@ -345,11 +345,11 @@ def t5_media_ending():
     state.money = 3999999;
     assert(bizEndingCheck('media').ok === false, 'blocked on asset');
 
-    // 빌런 도감 14종 → 미달 (미디어는 15종 이상)
+    // 빌런 도감 12종 → 미달 (미디어는 13종 이상)
     state.money = 4000000;
-    delete state.villains['food_hygiene'];
-    assert(Object.keys(state.villains).length === 14, '14 villains');
-    assert(bizEndingCheck('media').ok === false, 'blocked at 14 villains');
+    delete state.villains['pm_scooter'];
+    assert(Object.keys(state.villains).length === 12, '12 villains');
+    assert(bizEndingCheck('media').ok === false, 'blocked at 12 villains');
     """)
 
 
@@ -362,8 +362,8 @@ def t6_detective_ending():
     state.bizDetectiveLevel = 2;
     state.level = 10;
     state.money = 3000000;
-    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy','wastewater','pm_scooter','corridor_fire'].forEach(function(id){ state.villains[id] = 1; });
-    assert(Object.keys(state.villains).length === 14, '14 villains');
+    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy','wastewater'].forEach(function(id){ state.villains[id] = 1; });
+    assert(Object.keys(state.villains).length === 12, '12 villains');
     assert(bizEndingCheck('detective').ok === true, 'detective ending ready');
 
     achieveBusinessEnding('detective');
@@ -372,17 +372,17 @@ def t6_detective_ending():
     assert(s.indexOf('BIZ ENDING 3') >= 0, 'detective ending badge');
     assert(s.indexOf('탐정') >= 0, 'detective ending title');
 
-    // 도감 13종 → 미달 (탐정은 14종 이상)
+    // 도감 11종 → 미달 (탐정은 12종 이상)
     state = defaultState();
     state.bizDetectiveLevel = 2;
     state.level = 10;
     state.money = 3000000;
-    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy','wastewater','pm_scooter'].forEach(function(id){ state.villains[id] = 1; });
-    assert(Object.keys(state.villains).length === 13, '13 villains');
-    assert(bizEndingCheck('detective').ok === false, 'blocked at 13 villains');
+    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy'].forEach(function(id){ state.villains[id] = 1; });
+    assert(Object.keys(state.villains).length === 11, '11 villains');
+    assert(bizEndingCheck('detective').ok === false, 'blocked at 11 villains');
 
-    // 레벨 미달
-    state.villains['corridor_fire'] = 1;
+    // 레벨 미달 (도감은 12종으로 채워 둔다)
+    state.villains['wastewater'] = state.villains['wastewater'] || 1;
     state.level = 9;
     assert(bizEndingCheck('detective').ok === false, 'blocked on level');
 

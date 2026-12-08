@@ -1737,7 +1737,7 @@
             if (key === 'tech') {
                 reqs = [
                     { label: 'AI 채증·보안 테크 Lv.3 (코스닥 상장)', met: lv >= 3 },
-                    { label: '빌런 도감 16종 이상', met: vCount >= 16 },
+                    { label: '빌런 도감 14종 이상', met: vCount >= 14 },
                     { label: '보유 자산 4,000,000원 이상', met: state.money >= 4000000 },
                     { label: '👓 AI 안경 보유 또는 채증 장비 Lv.3 이상', met: state.hasAiGlasses === true || state.upgrades.camera >= 3 }
                 ];
@@ -1745,14 +1745,14 @@
                 reqs = [
                     { label: '미디어 사업 Lv.2 (방송국 인수)', met: lv >= 2 },
                     { label: '방송 3종(블박·특강·공중파) 출연 성공', met: hasAllBroadcasts() },
-                    { label: '빌런 도감 15종 이상', met: vCount >= 15 },
+                    { label: '빌런 도감 13종 이상', met: vCount >= 13 },
                     { label: '정의 명성 5,000 이상', met: state.fame >= 5000 },
                     { label: '보유 자산 4,000,000원 이상', met: state.money >= 4000000 }
                 ];
             } else if (key === 'detective') {
                 reqs = [
                     { label: '탐정·법률 컨설팅 Lv.2 (대형 법인 전환)', met: lv >= 2 },
-                    { label: '빌런 도감 14종 이상', met: vCount >= 14 },
+                    { label: '빌런 도감 12종 이상', met: vCount >= 12 },
                     { label: 'Lv.10 이상', met: state.level >= 10 },
                     { label: '보유 자산 3,000,000원 이상', met: state.money >= 3000000 }
                 ];
@@ -1856,7 +1856,7 @@
             const nextPresAge = nextElectionAge(age, PRES_MIN_AGE, PRES_CYCLE);
             const canMp = state.level >= 11 && state.fame >= requiredMpFame && mpAgeOk;
             const presPenaltyFame = state.mpLastTermFailed ? 1000 : 0;
-            const requiredPresFame = 9500 + presPenaltyFame;
+            const requiredPresFame = 8000 + presPenaltyFame;
             const canPres = state.level >= 15 && state.fame >= requiredPresFame && presAgeOk;
             const mpWaitHtml = mpAgeOk ? ''
                 : `<div class="text-[10px] font-bold text-amber-400">🗳️ 시민대표 선출은 4년 주기 — 만 ${nextMpAge}세 선출까지 약 ${daysUntilElectionAge(nextMpAge, age)}일 남음 (현재 만 ${age}세)</div>`;

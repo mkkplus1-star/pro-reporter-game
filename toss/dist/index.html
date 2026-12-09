@@ -66,6 +66,7 @@
                     <span id="hud-rank" class="text-xs sm:text-sm font-black text-white truncate max-w-[190px] sm:max-w-[270px]">Lv.1 동네 백수</span>
                 </div>
                 <div class="flex items-center gap-1.5">
+                    <span id="hud-minister-badge" class="hidden bg-amber-500/20 text-amber-200 border border-amber-500/40 text-[11px] font-black px-2 py-0.5 rounded-md">🎖️ 전 안전혁신 총괄</span>
                     <span id="hud-debt-badge" class="hidden bg-rose-600 text-white text-[11px] font-black px-2 py-0.5 rounded-md animate-pulse">연체 0/3일</span>
                     <span id="hud-fatigue-badge" class="hidden bg-orange-600 text-white text-[11px] font-black px-2 py-0.5 rounded-md">⚠️ 피로 디버프</span>
                 </div>
@@ -183,6 +184,7 @@
     <!-- 저장·이어하기 / 기록 삭제 오버레이 -->
     <div id="save-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto"></div>
     <div id="reset-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-sm items-center justify-center p-4"></div>
+    <div id="minister-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto"></div>
 
     <script>
         // ==========================================
@@ -218,7 +220,7 @@
         }
 
         // 선출 흐름 종류별 문항 수 (저장본 검증과 이어하기 표시에 함께 쓴다)
-        const FLOW_STAGES = { mpCampaign: 3, mpTerm: 4, presCampaign: 4, presTerm: 5 };
+        const FLOW_STAGES = { mpCampaign: 3, mpTerm: 4, presCampaign: 4, presTerm: 5, ministerHearing: 3, ministerTerm: 3 };
 
         function shuffleArray(arr) {
             const copy = [...arr];
@@ -287,6 +289,9 @@
                 agedYears: 0,       // 노화로 이미 깎은 햇수 (만 40세 이후)
                 hasAiGlasses: false,   // 👓 AI 스마트 안경 보유 여부 (1,000,000원 장비)
                 aiGlassesWorn: false,  // AI 안경 착용 여부 (구매하면 바로 착용)
+                ministerServed: false, // 🎖️ 총괄본부장 취임 이력 (재제안 차단·배지)
+                ministerDone: false,   // 🎖️ 총괄본부장 임기 완주 여부 (완주 보상 지급)
+                presMinisterBonus: 0,  // 🎖️ 전 총괄본부장 → 안전국장 선출 초기 신뢰도 보너스(%p)
                 bizTechLevel: 0,       // 🏢 AI 채증·보안 테크 사업 단계 (0~3)
                 bizMediaLevel: 0,      // 📺 미디어 제국 사업 단계 (0~2)
                 bizDetectiveLevel: 0,  // 🕵️ 탐정·법률 컨설팅 사업 단계 (0~2)
@@ -475,6 +480,7 @@
             updateHUD();
             if (from === 'sidejob') openSideJobModal();
             else if (from === 'shop') openShopAndInvest();
+            else if (from === 'minister') openMinisterOfferModal();
             else renderIdleScreen();
         }
 
@@ -527,6 +533,21 @@
         }
 
         // 아직 못 오른 다음 직업 (대기 화면 안내용)
+        // 마지막 직위·활동 이력 요약 (파산·은퇴 엔딩에서 쓴다)
+        function lastCareerSummary() {
+            const parts = [];
+            if (state.ministerDone) parts.push('🎖️ 안전혁신본부 총괄본부장 임기 완주');
+            else if (state.ministerServed) parts.push('🎖️ 안전혁신본부 총괄본부장 역임');
+            if (state.mpTerms > 0) parts.push(`🏛️ 명예 시민대표 ${state.mpTerms}선`);
+            const b = state.broadcastDone || {};
+            if (b.tv > 0) parts.push('📡 공중파 시민토론 출연');
+            if (b.lecture > 0) parts.push('🎓 공익신고 일타강사');
+            if (b.youtube > 0) parts.push('📺 블박 제보 유튜버');
+            if (state.reportsSuccess > 0) parts.push(`📱 공익신고 ${state.reportsSuccess}건 수용`);
+            if (bizOwnedCount() > 0) parts.push(`🏢 사업 ${bizOwnedCount()}곳 운영`);
+            return parts.length ? parts.join(' · ') : '공익신고 활동 기록 없음';
+        }
+
         function getNextRankGoal() {
             for (let i = 0; i < RANK_GOALS.length; i++) {
                 if (!rankGoalMet(RANK_GOALS[i])) return RANK_GOALS[i];
@@ -617,6 +638,20 @@
                 else electionCta.classList.add('hidden');
             }
 
+            const ministerBadge = document.getElementById('hud-minister-badge');
+            if (ministerBadge) {
+                const inMinisterTerm = !!(state.election && state.election.kind === 'ministerTerm');
+                if (inMinisterTerm) {
+                    ministerBadge.textContent = '🎖️ 안전혁신 총괄 임기 중';
+                    ministerBadge.classList.remove('hidden');
+                } else if (state.ministerServed || state.ministerDone) {
+                    ministerBadge.textContent = '🎖️ 전 안전혁신 총괄';
+                    ministerBadge.classList.remove('hidden');
+                } else {
+                    ministerBadge.classList.add('hidden');
+                }
+            }
+
             const debtBadge = document.getElementById('hud-debt-badge');
             if (state.debtDays > 0) {
                 debtBadge.classList.remove('hidden');
@@ -642,7 +677,12 @@
 
             if (!state.gameEnded && age >= 80) {
                 const vCount = Object.keys(state.villains).length;
-                if (state.money >= 5000000 && state.fame >= 3000) {
+                // 우선순위: 전 총괄본부장 > 전 명예 시민대표 > 민간 치안 그룹 > 시사 앵커 > 골목 파수꾼
+                if (state.ministerServed || state.ministerDone) {
+                    triggerEnding('age80_minister');
+                } else if (state.mpTerms >= 1) {
+                    triggerEnding('age80_mp');
+                } else if (state.money >= 5000000 && state.fame >= 3000) {
                     triggerEnding('hero_corp');
                 } else if (state.fame >= 2500 && vCount >= 10) {
                     triggerEnding('star_mc');
@@ -680,6 +720,7 @@
                         <p class="text-[11px] text-slate-500 mt-1">${rankHint}</p>
                         <p class="text-xs text-slate-400 mt-1">오늘의 순찰 또는 방송·시민활동을 선택하세요. (순찰 1회 체력 -35)</p>
                         <p class="text-[11px] text-slate-500 mt-1">체력이 모자라면 순찰 버튼을 누르세요. 광고를 보고 체력을 채울 수 있습니다.</p>
+                        ${state.ministerServed ? `<p class="text-[11px] text-amber-300 font-black mt-1">🎖️ 전 안전혁신 총괄본부장${state.presMinisterBonus > 0 ? ` · 다음 안전국장 선출 시 신뢰도 +${state.presMinisterBonus}%p 보유` : ''}</p>` : ''}
                         ${agingLine}
                     </div>
                     ${state.stamina <= 30 ? `<div class="bg-orange-950/70 border border-orange-500/50 text-orange-200 text-xs p-2.5 rounded-xl">⚠️ <b>피로 누적(체력 30 이하):</b> 촬영 흔들림(반려율 35%) 및 오신고 페널티 1.5배가 적용됩니다!</div>` : ''}
@@ -694,6 +735,7 @@
                     </button>
                 </div>
             `;
+            if (ministerRollPending) rollMinisterOffer();
         }
 
         // ==========================================
@@ -750,6 +792,7 @@
             if (state.stamina < 35) { showStaminaShortage(); return; }
             state.stamina -= 35;
             updateHUD();
+            armMinisterRoll();   // 🎖️ 순찰을 마친 결과 화면에서 총괄본부장 제안을 한 번 굴린다
 
             // 긴급특보는 최소 3회 순찰마다 한 번, 확률도 낮게(0.14) 띄운다
             state.patrolsSinceHist = Math.max(0, Math.floor(numOr(state.patrolsSinceHist, 0))) + 1;
@@ -1930,7 +1973,7 @@
         function electionRunTargets() {
             if (state.gameEnded) return [];
             const kind = state.election && state.election.kind;
-            if (kind === 'mpCampaign' || kind === 'presCampaign' || kind === 'presTerm') return [];
+            if (kind === 'mpCampaign' || kind === 'presCampaign' || kind === 'presTerm' || kind === 'ministerHearing' || kind === 'ministerTerm') return [];
             const mpOpen = (kind !== 'mpTerm') || mpTermCycleOpened();
             const list = [];
             if (mpOpen && canRunMpNow()) list.push(electionRunInfo('mp'));
@@ -2138,6 +2181,7 @@
                             <div class="text-sm font-black text-amber-300">🛡️ 안전국장 선출 도전 (후보 검증·시민투표 + 5년 임기)</div>
                             <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-amber-200'}">조건: Lv.15 · 명성 ${requiredPresFame.toLocaleString()} 이상 · 만 40세 이상 5년 주기(40·45·50…) ${state.mpLastTermFailed ? '(⚠️ 직전 시민대표 활동 평가 미달 패널티: 명성+1,000 & 초기 신뢰도 -3.5%)' : ''} | 체력 -85</div>
                             ${presWaitHtml}
+                            ${state.presMinisterBonus > 0 ? `<div class="text-[10px] font-bold text-amber-300">🎖️ 전 안전혁신 총괄 보너스: 안전국장 선출 도전 시 초기 신뢰도 +${state.presMinisterBonus}%p</div>` : ''}
                         </div>
                         <span class="text-xs font-black text-amber-300 whitespace-nowrap">${canPres ? '안전국장 도전 ➔' : (presAgeOk ? '조건 미달' : `만 ${nextPresAge}세 안전국장 선출 대기`)}</span>
                     </button>
@@ -2740,11 +2784,16 @@
                 }
                 flow = {
                     kind: 'presCampaign', hadFailPenalty: state.mpLastTermFailed,
-                    vote: state.mpLastTermFailed ? 40.0 : 43.5,
+                    vote: (state.mpLastTermFailed ? 40.0 : 43.5) + Math.max(0, numOr(state.presMinisterBonus, 0)),
                     step: 0, seed: newFlowSeed()
                 };
                 state.election = flow;
                 state.screen = 'election';
+                const ministerBonus = Math.max(0, numOr(state.presMinisterBonus, 0));
+                if (ministerBonus > 0) {
+                    state.presMinisterBonus = 0;
+                    addLog(`🎖️ <b>[전 안전혁신 총괄 프리미엄]</b> 총괄본부장 임기 완주 경력이 인정되어 초기 시민 신뢰도에 <b>+${ministerBonus}%p</b> 보너스가 적용되었습니다. (초기 ${flow.vote.toFixed(1)}%)`, "text-amber-300 font-bold");
+                }
                 scheduleSave();
                 updateHUD();      // 상단 도전 배너를 바로 갱신한다 (선출 유세가 시작되면 숨김)
             }
@@ -2963,6 +3012,337 @@
         }
 
         // ==========================================
+        // 6-C. 🎖️ 안전혁신본부 총괄본부장 내정 제안 (적격 심사 3문항 → 총괄본부장 임기 3회 결재)
+        //   - Lv.12 · 명성 6,000 · 빌런 도감 14종을 채우면 하루마감·순찰 완료 후 확률로 제안이 온다.
+        //   - 거절하면 패널티 없이 다음 기회를 노리고, 적격 심사에서 2문항 이상 통과하면 취임한다.
+        //   - 임기 결재 3회 중 2회 이상 적절하게 처리하면 완주 보상(명성·퇴임금·안전국장 선출 보너스)을 받는다.
+        //   - 체력 소모는 없다(순찰·하루마감 직후에도 부담 없이 참여).
+        // ==========================================
+        const MINISTER = {
+            title: '안전혁신본부 총괄본부장',
+            short: '안전혁신 총괄본부장',
+            offerChance: 0.27,       // 조건 달성 후 하루마감·순찰 완료 1회당 제안 확률
+            minLevel: 12,
+            minFame: 6000,
+            minVillains: 14,
+            hearingPass: 2,          // 3문항 중 2문항 이상
+            termPass: 2,             // 결재 3회 중 2회 이상
+            hearingFailFame: 200,
+            termFailFame: 200,
+            rewardFame: 1500,
+            rewardMoney: 1500000,
+            presBonus: 4             // 안전국장 선출 초기 시민 신뢰도 +4%p
+        };
+
+        // 지금 제안이 올 수 있는 상태인가 (선출·임기 등 다른 흐름이 진행 중이면 오지 않는다)
+        function ministerEligible() {
+            if (state.gameEnded || state.election) return false;
+            if (state.ministerServed || state.ministerDone) return false;
+            if (state.level < MINISTER.minLevel) return false;
+            if (state.fame < MINISTER.minFame) return false;
+            if (Object.keys(state.villains).length < MINISTER.minVillains) return false;
+            return true;
+        }
+
+        // 순찰·하루마감 결과 화면에서 한 번만 굴린다 (armMinisterRoll → renderIdleScreen 끝에서 소비)
+        let ministerRollPending = false;
+        function armMinisterRoll() { ministerRollPending = true; }
+        function rollMinisterOffer() {
+            ministerRollPending = false;
+            if (!ministerEligible()) return false;
+            if (Math.random() >= MINISTER.offerChance) return false;
+            openMinisterOfferModal();
+            return true;
+        }
+
+        function ministerRequirementHtml() {
+            const vCount = Object.keys(state.villains).length;
+            return `<div class="grid grid-cols-3 gap-1.5 text-center text-[10px]">
+                        <div class="bg-slate-950 border border-slate-800 rounded-lg py-1.5">
+                            <div class="text-slate-400">레벨</div>
+                            <div class="font-black text-emerald-300">Lv.${state.level} / ${MINISTER.minLevel}</div>
+                        </div>
+                        <div class="bg-slate-950 border border-slate-800 rounded-lg py-1.5">
+                            <div class="text-slate-400">명성</div>
+                            <div class="font-black text-amber-300">${state.fame.toLocaleString()}</div>
+                        </div>
+                        <div class="bg-slate-950 border border-slate-800 rounded-lg py-1.5">
+                            <div class="text-slate-400">빌런 도감</div>
+                            <div class="font-black text-purple-300">${vCount} / ${MINISTER.minVillains}종</div>
+                        </div>
+                    </div>`;
+        }
+
+        function openMinisterOfferModal() {
+            const el = document.getElementById('minister-modal');
+            if (!el) return;
+            el.innerHTML = `
+                <div class="w-full max-w-sm bg-slate-900 border-2 border-amber-500/60 rounded-2xl p-5 shadow-2xl space-y-3 text-center">
+                    <div class="text-[11px] font-black tracking-[0.18em] text-amber-300">🎖️ 긴급 인사 제안</div>
+                    <h2 class="text-base font-black text-white leading-snug">안전혁신본부 총괄본부장 내정 제안</h2>
+                    <p class="text-[11px] text-slate-300 leading-relaxed text-left bg-slate-950 border border-slate-800 rounded-xl p-3">
+                        인선 추천위원회에서 급히 연락이 왔습니다. "거리의 안전신고 실적과 법령 해설로 신뢰가 자자한 분"이라며 <b class="text-amber-300">안전혁신본부 총괄본부장</b> 자리를 제안합니다.<br>수락하면 <b>적격 심사 3문항</b>(안전정책·공익신고 법령·공직 도덕성)을 거쳐 <b>총괄본부장 임기 3회 결재</b>를 수행합니다. 체력 소모는 없습니다.<br>적격 심사에서 2문항 이상 통과하면 취임, 결재 3회 중 2회 이상을 적절히 처리하면 완주 보상(명성 +1,500 · 퇴임 포상 1,500,000원 · 안전국장 선출 초기 신뢰도 +4%p)이 지급됩니다.
+                    </p>
+                    ${ministerRequirementHtml()}
+                    ${state.hasAiGlasses ? `
+                    <div class="bg-cyan-950/60 border ${aiGlassesWorn() ? 'border-cyan-500/60' : 'border-slate-700'} p-2.5 rounded-xl text-left space-y-1.5">
+                        <div class="flex justify-between items-center">
+                            <span class="text-[11px] font-black ${aiGlassesWorn() ? 'text-cyan-200' : 'text-slate-300'}">👓 AI 안경 ${aiGlassesWorn() ? '착용 ON' : '벗음'} — 적격 심사 도덕성 검증에 반영됩니다</span>
+                            <button onclick="toggleAiGlasses('minister')" class="text-[11px] font-black px-2 py-1 rounded bg-slate-800 border border-slate-600 text-white">${aiGlassesWorn() ? '벗기' : '쓰기'}</button>
+                        </div>
+                        <div class="text-[10px] text-slate-400 leading-relaxed">착용한 채 적격 심사에 들어가면 정답 표시가 보이지만 부정행위 적발 시 내정이 즉시 철회됩니다(적발 ${AI_RISK_TEXT.election} · 명성 대폭 하락 + 안경 압수). 안경 보유 이력 자체도 도덕성 질문으로 추궁받습니다.</div>
+                    </div>` : ''}
+                    <div class="grid grid-cols-1 gap-2">
+                        <button onclick="acceptMinisterOffer()" class="btn-game bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm">🎖️ 적격 심사 수락</button>
+                        <button onclick="rejectMinisterOffer()" class="btn-game bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-black py-2.5 rounded-xl text-xs">🙅 거절하고 현장 지키기</button>
+                    </div>
+                    <p class="text-[10px] text-slate-500">거절해도 패널티는 없습니다. 다음 기회에 다시 제안될 수 있습니다.</p>
+                </div>`;
+            overlayShow(el);
+        }
+
+        function closeMinisterOfferModal() {
+            const el = document.getElementById('minister-modal');
+            if (el) overlayHide(el);
+        }
+
+        function rejectMinisterOffer() {
+            closeMinisterOfferModal();
+            addLog(`🎖️ <b>[안전혁신 총괄본부장 제안 거절]</b> "현장을 지키겠습니다" — 인사 제안을 정중히 사양했습니다. (패널티 없음 · 다음 기회에 다시 제안될 수 있음)`, "text-slate-300 font-bold");
+            renderIdleScreen(`<div class="bg-slate-900 border border-slate-700 p-3 rounded-xl text-xs text-slate-300 text-left">🎖️ 안전혁신본부 총괄본부장 제안을 거절하고 현장으로 돌아왔습니다.</div>`);
+        }
+
+        function acceptMinisterOffer() {
+            closeMinisterOfferModal();
+            startMinisterHearing();
+        }
+
+        // 적격 심사 3문항: 안전정책 · 공익신고 법령 · 공직 도덕성(안경 보유 시 전용 압박 질문)
+        function ministerHearingPool(hasGlasses) {
+            return [
+                {
+                    year: '1문항 · 안전정책',
+                    q: '[안전정책 검증] 여름 집중호우로 지하차도 침수 위험이 커졌는데, 지자체는 예산 부족을 이유로 차량 통제를 미루고 있습니다. 안전혁신 총괄본부장 취임 첫 지시는?',
+                    opts: shuffleArray([
+                        { text: '위험 징후가 확인되면 예산·절차와 무관하게 선제 통제하고, 상황실 가동과 사후 책임 범위를 문서로 남긴다', ok: true },
+                        { text: '지자체 판단을 존중한다며 통제 권한을 넘기고, 사고가 나면 지자체 책임으로 정리한다', ok: false },
+                        { text: '보도자료로 "안전 관리에 만전"만 강조하고 실제 통제는 예산 확보 뒤로 미룬다', ok: false }
+                    ])
+                },
+                {
+                    year: '2문항 · 공익신고 법령',
+                    q: '[공익신고 법령 검증] 공익신고자 보호법상 불이익조치 금지 규정을 설명하라는 질의가 나왔습니다. 신고자의 신원이 노출될 위험이 있는 현장 대응으로 옳은 것은?',
+                    opts: shuffleArray([
+                        { text: '공익신고자 보호법에 따른 비실명 대리신고·책임감면 제도를 적용하고, 보호조치 결정을 지체 없이 내린다', ok: true },
+                        { text: '내부 공유가 편하다며 신고자 실명과 소속을 담당 부서 전체에 회람한다', ok: false },
+                        { text: '신고 건수가 많으니 보호조치 심사는 임기 말에 몰아서 처리한다', ok: false }
+                    ])
+                },
+                {
+                    year: '3문항 · 공직 도덕성',
+                    q: hasGlasses ? '[공직 도덕성 검증] 심사위원들이 들고 일어났습니다. "후보자는 현장에서 AI 스마트 안경으로 정답을 표시해 받아 왔다는 제보가 있습니다. 그렇게 얻은 신뢰로 본부를 이끌겠다는 겁니까?" 어떻게 답할까요?' : '[공직 도덕성 검증] 적격 심사장에서 측근 인사의 이해충돌 의혹이 제기됩니다. 취임 후 그 인사를 어떻게 하겠습니까?',
+                    opts: shuffleArray(hasGlasses ? [
+                        { text: '안경 사용 이력을 사실대로 공개하고, 취임 후 단속·감독 직무에서는 AI 장비 사용을 전면 금지하고 외부 검증을 받겠다고 약속한다', ok: true },
+                        { text: '안경은 시력 보정용일 뿐이라며 사용 사실을 부인하고, 제보자 신원을 밝히라고 역공한다', ok: false },
+                        { text: '총괄본부장이 되면 더 좋은 장비로 바꾸겠다며 성과를 자신한다', ok: false }
+                    ] : [
+                        { text: '이해충돌방지 의무에 따라 해당 인사를 보직에서 배제하고, 인사 검증 기록을 공개한다', ok: true },
+                        { text: '능력이 검증된 사람이라며 의혹을 덮고 임용을 강행한다', ok: false },
+                        { text: '질문 시간을 줄이는 데 동의를 요청해 답변을 피한다', ok: false }
+                    ])
+                }
+            ];
+        }
+
+        function startMinisterHearing(resumeFlow) {
+            let flow;
+            if (resumeFlow) {
+                flow = resumeFlow;
+            } else {
+                // 👓 AI 안경을 쓴 채 적격 심사에 들어가면 도덕성 검증에서 적발될 수 있다
+                if (aiGlassesRisk('election') === 'caught') {
+                    const loss = aiGlassesConfiscate(AI_CAUGHT_FAME.election);
+                    state.fame = Math.max(0, state.fame - MINISTER.hearingFailFame);
+                    addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 적격 심사 도덕성 검증에서 스마트 안경이 포착되어 내정이 철회되었습니다! (명성 -${loss + MINISTER.hearingFailFame}, 안경 압수)`, "text-rose-400 font-bold");
+                    renderIdleScreen(aiCaughtScreen('election', loss) + `
+                        <div class="bg-rose-950/80 border border-rose-500/60 p-3 rounded-xl text-left text-xs text-rose-100">
+                            🎖️ <b>안전혁신 총괄본부장 내정 철회</b> — 안경 적발로 적격 심사가 중단되었습니다. (추가 명성 -${MINISTER.hearingFailFame})
+                        </div>`);
+                    return;
+                }
+                flow = { kind: 'ministerHearing', step: 0, score: 0, vote: 0, seed: newFlowSeed() };
+                state.election = flow;
+                state.screen = 'election';
+                addLog(`🎖️ <b>[안전혁신본부 총괄본부장 적격 심사 시작]</b> 안전정책·공익신고 법령·공직 도덕성 3문항 — 2문항 이상 통과해야 취임합니다.`, "text-amber-300 font-bold");
+                scheduleSave();
+            }
+            const questions = withFlowSeed(flow.seed, () => ministerHearingPool(state.hasAiGlasses === true));
+            let step = flow.step;
+            let score = flow.score;
+
+            function renderHearingStep() {
+                const cur = questions[step];
+                document.getElementById('game-stage').innerHTML = `
+                    <div class="w-full max-w-md space-y-3 text-center">
+                        <div class="flex justify-between items-center bg-amber-950/90 border border-amber-500/50 px-3 py-1.5 rounded-full text-xs">
+                            <span class="font-black text-amber-300">🎖️ 안전혁신 총괄본부장 적격 심사 (${step + 1}/3)</span>
+                            <span class="font-black ${score >= MINISTER.hearingPass ? 'text-emerald-300' : 'text-sky-300'}">통과 ${score} / 필요 ${MINISTER.hearingPass}</span>
+                        </div>
+                        ${aiGlassesBanner()}
+                        <div class="text-xs font-black text-amber-200">${cur.year}</div>
+                        <p class="text-xs sm:text-sm font-bold text-white bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">${cur.q}</p>
+                        <div class="space-y-2">
+                            ${cur.opts.map(o => `<button onclick="answerMinisterHearing(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-amber-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
+                        </div>
+                        <p class="text-[10px] text-slate-500">체력 소모 없음 · 진행 상황은 자동 저장되어 이어서 할 수 있습니다.</p>
+                    </div>`;
+            }
+
+            window.answerMinisterHearing = (ok) => {
+                if (ok) score++;
+                step++;
+                if (step < questions.length) {
+                    flow.step = step;
+                    flow.score = score;
+                    state.election = flow;
+                    scheduleSave();
+                    renderHearingStep();
+                } else {
+                    finishMinisterHearing(score);
+                }
+            };
+
+            function finishMinisterHearing(sc) {
+                clearFlow();
+                if (sc >= MINISTER.hearingPass) {
+                    state.ministerServed = true;
+                    addLog(`🎖️ <b>[적격 심사 통과 · 안전혁신본부 총괄본부장 취임!]</b> 3문항 중 ${sc}문항 통과로 추천안이 가결되었습니다. 이제 임기 결재 3회를 수행합니다.`, "text-amber-300 font-bold");
+                    startMinisterTerm();
+                } else {
+                    state.fame = Math.max(0, state.fame - MINISTER.hearingFailFame);
+                    addLog(`📉 <b>[적격 심사 낙마 (${sc}/3)]</b> 도덕성·정책 검증을 넘지 못해 내정이 철회되었습니다. (명성 -${MINISTER.hearingFailFame})`, "text-rose-400 font-bold");
+                    renderIdleScreen(`
+                        <div class="bg-rose-950/80 border border-rose-500/60 p-4 rounded-xl text-left text-xs space-y-1.5">
+                            <div class="font-black text-rose-300 text-sm">🎖️ 안전혁신 총괄본부장 적격 심사 낙마 (${sc}/3 통과)</div>
+                            <div class="text-rose-100">2문항 이상 통과가 필요했지만 기준에 미달했습니다. 명성 -${MINISTER.hearingFailFame}을 잃고 현장으로 돌아갑니다. (다음 기회에 다시 제안될 수 있음)</div>
+                        </div>`);
+                }
+            }
+
+            renderHearingStep();
+        }
+
+        // 임기 3회 결재 — 체력 소모 없음, 2회 이상 적절하면 완주
+        function ministerTermIssues() {
+            return [
+                {
+                    year: '결재 1 · 공익신고 포상금 확대',
+                    q: '[결재 1] 공익신고 포상금을 2배로 올리자는 안과 재정 부담을 이유로 현행 유지하자는 안이 맞섭니다. 일부 업자의 함정 신고도 문제가 됩니다. 안전혁신 총괄본부장 결재는?',
+                    opts: shuffleArray([
+                        { text: '위법 유도·중복 신고는 지급 제외하고, 선량한 신고자의 포상금은 상향하되 재원은 징수 실적과 연동해 마련한다', ok: true },
+                        { text: '재정 부담을 줄이려고 포상금 제도를 전면 폐지한다', ok: false },
+                        { text: '지급 심사 없이 신고 건수만 세어 전액 즉시 지급한다', ok: false }
+                    ])
+                },
+                {
+                    year: '결재 2 · 상습 무단투기 단속 강화',
+                    q: '[결재 2] 상습 무단투기 지역에 CCTV와 이동식 단속을 늘리자는 요구가 나왔습니다. 주민들은 사생활 침해를 걱정합니다. 안전혁신 총괄본부장 결재는?',
+                    opts: shuffleArray([
+                        { text: '설치 위치와 촬영 범위를 공개하고 최소 수집·보관 기간 단축을 조건으로 투기 상습 구역에만 집중 배치한다', ok: true },
+                        { text: '효과를 위해 주거지 골목까지 사전 고지 없이 촬영하고 영상을 무기한 보관한다', ok: false },
+                        { text: '민원이 두려워 단속을 미루고 계도 현수막만 붙인다', ok: false }
+                    ])
+                },
+                {
+                    year: '결재 3 · 지자체 안전신고 앱 통합 개편',
+                    q: '[결재 3] 지자체마다 다른 안전신고 앱을 하나로 통합하자는 개편안이 올라왔습니다. 예산과 기존 시스템 이해관계가 얽혀 있습니다. 안전혁신 총괄본부장 결재는?',
+                    opts: shuffleArray([
+                        { text: '표준 신고 양식과 연계 규격을 먼저 정하고, 기존 앱은 순차 전환·병행 운영으로 시민 불편을 줄인다', ok: true },
+                        { text: '기존 앱을 전면 중단한 뒤 새 앱을 한 번에 배포해 신고 접수 공백을 만든다', ok: false },
+                        { text: '통합을 포기하고 지자체별 예산만 나눠 주는 것으로 마무리한다', ok: false }
+                    ])
+                }
+            ];
+        }
+
+        function startMinisterTerm(resumeFlow) {
+            const flow = resumeFlow || { kind: 'ministerTerm', step: 0, score: 0, vote: 0, seed: newFlowSeed() };
+            if (!resumeFlow) { state.election = flow; state.screen = 'election'; scheduleSave(); }
+            // 👓 AI 안경을 쓴 채 임기 결재를 하면 적발 리스크 (임기는 계속되지만 명성 타격 + 안경 압수)
+            let termCaughtLoss = 0;
+            if (!resumeFlow && aiGlassesRisk('term') === 'caught') {
+                termCaughtLoss = aiGlassesConfiscate(AI_CAUGHT_FAME.term);
+                addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 임기 결재 중 스마트 안경이 포착되었습니다! (명성 -${termCaughtLoss}, 안경 압수 · 임기는 계속)`, "text-rose-400 font-bold");
+            }
+            const issues = withFlowSeed(flow.seed, ministerTermIssues);
+            let step = flow.step;
+            let score = flow.score;
+
+            function renderMinisterStep() {
+                const cur = issues[step];
+                document.getElementById('game-stage').innerHTML = `
+                    <div class="w-full max-w-md space-y-3 text-center">
+                        <div class="flex justify-between items-center bg-amber-950/90 border border-amber-500/50 px-3 py-1.5 rounded-full text-xs">
+                            <span class="font-black text-amber-300">🎖️ 안전혁신본부 총괄본부장 (결재 ${step + 1}/3)</span>
+                            <span class="font-black ${score >= MINISTER.termPass ? 'text-emerald-300' : 'text-amber-300'}">적절한 결재 ${score} / 완주 기준 ${MINISTER.termPass}</span>
+                        </div>
+                        ${termCaughtLoss > 0 ? `<div class="bg-rose-950/80 border border-rose-500/60 text-rose-200 text-[11px] font-bold p-2 rounded-lg text-left">👓🚨 임기 중 AI 안경 적발 — 명성 -${termCaughtLoss} · 안경 압수 (이후 정답 표시 없음)</div>` : ''}
+                        ${aiGlassesBanner()}
+                        <div class="text-xs font-black text-amber-200">${cur.year}</div>
+                        <p class="text-xs sm:text-sm font-bold text-white bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">${cur.q}</p>
+                        <div class="space-y-2">
+                            ${cur.opts.map(o => `<button onclick="answerMinister(${o.ok})" class="btn-game w-full bg-slate-800 hover:bg-amber-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white${aiRing(o.ok)}">${o.text}${aiTag(o.ok)}</button>`).join('')}
+                        </div>
+                        <p class="text-[10px] text-slate-500">체력 소모 없음 · 결재 3회 중 ${MINISTER.termPass}회 이상 적절해야 임기 완주</p>
+                    </div>`;
+            }
+
+            window.answerMinister = (ok) => {
+                if (ok) score++;
+                step++;
+                if (step < issues.length) {
+                    flow.step = step;
+                    flow.score = score;
+                    state.election = flow;
+                    scheduleSave();
+                    renderMinisterStep();
+                } else {
+                    finishMinisterTerm(score);
+                }
+            };
+
+            function finishMinisterTerm(sc) {
+                clearFlow();
+                if (sc >= MINISTER.termPass) {
+                    state.ministerDone = true;
+                    state.ministerServed = true;
+                    state.fame += MINISTER.rewardFame;
+                    state.money += MINISTER.rewardMoney;
+                    state.presMinisterBonus = Math.max(numOr(state.presMinisterBonus, 0), MINISTER.presBonus);
+                    addLog(`🎖️ <b>[안전혁신본부 총괄본부장 임기 완주!]</b> 결재 ${sc}/3으로 기관 현안를 마무리했습니다. 퇴임 특별 포상 +${MINISTER.rewardMoney.toLocaleString()}원, 명성 +${MINISTER.rewardFame}, 다음 안전국장 선출 초기 시민 신뢰도 +${MINISTER.presBonus}%p!`, "text-amber-300 font-bold");
+                    renderIdleScreen(`
+                        <div class="bg-amber-950/80 border border-amber-500/60 p-4 rounded-xl text-left text-xs space-y-1.5">
+                            <div class="font-black text-amber-300 text-sm">🎖️ 안전혁신본부 총괄본부장 임기 완주! (결재 ${sc}/3)</div>
+                            <div class="text-white">퇴임 특별 포상: +${MINISTER.rewardMoney.toLocaleString()}원 / 명성 +${MINISTER.rewardFame}</div>
+                            <div class="text-slate-200">명예 직함: <b class="text-amber-300">🎖️ 전 안전혁신 총괄</b> · 다음 안전국장 선출에 도전하면 초기 시민 신뢰도 <b>+${MINISTER.presBonus}%p</b> 보너스가 적용됩니다.</div>
+                            <div class="text-slate-400">현재: <b>${getRankTitle()}</b> (만 ${getCurrentAge()}세)</div>
+                        </div>`);
+                } else {
+                    state.ministerServed = true;
+                    state.fame = Math.max(0, state.fame - MINISTER.termFailFame);
+                    addLog(`📉 <b>[안전혁신 총괄본부장 임기 평가 미달 (${sc}/3)]</b> 결재 처리가 미흡해 조기 경질되었습니다. 퇴임 포상 없음 · 명성 -${MINISTER.termFailFame}`, "text-rose-400 font-bold");
+                    renderIdleScreen(`
+                        <div class="bg-rose-950/80 border border-rose-500/60 p-4 rounded-xl text-left text-xs space-y-1.5">
+                            <div class="font-black text-rose-300 text-sm">📉 안전혁신 총괄본부장 조기 경질 (결재 ${sc}/3)</div>
+                            <div class="text-rose-100">적절한 결재가 ${MINISTER.termPass}회에 미달해 임기를 마치지 못했습니다. 퇴임 포상은 없고 명성 -${MINISTER.termFailFame}. 남은 직함은 <b>🎖️ 전 안전혁신 총괄</b>입니다.</div>
+                        </div>`);
+                }
+            }
+
+            renderMinisterStep();
+        }
+
+        // ==========================================
         // 7. 하루 마감 (생활비 정산 + 휴식 — 질문 없이 바로 진행)
         // ==========================================
         function nextDay() {
@@ -3005,6 +3385,7 @@
             if (income > 0) {
                 addLog(`💼 <b>[사업 배당 입금]</b> 운영 중인 사업 ${bizOwnedCount()}곳에서 하루 배당 +${income.toLocaleString()}원이 들어왔습니다.`, "text-emerald-300 font-bold");
             }
+            armMinisterRoll();   // 🎖️ 하루를 마감한 대기 화면에서 총괄본부장 제안을 한 번 굴린다
             saveGame();
             renderIdleScreen(`
                 <div class="bg-sky-950/70 border border-sky-500/50 p-3.5 rounded-xl text-left text-xs space-y-1">
@@ -3129,6 +3510,32 @@
                     <text x="200" y="160" text-anchor="middle" font-size="11" fill="#a5b4fc" font-weight="bold">시민대표 활동 거목</text>
                 </svg>`;
             }
+            if (type === 'age80_minister') {
+                return `
+                <svg viewBox="0 0 400 170" class="w-full h-36 sm:h-44 rounded-xl border border-amber-400/50 bg-gradient-to-b from-amber-950 via-slate-900 to-slate-950">
+                    <path d="M200 18 L216 58 L200 96 L184 58 Z" fill="#fbbf24" opacity="0.9"/>
+                    <circle cx="200" cy="104" r="30" fill="#f59e0b" opacity="0.22"/>
+                    <circle cx="200" cy="104" r="19" fill="none" stroke="#fbbf24" stroke-width="3"/>
+                    <text x="200" y="111" text-anchor="middle" font-size="16" fill="#fde68a" font-weight="bold">★</text>
+                    <rect x="88" y="122" width="224" height="3" rx="1.5" fill="#fbbf24" opacity="0.45"/>
+                    <text x="200" y="143" text-anchor="middle" font-size="11" fill="#fde68a" font-weight="bold">전 안전혁신 총괄 · 명예 은퇴</text>
+                    <text x="200" y="160" text-anchor="middle" font-size="10" fill="#fcd34d">공공 안전의 마지막 자리까지 지킨 원로</text>
+                </svg>`;
+            }
+            if (type === 'age80_mp') {
+                return `
+                <svg viewBox="0 0 400 170" class="w-full h-36 sm:h-44 rounded-xl border border-indigo-400/50 bg-gradient-to-b from-indigo-950 via-slate-900 to-slate-950">
+                    <rect x="118" y="34" width="164" height="66" rx="6" fill="#0f172a" stroke="#818cf8" stroke-width="2"/>
+                    <rect x="130" y="46" width="140" height="7" rx="3.5" fill="#818cf8" opacity="0.55"/>
+                    <g fill="#a5b4fc" opacity="0.75">
+                        <rect x="134" y="62" width="34" height="7"/><rect x="183" y="62" width="34" height="7"/><rect x="232" y="62" width="34" height="7"/>
+                        <rect x="134" y="78" width="34" height="7"/><rect x="183" y="78" width="34" height="7"/><rect x="232" y="78" width="34" height="7"/>
+                    </g>
+                    <circle cx="200" cy="112" r="10" fill="#c7d2fe"/>
+                    <rect x="188" y="122" width="24" height="18" rx="4" fill="#4338ca"/>
+                    <text x="200" y="156" text-anchor="middle" font-size="11" fill="#c7d2fe" font-weight="bold">시민총회 원로 대표 · 명예 은퇴</text>
+                </svg>`;
+            }
             if (type === 'age80') {
                 return `
                 <svg viewBox="0 0 400 170" class="w-full h-36 sm:h-44 rounded-xl border border-amber-400/40 bg-gradient-to-b from-orange-950 via-amber-950 to-slate-950">
@@ -3218,10 +3625,26 @@
                     title: `시민 신뢰도 붕괴(${finalVal}%) 중도 사퇴`,
                     desc: "초심을 잃은 운영으로 시민 신뢰도가 해임선(30%) 미만으로 추락했습니다. 성난 시민들의 항의 앞에 안전국장 5년 임기를 채우지 못하고 중도 사퇴합니다."
                 },
+                age80_minister: {
+                    badge: "🎖️ HONOR RETIREMENT",
+                    title: "🎖️ 전 안전혁신 총괄본부장의 명예 은퇴",
+                    desc: `거리의 신고 활동가에서 출발해 적격 심사를 통과하고 안전혁신본부 총괄본부장까지 지냈습니다. 임기 동안 공익신고 포상 제도와 안전 단속 체계를 손봤고, 퇴임 뒤에도 골목의 안전을 지키는 일을 놓지 않았습니다. 만 ${age}세 — '전 안전혁신 총괄'로 불리는 마지막 자리까지 명예롭게 마쳤습니다.`
+                },
+                age80_mp: {
+                    badge: "🏛️ ELDER STATESMAN",
+                    title: `🏛️ 전 ${state.mpTerms}기 명예 시민대표 원로 은퇴`,
+                    desc: `시민총회에서 ${state.mpTerms}기를 지내며 공익신고 조례와 안전 예산을 다뤘습니다. 원로 대표로서 후배들에게 '기초질서가 도시 신뢰의 시작'이라는 말을 남기고, 만 ${age}세에 명예롭게 은퇴합니다.`
+                },
                 bad_bankrupt: {
                     badge: "🏚️ BAD ENDING 4",
-                    title: "생활비 3일 연속 연체 · 원룸 강제퇴거 파산",
-                    desc: "치솟는 월세와 생활비를 감당하지 못하고 3일 연속 연체 끝에 원룸에서 쫓겨났습니다. 정의 구현도 우선 내 한 몸 건사해야 가능하다는 뼈아픈 교훈을 남겼습니다."
+                    title: `생활비 3일 연속 연체 · ${getRankTitle()}에서 원룸 강제퇴거`,
+                    desc: `${state.ministerServed
+                        ? `안전혁신본부 총괄본부장까지 지냈지만, 퇴임 뒤 연금도 없이 수입이 끊긴 채 생활비를 감당하지 못했습니다. `
+                        : state.mpTerms > 0
+                            ? `명예 시민대표 ${state.mpTerms}선까지 지냈지만, 동네 사무국 유지비와 생활비를 감당하지 못했습니다. `
+                            : (state.broadcastDone && (state.broadcastDone.tv > 0 || state.broadcastDone.lecture > 0 || state.broadcastDone.youtube > 0))
+                                ? `방송과 강연으로 이름을 날렸지만, 출연이 끊기자 수입도 함께 끊겼습니다. `
+                                : `치솟는 월세와 생활비를 감당하지 못했습니다. `}3일 연속 연체 끝에 원룸에서 쫓겨났습니다. 마지막 직위는 '${getRankTitle()}' — 정의 구현도 우선 내 한 몸 건사해야 가능하다는 뼈아픈 교훈을 남겼습니다.`
                 }
             };
 
@@ -3237,6 +3660,11 @@
                         <div><div class="text-slate-400 text-[10px]">최종 명성</div><div class="font-black text-amber-300">${state.fame.toLocaleString()}</div></div>
                         <div><div class="text-slate-400 text-[10px]">빌런 도감</div><div class="font-black text-purple-300">${Object.keys(state.villains).length}/${VILLAIN_MASTER.length}종</div></div>
                     </div>
+                    ${(type === 'bad_bankrupt' || type === 'age80_minister' || type === 'age80_mp') ? `<div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-left space-y-1">
+                        <div class="text-[10px] text-slate-400">마지막 직위 · 활동 이력</div>
+                        <div class="text-xs font-black text-amber-200">${getRankTitle()}</div>
+                        <div class="text-[11px] text-slate-300 leading-relaxed">${lastCareerSummary()}</div>
+                    </div>` : ''}
                     <button onclick="startNewGame()" class="btn-game w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg">🔄 새 게임 시작하기</button>
                 </div>
             `;
@@ -3274,7 +3702,9 @@
             const stageCount = FLOW_STAGES[kind];
             if (!stageCount) return null;
             const seed = numOr(raw.seed, -1);
-            const vote = numOr(raw.vote, -1);
+            // 총괄본부장 흐름은 득표율이 없다(vote 0으로 저장) — 나머지는 기존 규칙 그대로
+            const isMinisterFlow = (kind === 'ministerHearing' || kind === 'ministerTerm');
+            const vote = isMinisterFlow ? 0 : numOr(raw.vote, -1);
             if (seed < 1 || vote < 0) return null;
             const step = Math.floor(numOr(raw.step, -1));
             if (step < 0 || step >= stageCount) return null;
@@ -3292,7 +3722,7 @@
             if (kind === 'mpCampaign' || kind === 'presCampaign') {
                 flow.hadFailPenalty = raw.hadFailPenalty === true;
             }
-            if (kind === 'mpTerm') {
+            if (kind === 'mpTerm' || kind === 'ministerTerm' || kind === 'ministerHearing') {
                 const score = Math.floor(numOr(raw.score, -1));
                 if (score < 0 || score > stageCount) return null;
                 flow.score = Math.min(score, step);
@@ -3332,6 +3762,9 @@
                 reportsSuccess: Math.max(0, Math.floor(numOr(raw.reportsSuccess, 0))),
                 mpTerms: Math.max(0, Math.min(9, Math.floor(numOr(raw.mpTerms, 0)))),
                 mpLastTermFailed: raw.mpLastTermFailed === true,
+                ministerServed: raw.ministerServed === true,
+                ministerDone: raw.ministerDone === true,
+                presMinisterBonus: Math.max(0, Math.min(20, Math.round(numOr(raw.presMinisterBonus, 0)))),
                 gameEnded: raw.gameEnded === true,
                 endingType: typeof raw.endingType === 'string' ? raw.endingType : null,
                 endingVal: numOr(raw.endingVal, 0),
@@ -3371,6 +3804,7 @@
                 s.broadcastDone[k] = Math.max(0, Math.min(999, done));
             });
             syncAging(s);      // 저장 당시 나이까지의 노화를 따라잡는다
+            if (s.ministerDone) s.ministerServed = true;
             s.election = normalizeElectionFlow(raw.election);
             s.screen = s.election ? 'election' : null;
             return s;
@@ -3588,6 +4022,8 @@
                 if (e.kind === 'mpTerm') return '🏛️ ' + e.term + '선 임기 ' + at + '년 차 진행 중';
                 if (e.kind === 'presCampaign') return '👑 선출 유세 ' + at + '단계 진행 중';
                 if (e.kind === 'presTerm') return '👑 임기 ' + at + '년 차 진행 중';
+                if (e.kind === 'ministerHearing') return '🎖️ ' + MINISTER.short + ' 적격 심사 ' + at + '문항 진행 중';
+                if (e.kind === 'ministerTerm') return '🎖️ ' + MINISTER.short + ' 임기 결재 ' + at + '회차 진행 중';
             }
             return state.mpTerms > 0 ? '선출 ' + state.mpTerms + '선 진행 중' : '선출 전';
         }
@@ -3600,6 +4036,8 @@
                 if (flow && flow.kind === 'mpTerm') { startMpTerm(flow.term, flow.vote, flow); return true; }
                 if (flow && flow.kind === 'presCampaign') { startPresidentialElection(flow); return true; }
                 if (flow && flow.kind === 'presTerm') { startPresidentialTerm(flow.vote, flow); return true; }
+                if (flow && flow.kind === 'ministerHearing') { startMinisterHearing(flow); return true; }
+                if (flow && flow.kind === 'ministerTerm') { startMinisterTerm(flow); return true; }
             } catch (e) {
                 state.election = null;
                 state.screen = null;
@@ -3615,6 +4053,8 @@
             overlayHide(document.getElementById('reset-modal'));
             pendingSave = null;
             clearSavedGame();
+            ministerRollPending = false;
+            closeMinisterOfferModal();
             state = defaultState();
             lastLoggedRankTitle = null;
             const logBox = document.getElementById('log-box');

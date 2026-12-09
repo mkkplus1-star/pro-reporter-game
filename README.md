@@ -233,7 +233,7 @@ Lv.12 · 명성 **6,500** · 빌런 도감 14종을 채우면 **하루마감·�
 - 만 80세 우선순위: 전 장관 > 전 국회의원 > **재단(3단계)** > 민간 치안 그룹 > 시사 앵커 > 골목 파수꾼. 공직·사업과 겸직이면 은퇴 엔딩에 재단 직함도 함께 표기됩니다.
 - 시뮬(`work/pro-reporter/sim_civic.py`, 정답률 95% · 시드 10회): 광고 2회 **DAY 63.9(만 63.3세) 10/10**, 광고 4회 **DAY 29.4(만 45.9세) 10/10**, 광고 0회는 자금 병목으로 80세 은퇴(0/10).
 
-- 검증: `work/pro-reporter/broadcast_joint_test.py`·`civic_biz_event_test.py`(웹·토스 src/dist), 기존 `logic`·`difficulty`·`minister`·`ai_glasses`·`midterm_election`·`fame_bonus`·`invest`·`toss save/business/logic` 테스트 전부 통과.
+- 검증: `work/pro-reporter/broadcast_joint_test.py`·`civic_biz_event_test.py`(웹·토스 src/dist), 기존 `logic`·`difficulty`·`minister`·`ai_glasses`·`midterm_election`·`fame_bonus`·`invest`·`toss save/business/logic` 테스트 전부 통과. 라이브(GitHub Pages)에서 방송 도감 8/11/14·재단 카드·시민 연대 활동 동작 확인.
 
 ### 👹 빌런 도감 18종 (2026-12-09)
 

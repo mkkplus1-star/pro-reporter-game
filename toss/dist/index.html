@@ -3319,11 +3319,11 @@
                     state.fame += MINISTER.rewardFame;
                     state.money += MINISTER.rewardMoney;
                     state.presMinisterBonus = Math.max(numOr(state.presMinisterBonus, 0), MINISTER.presBonus);
-                    addLog(`🎖️ <b>[안전혁신본부 총괄본부장 임기 완주!]</b> 결재 ${sc}/3으로 기관 현안를 마무리했습니다. 퇴임 특별 포상 +${MINISTER.rewardMoney.toLocaleString()}원, 명성 +${MINISTER.rewardFame}, 다음 안전국장 선출 초기 시민 신뢰도 +${MINISTER.presBonus}%p!`, "text-amber-300 font-bold");
+                    addLog(`🎖️ <b>[안전혁신본부 총괄본부장 임기 완주!]</b> 결재 ${sc}/3으로 기관 현안을 마무리했습니다. 퇴임 특별 포상 +${MINISTER.rewardMoney.toLocaleString()}원, 명성 +${MINISTER.rewardFame.toLocaleString()}, 다음 안전국장 선출 초기 시민 신뢰도 +${MINISTER.presBonus}%p!`, "text-amber-300 font-bold");
                     renderIdleScreen(`
                         <div class="bg-amber-950/80 border border-amber-500/60 p-4 rounded-xl text-left text-xs space-y-1.5">
                             <div class="font-black text-amber-300 text-sm">🎖️ 안전혁신본부 총괄본부장 임기 완주! (결재 ${sc}/3)</div>
-                            <div class="text-white">퇴임 특별 포상: +${MINISTER.rewardMoney.toLocaleString()}원 / 명성 +${MINISTER.rewardFame}</div>
+                            <div class="text-white">퇴임 특별 포상: +${MINISTER.rewardMoney.toLocaleString()}원 / 명성 +${MINISTER.rewardFame.toLocaleString()}</div>
                             <div class="text-slate-200">명예 직함: <b class="text-amber-300">🎖️ 전 안전혁신 총괄</b> · 다음 안전국장 선출에 도전하면 초기 시민 신뢰도 <b>+${MINISTER.presBonus}%p</b> 보너스가 적용됩니다.</div>
                             <div class="text-slate-400">현재: <b>${getRankTitle()}</b> (만 ${getCurrentAge()}세)</div>
                         </div>`);

@@ -295,6 +295,11 @@
                 bizTechLevel: 0,       // 🏢 AI 채증·보안 테크 사업 단계 (0~3)
                 bizMediaLevel: 0,      // 📺 미디어 제국 사업 단계 (0~2)
                 bizDetectiveLevel: 0,  // 🕵️ 탐정·법률 컨설팅 사업 단계 (0~2)
+                civicLevel: 0,         // 🏛️ 시민·공익 노선(상담소→지원센터→재단) 단계 (0~3)
+                lawsuitWins: 0,        // ⚖️ 공익소송 승소 누적
+                donations: 0,          // 🤝 공익재단 기부 누적
+                civicActivism: 0,      // 📣 시민 연대 활동 누적
+                bizEvent: null,        // 💼 진행 중인 사업 돌발 이벤트 ({ id, day })
                 election: null,     // 진행 중인 선출·임기 흐름 (없으면 null)
                 screen: null        // 마지막으로 보던 화면 (진행 중 흐름이 있으면 'election')
             };
@@ -559,7 +564,11 @@
             if (b.lecture > 0) parts.push('🎓 공익신고 일타강사');
             if (b.youtube > 0) parts.push('📺 블박 제보 유튜버');
             if (state.reportsSuccess > 0) parts.push(`📱 공익신고 ${state.reportsSuccess}건 수용`);
-            if (bizOwnedCount() > 0) parts.push(`🏢 사업 ${bizOwnedCount()}곳 운영`);
+            const bizTitles = bizCareerTitles();
+            if (bizTitles.length) parts.push(`🏢 ${bizTitles.join(' · ')}`);
+            else if (bizOwnedCount() > 0) parts.push(`🏢 사업 ${bizOwnedCount()}곳 운영`);
+            const civicTitles = civicCareerTitles();
+            if (civicTitles.length) parts.push(`🏛️ ${civicTitles[civicTitles.length - 1]}`);
             return parts.length ? parts.join(' · ') : '공익신고 활동 기록 없음';
         }
 
@@ -697,6 +706,8 @@
                     triggerEnding('age80_minister');
                 } else if (state.mpTerms >= 1) {
                     triggerEnding('age80_mp');
+                } else if (state.civicLevel >= 3) {
+                    triggerEnding('civic_foundation', state.money);
                 } else if (state.money >= 5000000 && state.fame >= 3000) {
                     triggerEnding('hero_corp');
                 } else if (state.fame >= 2500 && vCount >= 10) {
@@ -1613,6 +1624,7 @@
                 if (kind === 'donate' && state.money >= 300000) {
                     state.money -= 300000;
                     state.fame += 110;
+                    state.donations = Math.max(0, Math.floor(numOr(state.donations, 0))) + 1;   // 🏛️ 재단 노선 누적
                     const exp = gainExp(65);
                     addLog(`🤝 <b>[공익재단 기부!]</b> 300,000원 기부로 사회의 귀감이 되었습니다! (명성 +110, EXP +${exp})`, "text-emerald-300 font-bold");
                 } else if (kind === 'docu' && state.money >= 600000) {
@@ -1636,6 +1648,7 @@
                         const award = LAWSUIT_AWARD;
                         state.money += recovered + award;
                         state.fame += 600;
+                        state.lawsuitWins = Math.max(0, Math.floor(numOr(state.lawsuitWins, 0))) + 1;   // 🏛️ 재단 노선 누적
                         const exp = gainExp(state.maxExp);
                         addLog(`⚖️ <b>[공익소송 대승!]</b> 거대 카르텔 패소 판결! 소송 비용 ${recovered.toLocaleString()}원 회수 + 승소 배상금 ${award.toLocaleString()}원 & 명성 +600, 즉시 레벨업(+${exp} EXP)! (체력 -${stamCost})`, "text-amber-300 font-bold");
                         summary = `
@@ -1688,11 +1701,67 @@
                         { text: "외관상 구급차 도색과 경광등이 장착되어 있으면 목적과 무관하게 모든 특례가 인정된다", ok: false },
                         { text: "민간 구급차는 공공기관 차량이 아니므로 응급환자를 태운 상태에서도 신호위반이 금지된다", ok: false }
                     ])
+                },
+                {
+                    q: "[블박 제보 채널] 어린이보호구역 제한속도 기준으로 옳은 것은?",
+                    opts: shuffleArray([
+                        { text: "원칙적으로 시속 30km 이내이고, 도로 여건상 필요하면 시속 20km 이내로 정할 수 있다", ok: true },
+                        { text: "모든 어린이보호구역은 시속 40km까지 허용되며 등교 시간대에만 30km로 낮춘다", ok: false },
+                        { text: "제한속도는 학교 정문 앞 100m 구간에만 적용되고 주변 골목길은 적용 대상이 아니다", ok: false }
+                    ])
+                },
+                {
+                    q: "[블박 제보 채널] 전동킥보드(개인형 이동장치) 운전 자격과 탑승 기준으로 옳은 것은?",
+                    opts: shuffleArray([
+                        { text: "원동기장치자전거 면허 이상이 있어야 하고 만 16세 미만은 운전할 수 없으며 2인 이상 탑승도 금지된다", ok: true },
+                        { text: "자전거 운전 능력만 있으면 면허 없이 누구나 탈 수 있고 만 13세부터 허용된다", ok: false },
+                        { text: "헬멧 착용은 권고 사항일 뿐 단속 대상이 아니며 2인 탑승도 단속하지 않는다", ok: false }
+                    ])
+                },
+                {
+                    q: "[블박 제보 채널] 횡단보도 앞에서 보행자가 건너기 시작했을 때 운전자의 의무는?",
+                    opts: shuffleArray([
+                        { text: "보행자가 횡단보도를 통행하거나 통행하려 할 때는 횡단보도 앞에서 일시정지해야 한다", ok: true },
+                        { text: "보행자가 손을 들었을 때만 일시정지하고, 그렇지 않으면 서행하며 통과하면 된다", ok: false },
+                        { text: "신호가 녹색이면 보행자가 건너는 중이어도 차량이 먼저 통과하는 것이 원칙이다", ok: false }
+                    ])
+                },
+                {
+                    q: "[블박 제보 채널] 자동차 안전띠 착용 의무에 대한 설명으로 맞는 것은?",
+                    opts: shuffleArray([
+                        { text: "운전자와 모든 좌석 동승자에게 착용 의무가 있고, 운전자는 동승자가 착용하도록 해야 한다", ok: true },
+                        { text: "안전띠 의무는 앞좌석에만 적용되고 뒷좌석은 권고 사항이다", ok: false },
+                        { text: "고속도로와 자동차전용도로에서만 단속하고 일반도로는 단속하지 않는다", ok: false }
+                    ])
+                },
+                {
+                    q: "[블박 제보 채널] 긴급자동차가 접근할 때 다른 차량의 올바른 조치는?",
+                    opts: shuffleArray([
+                        { text: "교차로나 도로에서 일시정지 또는 서행하며 긴급자동차의 진로를 양보하고, 교차로 한복판에서는 피해 양보한다", ok: true },
+                        { text: "속도를 높여 긴급자동차보다 먼저 교차로를 통과하는 것이 오히려 방해가 되지 않는다", ok: false },
+                        { text: "긴급자동차가 경광등만 켜고 사이렌을 울리지 않으면 양보 의무가 발생하지 않는다", ok: false }
+                    ])
+                },
+                {
+                    q: "[블박 제보 채널] 소방용수시설 주변 주차 기준으로 옳은 것은?",
+                    opts: shuffleArray([
+                        { text: "소방용수시설 또는 소방활동에 필요한 장소로부터 5미터 이내는 주차가 금지된다", ok: true },
+                        { text: "소방서 정문 앞 10미터 이내만 주차 금지 대상이고 소화전 주변은 단속 대상이 아니다", ok: false },
+                        { text: "소방용수시설 주변은 주차 금지 대상이 아니며 소방차가 오면 비켜 주면 된다", ok: false }
+                    ])
+                },
+                {
+                    q: "[블박 제보 채널] 도로교통법상 정차와 주차의 구분으로 옳은 것은?",
+                    opts: shuffleArray([
+                        { text: "정차는 운전자가 5분을 초과하지 않고 차를 정지시키는 것이고, 주차는 정차를 포함한다", ok: true },
+                        { text: "정차와 주차는 같은 뜻이라 어느 쪽으로 신고해도 처분 결과가 달라지지 않는다", ok: false },
+                        { text: "5분을 초과해 정지하면 정차이고, 5분 이내면 주차로 분류한다", ok: false }
+                    ])
                 }
             ],
             lecture: [
                 {
-                    q: "[일타강사 특강] 공익신고자 보호법상 신분 노출을 막기 위한 '비실명 대리신고' 절차는?",
+                    q: "[일타강사 특강] 공익신고자 보호법상 신분 노출을 막기 위한 비실명 대리신고 절차는?",
                     opts: shuffleArray([
                         { text: "신고자가 변호사를 선임해 변호사 이름으로 국민권익위원회에 대리신고하여 인적사항을 비공개한다", ok: true },
                         { text: "가명으로 SNS에 폭로 글을 먼저 게시한 뒤 30일 이내에 경찰서에 익명 우편을 보낸다", ok: false },
@@ -1713,6 +1782,62 @@
                         { text: "공익신고자 보호법 제14조(책임의 감면)에 따라 직무상 비밀준수 의무 면제 및 형벌·징계 감면이 가능하다", ok: true },
                         { text: "공익신고 여부와 관계없이 본인의 위반행위는 일반 피의자보다 2배 가중 처벌하는 것이 원칙이다", ok: false },
                         { text: "포상금을 전액 국고에 반납하는 조건으로만 행정처분 유예를 신청할 수 있다", ok: false }
+                    ])
+                },
+                {
+                    q: "[일타강사 특강] 신고자가 인사 불이익을 받은 뒤 보호조치를 신청할 수 있는 기한과 접수 기관은?",
+                    opts: shuffleArray([
+                        { text: "불이익조치가 있은 날부터 1년 이내에 국민권익위원회에 보호조치를 신청할 수 있다", ok: true },
+                        { text: "불이익조치를 당한 날부터 60일 이내에 관할 경찰서에 고소해야만 보호조치가 시작된다", ok: false },
+                        { text: "기한 제한이 없어 퇴직한 뒤 몇 년이 지나도 언제든지 소속 기관장에게만 신청하면 된다", ok: false }
+                    ])
+                },
+                {
+                    q: "[일타강사 특강] 공익신고자가 본인의 위반행위까지 함께 드러났다며 책임 감면을 요청합니다. 적용 조건은?",
+                    opts: shuffleArray([
+                        { text: "신고 내용이 공익침해행위에 해당하고 그 신고로 자신의 위반행위가 밝혀진 경우에 조사 협조 등을 확인해 감면을 검토한다", ok: true },
+                        { text: "공익신고를 한 번이라도 했으면 본인의 위반행위는 종류와 관계없이 자동으로 전부 면책된다", ok: false },
+                        { text: "감면은 포상금을 전액 반납하는 조건으로만 가능하고 형벌은 절대 감면되지 않는다", ok: false }
+                    ])
+                },
+                {
+                    q: "[일타강사 특강] 과태료 부과 통지에 이의가 있는 주민이 택할 수 있는 절차로 옳은 것은?",
+                    opts: shuffleArray([
+                        { text: "통지를 받은 날부터 60일 이내에 부과청에 서면으로 이의를 제기하면 부과청이 법원에 통보해 심판을 받는다", ok: true },
+                        { text: "이의제기 기한은 14일이며 기한이 지나면 어떤 방법으로도 다툴 수 없다", ok: false },
+                        { text: "과태료에 이의가 있으면 즉시 검찰에 고소해야 하고 행정청에는 아무 통지도 하지 않는다", ok: false }
+                    ])
+                },
+                {
+                    q: "[일타강사 특강] 과태료와 범칙금의 차이에 대한 설명으로 옳은 것은?",
+                    opts: shuffleArray([
+                        { text: "과태료는 행정청이 부과하고 이의 시 법원의 심판을 거치며, 범칙금은 경찰서장의 통고 처분으로 내지 않으면 즉결심판 절차로 간다", ok: true },
+                        { text: "과태료와 범칙금은 이름만 다를 뿐 부과 주체와 불복 절차가 완전히 같다", ok: false },
+                        { text: "범칙금은 행정청이 부과하고 과태료는 경찰서장이 통고하는 것으로 절차가 반대다", ok: false }
+                    ])
+                },
+                {
+                    q: "[일타강사 특강] 공익 제보를 준비하는 시민이 타인 간 대화를 몰래 녹음해 증거로 쓰려 합니다. 법적 판단은?",
+                    opts: shuffleArray([
+                        { text: "자신이 대화 당사자가 아닌 타인 간 대화를 몰래 녹음하는 것은 통신비밀보호법 위반이 될 수 있다", ok: true },
+                        { text: "공익을 위한 제보 목적이면 타인 간 대화도 아무 제한 없이 녹음해 공개할 수 있다", ok: false },
+                        { text: "녹음 파일을 편집하지 않았다면 몰래 녹음해도 위법이 아니며 증거능력도 항상 인정된다", ok: false }
+                    ])
+                },
+                {
+                    q: "[일타강사 특강] 익명으로 접수된 공익신고의 처리와 보상에 대한 설명으로 가장 정확한 것은?",
+                    opts: shuffleArray([
+                        { text: "익명 신고도 사실관계 확인을 거쳐 처리되지만, 신고자를 특정할 수 없어 보상금·보호조치 대상에서는 제외될 수 있다", ok: true },
+                        { text: "익명 신고는 접수 단계에서 전부 반려되므로 어떤 경우에도 조사가 이뤄지지 않는다", ok: false },
+                        { text: "익명 신고자도 신원을 숨긴 채 보상금을 반드시 받을 권리가 법으로 보장된다", ok: false }
+                    ])
+                },
+                {
+                    q: "[일타강사 특강] 단속 부서가 채증 영상 속 시민 얼굴을 홍보 영상에 그대로 쓰려 합니다. 옳은 판단은?",
+                    opts: shuffleArray([
+                        { text: "수집 목적을 벗어난 이용은 개인정보보호법 위반이 될 수 있어 동의나 목적 내 이용 여부를 먼저 확인하고, 목적 달성 뒤에는 파기한다", ok: true },
+                        { text: "공공기관이 만든 영상이면 홍보에 쓰더라도 개인정보 침해 문제가 생기지 않는다", ok: false },
+                        { text: "얼굴을 흐리게 처리하지 않아도 공익 목적이면 언제나 자유롭게 사용할 수 있다", ok: false }
                     ])
                 }
             ],
@@ -1740,6 +1865,62 @@
                         { text: "충전 케이블을 차량에 꽂아두기만 하면 완충 후 며칠간 방치해도 충전방해행위가 성립하지 않는다", ok: false },
                         { text: "전기차 충전구역 단속은 공공기관 청사 주차장에서만 시행되며 민간 마트·아파트는 제외된다", ok: false }
                     ])
+                },
+                {
+                    q: "[공중파 시민토론] 방송에서 확인된 사실을 공익을 위해 보도했더라도 명예훼손이 문제될 수 있습니다. 위법성을 조각하는 요건은?",
+                    opts: shuffleArray([
+                        { text: "적시한 사실이 진실이고 오로지 공공의 이익을 위한 것일 때 위법성이 조각될 수 있다", ok: true },
+                        { text: "피해자가 공인이라면 내용이 거짓이어도 공익 목적이면 언제나 처벌되지 않는다", ok: false },
+                        { text: "방송사가 보도한 내용이면 진실 여부와 관계없이 언론 자유로 모두 정당화된다", ok: false }
+                    ])
+                },
+                {
+                    q: "[공중파 시민토론] 수사 중인 피의자의 실명과 얼굴을 방송에 그대로 내보내는 것에 대한 판단으로 옳은 것은?",
+                    opts: shuffleArray([
+                        { text: "무죄추정 원칙상 신중해야 하며, 공익 목적과 피해의 정도를 비교해 필요한 범위에서만 허용된다", ok: true },
+                        { text: "경찰이 공식 발표한 사건이면 실명과 얼굴을 아무 제한 없이 내보내도 된다", ok: false },
+                        { text: "피의자 신상 공개는 방송사가 자유롭게 결정할 수 있고 법적 책임이 발생하지 않는다", ok: false }
+                    ])
+                },
+                {
+                    q: "[공중파 시민토론] 재난 상황에서 확인되지 않은 내용을 문자·SNS로 퍼뜨리는 행위는?",
+                    opts: shuffleArray([
+                        { text: "허위 재난정보 유포는 재난안전법상 처벌 대상이 될 수 있어 확인되지 않은 내용은 확산을 멈추고 공식 발표를 확인해야 한다", ok: true },
+                        { text: "재난 중에는 혼란을 막기 위해 확인되지 않은 내용이라도 널리 알리는 것이 바람직하다", ok: false },
+                        { text: "재난 관련 내용은 모두 표현의 자유로 보호되어 허위 여부와 관계없이 처벌할 수 없다", ok: false }
+                    ])
+                },
+                {
+                    q: "[공중파 시민토론] 공공기관에 정보공개를 청구했다가 거부 처분을 받았을 때의 불복 절차로 옳은 것은?",
+                    opts: shuffleArray([
+                        { text: "처분이 있음을 안 날부터 30일 이내에 해당 기관에 이의신청을 할 수 있고, 그 결정에도 불복하면 행정소송을 제기할 수 있다", ok: true },
+                        { text: "거부 처분에는 어떤 불복 방법도 없어 다시 청구하는 것 외에는 길이 없다", ok: false },
+                        { text: "이의신청은 1년 이내에만 가능하며 그 뒤에는 법원에 제소할 수 없다", ok: false }
+                    ])
+                },
+                {
+                    q: "[공중파 시민토론] 방송에서 취재한 공무원이 내부 결재 문서를 그대로 넘겨줬습니다. 이 행위의 법적 성격은?",
+                    opts: shuffleArray([
+                        { text: "직무상 알게 된 비밀을 누설한 것으로 공무상 비밀누설죄 등 형사책임이 문제될 수 있다", ok: true },
+                        { text: "공익을 위한 제보이므로 공무원이 내부 문서를 넘겨주는 것은 언제나 정당행위로 인정된다", ok: false },
+                        { text: "문서를 복사하지 않고 보여주기만 했다면 어떤 법적 책임도 발생하지 않는다", ok: false }
+                    ])
+                },
+                {
+                    q: "[공중파 시민토론] 지상파 방송의 심의·제재와 방송사업자 허가·재허가 권한에 대한 설명으로 옳은 것은?",
+                    opts: shuffleArray([
+                        { text: "방송 내용의 심의·제재는 방송통신심의위원회가, 지상파 방송사업자의 허가·재허가는 방송통신위원회가 맡는다", ok: true },
+                        { text: "심의와 허가를 모두 방송통신심의위원회가 한 기관에서 전담한다", ok: false },
+                        { text: "지상파 방송의 허가·재허가는 국민권익위원회가 심의해 결정한다", ok: false }
+                    ])
+                },
+                {
+                    q: "[공중파 시민토론] 공적 인물의 공적 활동을 비판하는 방송과 일반 시민의 사생활을 담은 방송의 초상권 판단 차이는?",
+                    opts: shuffleArray([
+                        { text: "공적 인물의 공적 활동은 비판·보도의 범위에서 초상 이용이 정당화될 여지가 크지만, 일반 시민의 사생활 촬영·공개는 동의가 필요하다", ok: true },
+                        { text: "공적 인물이든 일반 시민이든 방송에 나온 순간부터 초상권을 전혀 주장할 수 없다", ok: false },
+                        { text: "일반 시민의 사생활도 공익에 관련되면 동의 없이 얼굴을 클로즈업해 공개해도 된다", ok: false }
+                    ])
                 }
             ]
         };
@@ -1758,6 +1939,7 @@
                 field: 'bizTechLevel',
                 maxLevel: 3,
                 ending: 'biz_tech_unicorn',
+                careerTitles: ["AI 채증·보안 테크 앱 대표", "AI 채증·보안 테크 B2B 법인 대표", "AI 채증·보안 테크 유니콘 총수"],
                 stages: [
                     { level: 1, cost: 2500000, income: 65000, title: "1인 공익신고 앱 '찍었다' 출시" },
                     { level: 2, cost: 6500000, income: 170000, title: 'AI 채증 솔루션 B2B 법인 설립' },
@@ -1772,6 +1954,7 @@
                 field: 'bizMediaLevel',
                 maxLevel: 2,
                 ending: 'biz_media_empire',
+                careerTitles: ["공익제보 채널 MCN 대표", "미디어 제국 회장"],
                 stages: [
                     { level: 1, cost: 3500000, income: 90000, title: '공익제보 채널 MCN 법인 설립' },
                     { level: 2, cost: 10000000, income: 280000, title: '방송국 인수 · 미디어 제국 완성' }
@@ -1785,6 +1968,7 @@
                 field: 'bizDetectiveLevel',
                 maxLevel: 2,
                 ending: 'biz_detective_firm',
+                careerTitles: ["탐정·공익법무 사무소 대표", "탐정·공익법무 그룹 대표"],
                 stages: [
                     { level: 1, cost: 4000000, income: 85000, title: '탐정·공익법무 컨설팅 사무소 개업' },
                     { level: 2, cost: 11000000, income: 260000, title: '대기업·지자체 자문 대형 법인 전환' }
@@ -1823,6 +2007,345 @@
 
         function bizOwnedCount() {
             return Object.keys(BUSINESS_DEFS).filter(function (k) { return bizLevelOf(k) > 0; }).length;
+        }
+
+        // 은퇴 화면용 사업 경력 직함 (도달한 마지막 단계 기준)
+        function bizCareerTitles() {
+            const titles = [];
+            Object.keys(BUSINESS_DEFS).forEach(function (k) {
+                const def = BUSINESS_DEFS[k];
+                const lv = bizLevelOf(k);
+                if (!def || lv <= 0) return;
+                const list = def.careerTitles || [];
+                const title = list[Math.min(lv, list.length) - 1];
+                if (title) titles.push(title);
+            });
+            return titles;
+        }
+
+        // 은퇴 화면용 공직 경력 직함
+        function politicalCareerTitles() {
+            const titles = [];
+            if (state.ministerServed || state.ministerDone) titles.push('전 안전혁신본부 총괄본부장');
+            if (state.mpTerms > 0) titles.push(`전 ${state.mpTerms}선 명예 시민대표 `);
+            return titles.map(function (t) { return t.trim(); });
+        }
+
+        // 공직·사업 두 줄기를 모두 이뤘을 때만 겸직 이력을 만든다
+        function jointCareerRetirement() {
+            const political = politicalCareerTitles();
+            const business = bizCareerTitles().concat(civicCareerTitles());
+            if (!political.length || !business.length) return null;
+            return { political: political, business: business, text: political.concat(business).join(' · ') };
+        }
+
+        // ==========================================
+        // 5-3. 💼 사업 돌발 이벤트 — 사업 1단계 이상이면 하루마감마다 확률로 발생
+        //   선택지에 따라 자금·명성·체력이 오르내린다. 진행 중 이벤트는 저장·이어하기로 복원된다.
+        // ==========================================
+        const BIZ_EVENT_CHANCE = 0.32;   // 사업 보유 상태의 하루마감 1회당 발생 확률
+        const BIZ_EVENTS = [
+            {
+                id: "malicious_complaint",
+                icon: "😤",
+                title: "악성 민원 · 경쟁사 역고소",
+                minBizLevel: 1,
+                desc: "실적이 오르자 악성 민원과 경쟁사의 역고소가 이어집니다. 대응 방식을 정해야 합니다.",
+                opts: [
+                    { text: "법무법인을 선임해 증거로 정면 대응한다", money: -800000, fame: 180, stamina: -10, result: "역고소가 기각되고 신뢰가 올랐습니다." },
+                    { text: "합의금을 주고 조용히 정리한다", money: -2500000, fame: -120, stamina: 0, result: "소문만 커지고 명성이 흔들렸습니다." },
+                    { text: "SNS에 직접 폭로해 여론전을 연다", money: 0, fame: -60, stamina: -20, result: "감정적 대응으로 여론이 갈렸습니다." }
+                ]
+            },
+            {
+                id: "privacy_audit",
+                icon: "🔐",
+                title: "개인정보 · 보안 감사",
+                minBizLevel: 1,
+                desc: "제보 데이터를 다루는 사업체라며 개인정보·보안 감사가 들어왔습니다.",
+                opts: [
+                    { text: "미비점을 먼저 공개하고 개선 계획을 제출한다", money: -600000, fame: 220, stamina: -10, result: "자발적 공개로 감사가 짧게 마무리됐습니다." },
+                    { text: "자료 제출을 미루고 내부에서 정리한다", money: 0, fame: -300, stamina: -5, result: "지연 보고로 신뢰에 금이 갔습니다." },
+                    { text: "외부 보안업체에 전면 위탁한다", money: -1800000, fame: 80, stamina: 0, result: "비용은 들었지만 안정을 샀습니다." }
+                ]
+            },
+            {
+                id: "press_factcheck",
+                icon: "📰",
+                title: "기자단 팩트체크 요청",
+                minBizLevel: 1,
+                desc: "사업 실적 수치를 두고 기자단이 팩트체크를 요청했습니다.",
+                opts: [
+                    { text: "자료를 전부 공개하고 현장 설명회를 연다", money: -200000, fame: 260, stamina: -15, result: "수치가 검증되며 신뢰가 올랐습니다." },
+                    { text: "핵심 수치만 골라 답변한다", money: 0, fame: -90, stamina: 0, result: "일부 수치가 빠져 의구심을 샀습니다." },
+                    { text: "답변을 거부한다", money: 0, fame: -200, stamina: 0, result: "침묵이 리스크로 돌아왔습니다." }
+                ]
+            },
+            {
+                id: "tax_audit",
+                icon: "🧾",
+                title: "세무 · 회계 정밀 점검",
+                minBizLevel: 1,
+                desc: "사업 확장으로 세무·회계 정밀 점검 대상에 올랐습니다.",
+                opts: [
+                    { text: "회계법인 검토를 받아 오류를 자진 수정한다", money: -900000, fame: 150, stamina: -5, result: "자진 수정으로 가산세를 피했습니다." },
+                    { text: "직원에게 서류 작성을 맡기고 마감한다", money: -300000, fame: -70, stamina: 0, result: "서류 누락으로 추가 점검을 받았습니다." },
+                    { text: "점검 일정을 뒤로 미룬다", money: 0, fame: -120, stamina: 0, result: "지연으로 과태료 위험이 커졌습니다." }
+                ]
+            },
+            {
+                id: "city_program",
+                icon: "🏗️",
+                title: "지자체 협력 공모",
+                minBizLevel: 1,
+                desc: "지자체가 공익 감시 사업 협력 공모를 냈습니다.",
+                opts: [
+                    { text: "제안서를 직접 준비해 응모한다", money: 1200000, fame: 150, stamina: -20, result: "공모에 선정돼 안정적인 매출이 생겼습니다." },
+                    { text: "대행사에 제안서를 맡기고 결과만 받는다", money: 600000, fame: 0, stamina: -5, result: "선정됐지만 비용이 늘었습니다." },
+                    { text: "공모를 건너뛴다", money: 0, fame: -20, stamina: 0, result: "다음 기회를 노렸습니다." }
+                ]
+            },
+            {
+                id: "b2b_order",
+                icon: "🤝",
+                title: "B2B 대형 수주 제안",
+                minBizLevel: 2,
+                desc: "대기업과 지자체가 함께 쓰는 대형 수주 제안이 들어왔습니다.",
+                opts: [
+                    { text: "실사·보증 조건을 걸고 수주한다", money: 3500000, fame: 200, stamina: -25, result: "조건을 갖춘 수주로 자금과 신뢰를 함께 얻었습니다." },
+                    { text: "일정을 맞추려 인력과 장비를 무리하게 늘린다", money: 2000000, fame: -80, stamina: -35, result: "납기 지연으로 신뢰가 깎였습니다." },
+                    { text: "규모가 부담스러워 수주를 포기한다", money: 0, fame: -40, stamina: 0, result: "안정을 택했지만 성장 기회를 놓쳤습니다." }
+                ]
+            }
+        ];
+
+        // ==========================================
+        // 5-2. 🏛️ 시민·공익 노선 — 시민법률상담소 → 공익소송 지원센터 → 도시공익재단 (제3의 엔딩)
+        //   선출·사업(테크/미디어/탐정)과 다른 줄기다. 공익소송 승소·기부·시민 연대 활동을
+        //   쌓아 재단을 세우면 '도시공익재단 이사장' 엔딩에 도달한다.
+        //   공직·사업 이력을 함께 이뤘다면 은퇴 화면에서 겸직 이력으로도 표기된다.
+        // ==========================================
+        const CIVIC_STAGES = [
+            { level: 1, cost: 2000000, title: '시민법률상담소 개소', careerTitle: '시민법률상담소장',
+              need: { lawsuitWins: 1, donations: 1, civicActivism: 0 } },
+            { level: 2, cost: 5000000, title: '공익소송 지원센터 개편', careerTitle: '공익소송 지원센터장',
+              need: { lawsuitWins: 2, donations: 3, civicActivism: 3 } },
+            { level: 3, cost: 8000000, title: '도시공익재단 설립', careerTitle: '도시공익재단 이사장',
+              need: { lawsuitWins: 3, donations: 5, civicActivism: 5 } }
+        ];
+        const CIVIC_ACTIVISM = { stamina: 25, fame: 120 };            // 시민 연대 활동 1회
+        const CIVIC_ENDING = { fame: 6000, money: 3000000 };          // 재단 엔딩 최종 조건
+        const CIVIC_ENDING_TITLE = '도시공익재단 이사장';
+
+        function civicLevel() {
+            return Math.max(0, Math.min(CIVIC_STAGES.length, Math.floor(numOr(state.civicLevel, 0))));
+        }
+
+        // 공익소송 승소·기부·시민 연대 활동 누적 횟수
+        function civicCount(key) {
+            return Math.max(0, Math.floor(numOr(state[key], 0)));
+        }
+
+        function civicNextStage() {
+            const lv = civicLevel();
+            for (let i = 0; i < CIVIC_STAGES.length; i++) {
+                if (CIVIC_STAGES[i].level === lv + 1) return CIVIC_STAGES[i];
+            }
+            return null;
+        }
+
+        // 요건 목록 — 화면 표시와 판정이 같은 함수를 쓴다
+        function civicRequirementList(stage) {
+            if (!stage) return [];
+            const n = stage.need || {};
+            const reqs = [];
+            if (n.lawsuitWins) reqs.push({ label: `공익소송 승소 ${n.lawsuitWins}회`, met: civicCount('lawsuitWins') >= n.lawsuitWins });
+            if (n.donations) reqs.push({ label: `공익재단 기부 ${n.donations}회`, met: civicCount('donations') >= n.donations });
+            if (n.civicActivism) reqs.push({ label: `시민 연대 활동 ${n.civicActivism}회`, met: civicCount('civicActivism') >= n.civicActivism });
+            reqs.push({ label: `설립 자금 ${stage.cost.toLocaleString()}원`, met: state.money >= stage.cost });
+            return reqs;
+        }
+
+        function civicStageReady(stage) {
+            return !!stage && civicRequirementList(stage).every(function (r) { return r.met; });
+        }
+
+        // 은퇴 화면용 재단 경력 직함 (도달한 마지막 단계)
+        function civicCareerTitles() {
+            const lv = civicLevel();
+            const titles = [];
+            for (let i = 0; i < lv && i < CIVIC_STAGES.length; i++) titles.push(CIVIC_STAGES[i].careerTitle);
+            return titles;
+        }
+
+        function civicEndingCheck() {
+            const last = CIVIC_STAGES[CIVIC_STAGES.length - 1];
+            const reqs = [
+                { label: '도시공익재단 설립 (3단계)', met: civicLevel() >= 3 },
+                { label: `공익소송 승소 ${last.need.lawsuitWins}회 이상`, met: civicCount('lawsuitWins') >= last.need.lawsuitWins },
+                { label: `공익재단 기부 ${last.need.donations}회 이상`, met: civicCount('donations') >= last.need.donations },
+                { label: `시민 연대 활동 ${last.need.civicActivism}회 이상`, met: civicCount('civicActivism') >= last.need.civicActivism },
+                { label: `정의 명성 ${CIVIC_ENDING.fame.toLocaleString()} 이상`, met: state.fame >= CIVIC_ENDING.fame },
+                { label: `보유 자산 ${CIVIC_ENDING.money.toLocaleString()}원 이상`, met: state.money >= CIVIC_ENDING.money }
+            ];
+            return { ok: reqs.every(function (r) { return r.met; }), reqs: reqs };
+        }
+
+        // 📣 시민 연대 활동 — 체력을 써서 명성과 연대 실적을 쌓는다
+        function doCivicActivism() {
+            if (state.gameEnded) return;
+            if (state.stamina < CIVIC_ACTIVISM.stamina) {
+                openBusinessScreen(`<div class="bg-rose-950/70 border border-rose-500/50 text-rose-200 text-[11px] font-bold p-2.5 rounded-xl text-left">🥤 시민 연대 활동에는 체력 ${CIVIC_ACTIVISM.stamina}이 필요합니다. (지금 ${state.stamina}/${state.maxStamina} — 광고·하루마감으로 채우세요)</div>`);
+                return;
+            }
+            state.stamina -= CIVIC_ACTIVISM.stamina;
+            state.civicActivism = civicCount('civicActivism') + 1;
+            state.fame += CIVIC_ACTIVISM.fame;
+            const exp = gainExp(45);
+            addLog(`📣 <b>[시민 연대 활동]</b> 주민 설명회와 공익소송 지원 모임을 이끌었습니다. (명성 +${CIVIC_ACTIVISM.fame}, EXP +${exp}, 체력 -${CIVIC_ACTIVISM.stamina})`, "text-emerald-300 font-bold");
+            updateHUD();
+            saveGame();
+            openBusinessScreen(`<div class="bg-emerald-950/70 border border-emerald-500/50 text-emerald-200 text-[11px] font-bold p-2.5 rounded-xl text-left">📣 시민 연대 활동 완료 — 누적 ${civicCount('civicActivism')}회 · 명성 +${CIVIC_ACTIVISM.fame}</div>`);
+        }
+
+        // 🏛️ 재단 단계 설립 — 요건과 자금·체력을 모두 갖춰야 진행된다
+        function buyCivicStage() {
+            if (state.gameEnded) return;
+            const next = civicNextStage();
+            if (!next || !civicStageReady(next)) return;
+            if (state.stamina < INVEST_STAMINA.biz) { showBusinessStaminaShortage('civic'); return; }
+            state.stamina -= INVEST_STAMINA.biz;
+            state.money -= next.cost;
+            state.civicLevel = civicLevel() + 1;
+            addLog(`🏛️ <b>[시민·공익 노선]</b> '${next.title}' 완료! (${civicLevel()}단계 · ${next.careerTitle})`, "text-emerald-300 font-bold");
+            updateHUD();
+            saveGame();
+            openBusinessScreen(`<div class="bg-emerald-950/70 border border-emerald-500/50 text-emerald-200 text-[11px] font-bold p-2.5 rounded-xl text-left">🏛️ ${next.title} 완료 — ${next.careerTitle}</div>`);
+        }
+
+        function achieveCivicEnding() {
+            if (state.gameEnded) return;
+            if (!civicEndingCheck().ok) return;
+            triggerEnding('civic_foundation', state.money);
+        }
+
+        function civicSectionHtml() {
+            const lv = civicLevel();
+            const next = civicNextStage();
+            const check = civicEndingCheck();
+            const pips = CIVIC_STAGES.map(function (s) {
+                return `<div class="flex-1 h-1.5 rounded-full ${lv >= s.level ? 'bg-emerald-400' : 'bg-slate-700'}"></div>`;
+            }).join('');
+            const nextHtml = next
+                ? `<div class="text-[11px] font-black text-white">${next.level}단계 · ${next.title} <span class="text-emerald-300">(${next.careerTitle})</span></div>
+                        <div class="space-y-0.5">${civicRequirementList(next).map(function (r) {
+                            return `<div class="text-[10px] ${r.met ? 'text-emerald-300 font-bold' : 'text-slate-500'}">${r.met ? '✅' : '⬜'} ${r.label}</div>`;
+                        }).join('')}</div>
+                        <button onclick="buyCivicStage()" ${civicStageReady(next) && state.stamina >= INVEST_STAMINA.biz ? '' : 'disabled'} class="btn-game w-full ${civicStageReady(next) ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-slate-800 text-slate-500'} font-black py-2 rounded-lg text-[11px]">${civicStageReady(next) ? '🏛️ 설립 진행 (' + next.cost.toLocaleString() + '원)' : '요건 미달'}</button>`
+                : `<div class="text-[11px] font-black text-emerald-300">✅ 재단 설립 완료 · ${CIVIC_ENDING_TITLE}</div>`;
+            const reqHtml = check.reqs.map(function (r) {
+                return `<div class="text-[10px] ${r.met ? 'text-emerald-300 font-bold' : 'text-slate-500'}">${r.met ? '✅' : '⬜'} ${r.label}</div>`;
+            }).join('');
+            return `
+                <div class="bg-slate-950 border ${lv >= 3 ? 'border-emerald-500/50' : 'border-slate-800'} p-3 rounded-xl space-y-2 text-left">
+                    <div class="flex justify-between items-start gap-2">
+                        <div class="min-w-0">
+                            <div class="text-sm font-black text-white">🏛️ 시민·공익 노선 — 시민법률·도시공익재단</div>
+                            <div class="text-[10px] text-slate-400">공익소송 승소 · 기부 · 시민 연대 활동으로 세우는 제3의 길</div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-[10px] text-slate-500">재단 단계</div>
+                            <div class="text-xs font-black text-emerald-300">Lv.${lv}/${CIVIC_STAGES.length}</div>
+                        </div>
+                    </div>
+                    <div class="flex gap-1">${pips}</div>
+                    <div class="text-[10px] text-slate-400">공익소송 승소 ${civicCount('lawsuitWins')}회 · 기부 ${civicCount('donations')}회 · 시민 연대 ${civicCount('civicActivism')}회</div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-lg p-2 space-y-1">${nextHtml}</div>
+                    <button onclick="doCivicActivism()" ${state.stamina < CIVIC_ACTIVISM.stamina ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-emerald-700/60 py-2 rounded-lg text-[11px] font-black text-emerald-200 text-left px-2.5">📣 시민 연대 활동 (체력 -${CIVIC_ACTIVISM.stamina}) — 명성 +${CIVIC_ACTIVISM.fame} · 연대 +1</button>
+                    <div class="border-t border-slate-800 pt-2 space-y-1">
+                        <div class="text-[10px] font-black text-slate-400">🏁 재단 엔딩 조건</div>
+                        ${reqHtml}
+                        <button onclick="achieveCivicEnding()" ${check.ok ? '' : 'disabled'} class="btn-game w-full ${check.ok ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950' : 'bg-slate-800 text-slate-500'} font-black py-2 rounded-lg text-[11px]">${check.ok ? '🏁 재단 엔딩 도전!' : '조건 미달'}</button>
+                    </div>
+                </div>`;
+        }
+
+        function bizMaxOwnedLevel() {
+            return Object.keys(BUSINESS_DEFS).reduce(function (m, k) { return Math.max(m, bizLevelOf(k)); }, 0);
+        }
+
+        function bizEventDef() {
+            const id = state.bizEvent && state.bizEvent.id;
+            for (let i = 0; i < BIZ_EVENTS.length; i++) {
+                if (BIZ_EVENTS[i].id === id) return BIZ_EVENTS[i];
+            }
+            return null;
+        }
+
+        // 보유 사업 단계에 맞는 이벤트만 후보에 올린다 (B2B 수주는 Lv.2 이상)
+        function bizEventEligible(def) {
+            return bizOwnedCount() > 0 && bizMaxOwnedLevel() >= (def.minBizLevel || 1);
+        }
+
+        // 하루마감에서 한 번 굴린다 — 뜨면 그 화면에서 선택하고, 아니면 false
+        function startBizEvent() {
+            if (state.gameEnded || state.bizEvent) return false;
+            if (bizOwnedCount() <= 0) return false;
+            const pool = BIZ_EVENTS.filter(bizEventEligible);
+            if (!pool.length) return false;
+            if (Math.random() >= BIZ_EVENT_CHANCE) return false;
+            const ev = pool[randInt(0, pool.length - 1)];
+            state.bizEvent = { id: ev.id, day: state.day };
+            addLog(`💼 <b>[사업 돌발 이벤트]</b> ${ev.icon} ${ev.title} — 대응을 선택해야 합니다.`, "text-indigo-300 font-bold");
+            updateHUD();
+            saveGame();
+            renderBizEvent();
+            return true;
+        }
+
+        function renderBizEvent() {
+            const ev = bizEventDef();
+            if (!ev) { state.bizEvent = null; renderIdleScreen(); return; }
+            document.getElementById('game-stage').innerHTML = `
+                <div class="w-full max-w-md space-y-3 text-center">
+                    <span class="bg-indigo-500/20 text-indigo-200 border border-indigo-500/40 text-xs font-black px-3 py-1 rounded-full">💼 사업 돌발 이벤트</span>
+                    <div class="text-4xl">${ev.icon}</div>
+                    <h2 class="text-base font-black text-white">${ev.title}</h2>
+                    <p class="text-xs text-slate-300 bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left leading-relaxed">${ev.desc}</p>
+                    <div class="space-y-2">
+                        ${ev.opts.map(function (o, i) {
+                            return `<button onclick="resolveBizEvent(${i})" class="btn-game w-full bg-slate-800 hover:bg-indigo-900/40 border border-slate-700 p-3 rounded-xl text-xs text-left font-bold text-white">${o.text}</button>`;
+                        }).join('')}
+                    </div>
+                    <p class="text-[10px] text-slate-500">선택에 따라 자금·명성·체력이 달라집니다. 진행 상황은 자동 저장됩니다.</p>
+                </div>`;
+        }
+
+        function resolveBizEvent(idx) {
+            const ev = bizEventDef();
+            if (!ev) { state.bizEvent = null; renderIdleScreen(); return; }
+            const opt = ev.opts[idx];
+            if (!opt) return;
+            const moneyDelta = Math.round(numOr(opt.money, 0));
+            const fameDelta = Math.round(numOr(opt.fame, 0));
+            const stamDelta = Math.round(numOr(opt.stamina, 0));
+            state.money = Math.max(0, state.money + moneyDelta);
+            state.fame = Math.max(0, state.fame + fameDelta);
+            state.stamina = Math.max(0, Math.min(state.maxStamina, state.stamina + stamDelta));
+            state.bizEvent = null;
+            const parts = [];
+            if (moneyDelta) parts.push(`자금 ${moneyDelta > 0 ? '+' : ''}${moneyDelta.toLocaleString()}원`);
+            if (fameDelta) parts.push(`명성 ${fameDelta > 0 ? '+' : ''}${fameDelta}`);
+            if (stamDelta) parts.push(`체력 ${stamDelta > 0 ? '+' : ''}${stamDelta}`);
+            addLog(`💼 <b>[${ev.title}]</b> ${opt.result} (${parts.join(' · ')})`, moneyDelta < 0 ? "text-rose-300 font-bold" : "text-emerald-300 font-bold");
+            updateHUD();
+            saveGame();
+            renderIdleScreen(`
+                <div class="bg-indigo-950/70 border border-indigo-500/50 p-3.5 rounded-xl text-left text-xs space-y-1">
+                    <div class="font-black text-indigo-200">${ev.icon} ${ev.title} — 대응 완료</div>
+                    <div class="text-slate-200">${opt.result}</div>
+                    <div class="text-slate-300 font-bold">${parts.join(' · ') || '변동 없음'}</div>
+                </div>`);
         }
 
         function bizNextStage(key) {
@@ -1888,7 +2411,7 @@
             triggerEnding(def.ending, state.money);
         }
 
-        function openBusinessScreen() {
+        function openBusinessScreen(notice) {
             const income = getBusinessDailyIncome();
             const cards = Object.keys(BUSINESS_DEFS).map(function (key) {
                 const def = BUSINESS_DEFS[key];
@@ -1947,7 +2470,9 @@
                     <div class="bg-slate-950 border border-slate-800 p-2.5 rounded-xl text-[11px] text-slate-400 leading-relaxed text-left">
                         사업에 투자하면 <b class="text-emerald-300">하루마감마다 배당금</b>이 통장에 들어옵니다. 사업을 최종 단계까지 키우고 조건을 채우면 <b class="text-amber-300">사업 엔딩</b>에 도전할 수 있습니다.
                     </div>
+                    ${notice || ''}
                     ${cards}
+                    ${civicSectionHtml()}
                 </div>
             `;
         }
@@ -2207,9 +2732,9 @@
         function openSideJobModal() {
             const age = getCurrentAge();
             const vCount = Object.keys(state.villains).length;
-            const canYt = state.level >= 4 && state.fame >= 700 && vCount >= 7;
-            const canLec = state.level >= 6 && state.fame >= 1600 && vCount >= 10;
-            const canTv = state.level >= 8 && state.fame >= 3200 && vCount >= 13;
+            const canYt = state.level >= 4 && state.fame >= 700 && vCount >= 8;
+            const canLec = state.level >= 6 && state.fame >= 1600 && vCount >= 11;
+            const canTv = state.level >= 8 && state.fame >= 3200 && vCount >= 14;
             const nextMpTerm = state.mpTerms + 1;
             const penaltyFame = state.mpLastTermFailed ? 500 : 0;
             const requiredMpFame = MP_FAME_BASE + state.mpTerms * MP_FAME_PER_TERM + penaltyFame;
@@ -2248,7 +2773,7 @@
                     <button onclick="startBroadcast('youtube', 45, 85000, 45, 55)" ${!canYt || state.stamina < 45 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📺 <블박 제보 채널> 블랙박스 제보 출연</div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.4 · 명성 700 · 도감 7종 (${vCount}/7) | 체력 -45</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.4 · 명성 700 · 도감 8종 (${vCount}/8) | 체력 -45</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canYt ? '출연 ➔' : '조건 미달'}</span>
                     </button>
@@ -2256,7 +2781,7 @@
                     <button onclick="startBroadcast('lecture', 55, 180000, 70, 85)" ${!canLec || state.stamina < 55 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">🎓 동네 공익신고 일타강사 특강</div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.6 · 명성 1,600 · 도감 10종 (${vCount}/10) | 체력 -55</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.6 · 명성 1,600 · 도감 11종 (${vCount}/11) | 체력 -55</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canLec ? '강연 ➔' : '조건 미달'}</span>
                     </button>
@@ -2264,7 +2789,7 @@
                     <button onclick="startBroadcast('tv', 70, 320000, 110, 120)" ${!canTv || state.stamina < 70 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📡 공중파 시민토론 <현장 리포트 24></div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.8 · 명성 3,200 · 도감 13종 (${vCount}/13) | 체력 -70</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.8 · 명성 3,200 · 도감 14종 (${vCount}/14) | 체력 -70</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canTv ? '출연 ➔' : '조건 미달'}</span>
                     </button>
@@ -3247,39 +3772,165 @@
         }
 
         // 적격 심사 3문항: 안전정책 · 공익신고 법령 · 공직 도덕성(안경 보유 시 전용 압박 질문)
+        // 인사청문회 3문항: 안전정책 · 공익신고 법령 · 공직 도덕성
+        //  카테고리마다 고난도 문항을 풀(4문항)로 두고, 흐름 시드로 한 문항씩 뽑아 3문항을 구성한다.
+        //  안경 보유자는 도덕성 검증에서 전용 압박 질문 풀을 쓴다. 같은 시드면 이어하기에서도 같은 문항·같은 선택지 순서가 재현된다.
+        const MINISTER_HEARING_POOLS = {
+            policy: [
+                {
+                    year: "1문항 · 안전정책",
+                    q: "[안전정책 검증] 집중호우로 지하차도 침수 위험이 커졌는데, 지자체는 「예산 부족」과 「사전 협의체 의결」을 이유로 차량 통제를 미루고 있습니다. 통제 시점과 책임 소재에 대한 안전혁신 총괄본부장 취임 첫 지시는?",
+                    opts: [
+                        { text: "위험 징후가 확인되면 협의체 의결을 기다리지 않고 즉시 통제하고, 통제 권한·비용·사후 책임을 문서로 남겨 지자체가 주저하지 않게 한다", ok: true },
+                        { text: "지자체장의 고유 권한이라며 판단을 전적으로 맡기고, 사고가 나면 지자체 책임으로 정리한다", ok: false },
+                        { text: "보도자료로 「안전 관리에 만전」만 강조하고, 실제 통제는 추경 예산이 확보된 뒤로 미룬다", ok: false }
+                    ]
+                },
+                {
+                    year: "1문항 · 안전정책",
+                    q: "[안전정책 검증] 산사태 위험지역 주민 대피가 필요하다는 현장 보고가 올라왔습니다. 「대피명령 권한이 누구에게 있느냐」를 두고 실무진이 다툽니다. 판단은?",
+                    opts: [
+                        { text: "대피명령은 지자체장 권한임을 확인하고, 긴급하면 지자체장이 즉시 대피명령을 내리도록 지시한 뒤 이행 상황을 보고받는다", ok: true },
+                        { text: "대피명령은 중앙 행정기관만 내릴 수 있으므로 중앙 명의의 전국 단위 대피명령을 직접 발동하고 지자체에는 통보만 한다", ok: false },
+                        { text: "주민 재산권 침해 소지가 있으니 대상 지역 주민 과반수의 동의를 받은 뒤에 대피를 안내한다", ok: false }
+                    ]
+                },
+                {
+                    year: "1문항 · 안전정책",
+                    q: "[안전정책 검증] 대규모 축제 개최 전 안전관리계획을 심사합니다. 주최 측은 「지난해와 같은 인원이라 문제없다」고 하고, 현장 경찰은 인파 밀집도 기준과 병목 구간 인력 배치를 요구합니다. 결론은?",
+                    opts: [
+                        { text: "예상 밀집도와 병목 구간을 수치로 제출하게 하고, 기준 초과 시 입장 제한·우회 동선을 사전 고지하는 조건으로 승인한다", ok: true },
+                        { text: "주최 측이 스스로 안전하다고 판단했으므로 안전관리계획은 형식적 검토로 마무리한다", ok: false },
+                        { text: "사고가 나면 책임 소재가 불분명하므로 행사 자체를 무조건 불허하고 열리지 못하게 한다", ok: false }
+                    ]
+                },
+                {
+                    year: "1문항 · 안전정책",
+                    q: "[안전정책 검증] 폭염 특보가 이어지는데 무더위쉼터 운영 예산이 부족하다는 보고가 왔습니다. 실적 지표는 「쉼터 개방 개수」만 집계합니다. 지시는?",
+                    opts: [
+                        { text: "취약계층 방문·안부 확인과 냉방비 지원을 우선 배정하고, 지표를 실제 이용 실적과 온열질환 발생률로 바꿔 점검한다", ok: true },
+                        { text: "예산이 없으니 쉼터 개방 시간을 줄이고, 특보가 해제되면 그때 다시 개방한다", ok: false },
+                        { text: "쉼터 개수만 지난해보다 늘려 성과로 보고하고 실제 이용 실적은 집계하지 않는다", ok: false }
+                    ]
+                },
+            ],
+            law: [
+                {
+                    year: "2문항 · 공익신고 법령",
+                    q: "[공익신고 법령 검증] 신고자가 신고 직후 부서를 옮기는 인사가 이뤄졌다며 「보호조치 신청 기한이 이미 지났는지」를 묻습니다. 매뉴얼상 기한과 접수 기관으로 옳은 것은?",
+                    opts: [
+                        { text: "불이익조치가 있은 날부터 1년 이내에 국민권익위원회에 보호조치를 신청할 수 있고, 신청이 있으면 지체 없이 조사·결정해야 한다", ok: true },
+                        { text: "불이익조치가 있은 날부터 60일 이내에 부과청에 이의를 제기해야 하며, 기한이 지나면 구제받을 수 없다", ok: false },
+                        { text: "보호조치는 신고자가 소속 기관장에게 직접 요청해야 하고 중앙기관은 관여하지 않는다", ok: false }
+                    ]
+                },
+                {
+                    year: "2문항 · 공익신고 법령",
+                    q: "[공익신고 법령 검증] 신고자가 「내가 저지른 위반도 이번 신고로 함께 드러났으니 처벌을 면하게 해 달라」고 합니다. 책임 감면 요건으로 옳은 것은?",
+                    opts: [
+                        { text: "신고 내용이 공익침해행위에 해당하고 그 신고로 자신의 위반행위가 밝혀진 경우에, 조사 협조 등 요건을 확인해 감면을 검토한다", ok: true },
+                        { text: "공익신고를 했으면 본인의 위반행위는 종류와 관계없이 자동으로 전부 면책된다", ok: false },
+                        { text: "포상금을 전액 반납하는 조건으로만 형벌 감면을 신청할 수 있고 징계 감면은 불가능하다", ok: false }
+                    ]
+                },
+                {
+                    year: "2문항 · 공익신고 법령",
+                    q: "[공익신고 법령 검증] 신고자가 「실명이 알려지면 해고될 것 같다」며 대리신고를 문의합니다. 절차와 신원 보호에 대한 가장 정확한 안내는?",
+                    opts: [
+                        { text: "변호사가 신고자 이름으로 국민권익위원회에 비실명 대리신고를 할 수 있고, 처리기관은 신고자 동의 없이 신원을 공개할 수 없다", ok: true },
+                        { text: "가명으로 SNS에 먼저 공개한 뒤 30일 안에 익명 우편을 보내는 방식이 법에서 정한 대리신고 절차다", ok: false },
+                        { text: "관할 구청 민원실에 전화로만 비공개를 요청하면 담당 공무원 재량으로 자동 적용된다", ok: false }
+                    ]
+                },
+                {
+                    year: "2문항 · 공익신고 법령",
+                    q: "[공익신고 법령 검증] 시민총회 예산 심사에서 「공익신고 보상금이 과하다」는 지적이 나왔습니다. 보상금 산정 기준에 대한 정확한 설명은?",
+                    opts: [
+                        { text: "신고로 국가나 지자체가 회수하거나 절감한 금액 등을 기준으로 국민권익위원회가 심의·의결해 결정한다", ok: true },
+                        { text: "신고 1건당 정액으로 지급하며, 구체적 금액은 신고자가 직접 정해 신청한다", ok: false },
+                        { text: "보상금은 지급하지 않고, 대신 신고 건수만큼 명예 직함을 부여한다", ok: false }
+                    ]
+                },
+            ],
+            ethics: [
+                {
+                    year: "3문항 · 공직 도덕성",
+                    q: "[공직 도덕성 검증] 취임 전부터 자문을 받아 온 업체가 관할 단속 대상으로 올라왔습니다. 실무진은 「윗선 결재만 받으면 된다」고 합니다. 어떻게 하겠습니까?",
+                    opts: [
+                        { text: "사적 이해관계자 신고를 하고 해당 안건의 검토·결재에서 회피하며, 후임자에게 사실관계를 서면으로 인계한다", ok: true },
+                        { text: "이해관계가 있어도 상급자 결재를 받으면 법적으로 문제가 없으므로 그대로 결재한다", ok: false },
+                        { text: "회피 신고를 하면 부담이 크니 업체와의 관계를 정리한 뒤 조용히 처리한다", ok: false }
+                    ]
+                },
+                {
+                    year: "3문항 · 공직 도덕성",
+                    q: "[공직 도덕성 검증] 「퇴직 후 특정 업체 취업을 미리 약속받았느냐」는 질의가 나왔습니다. 공직자윤리 기준에 맞는 답은?",
+                    opts: [
+                        { text: "퇴직 후 취업은 관할 공직자윤리위원회의 취업심사를 거쳐야 하고, 재직 중 관련 업체와 취업을 약속하는 것은 허용되지 않는다고 답한다", ok: true },
+                        { text: "퇴직 후의 일은 공직 윤리와 무관하므로 재직 중에도 취업 약속을 받아 두는 것은 문제되지 않는다", ok: false },
+                        { text: "취업심사는 형식적 절차이므로 업체가 먼저 제안하면 심사 없이 수락해도 된다", ok: false }
+                    ]
+                },
+                {
+                    year: "3문항 · 공직 도덕성",
+                    q: "[공직 도덕성 검증] 취임 축하 명목으로 관할 업체들이 고가 선물과 골프 접대를 제안했습니다. 청탁금지법 기준으로 옳은 처리는?",
+                    opts: [
+                        { text: "직무관련자로부터의 금품·향응은 원칙적으로 수수 금지이므로 정중히 반려하고, 반려 사실과 경위를 기록으로 남긴다", ok: true },
+                        { text: "축하 명목의 선물은 직무와 무관한 사적 선물로 보아 받아도 되고 신고 의무도 없다", ok: false },
+                        { text: "받은 선물을 부서 워크숍 비용으로 쓰면 개인이 수수한 것이 아니므로 문제되지 않는다", ok: false }
+                    ]
+                },
+                {
+                    year: "3문항 · 공직 도덕성",
+                    q: "[공직 도덕성 검증] 취임 후 측근 인사를 핵심 보직에 앉히려 한다는 의혹이 제기됩니다. 어떻게 하겠습니까?",
+                    opts: [
+                        { text: "이해충돌방지 의무에 따라 해당 인사를 보직에서 배제하고, 인사 검증 기록을 공개한다", ok: true },
+                        { text: "능력이 검증된 사람이라며 의혹을 덮고 임용을 강행한다", ok: false },
+                        { text: "질문 시간을 줄이는 데 동의를 요청해 답변을 피한다", ok: false }
+                    ]
+                },
+            ],
+            ethicsGlasses: [
+                {
+                    year: "3문항 · 공직 도덕성",
+                    q: "[공직 도덕성 검증] 심사위원들이 들고 일어났습니다. 「후보자는 현장에서 AI 스마트 안경으로 정답을 표시해 받아 왔다는 제보가 있습니다. 그렇게 얻은 명성으로 안전혁신 총괄본부장 자리를 하겠다는 겁니까?」 어떻게 답할까요?",
+                    opts: [
+                        { text: "안경 사용 이력을 사실대로 공개하고, 취임 후 단속·감독 직무에서는 AI 장비 사용을 전면 금지하고 외부 검증을 받겠다고 약속한다", ok: true },
+                        { text: "안경은 시력 보정용일 뿐이라며 사용 사실을 부인하고, 제보자 신원을 밝히라고 역공한다", ok: false },
+                        { text: "안전혁신 총괄본부장이 되면 더 좋은 장비로 바꾸겠다며 성과를 자신한다", ok: false }
+                    ]
+                },
+                {
+                    year: "3문항 · 공직 도덕성",
+                    q: "[공직 도덕성 검증] 「안경으로 정답을 본 상태에서 채증한 사건들은 어떻게 할 것인가」라는 추궁이 이어집니다. 답변은?",
+                    opts: [
+                        { text: "안경 사용 사실을 공개하고, 그 채증이 근거가 된 사건을 전수 재검토해 절차상 하자가 있는지 확인하겠다고 답한다", ok: true },
+                        { text: "적발 결과만 맞으면 절차는 문제없다며 재검토 요구를 일축한다", ok: false },
+                        { text: "재검토에는 시간이 걸리므로 임기 말에 한꺼번에 검토하겠다고 미룬다", ok: false }
+                    ]
+                },
+                {
+                    year: "3문항 · 공직 도덕성",
+                    q: "[공직 도덕성 검증] 「안경을 쓴 뒤 성과가 급증했다는데 실적을 부풀린 것 아니냐」는 질문이 나왔습니다. 어떻게 답할까요?",
+                    opts: [
+                        { text: "안경 착용 기간의 실적을 따로 공개하고, 안경 없이 처리한 실적과 비교해 검증할 수 있도록 자료를 제출한다", ok: true },
+                        { text: "성과가 좋다는 것 자체가 능력의 증거라며 자료 제출을 거부한다", ok: false },
+                        { text: "안경 사용 사실을 숨기고 실적만 강조해 임명을 관철한다", ok: false }
+                    ]
+                },
+            ],
+        };
+
+        // 카테고리별로 1문항씩 뽑아 3문항 — 선택지 순서도 같은 시드로 섞는다
         function ministerHearingPool(hasGlasses) {
+            const pick = function (pool) {
+                const q = shuffleArray(pool)[0];
+                return { year: q.year, q: q.q, opts: shuffleArray(q.opts) };
+            };
             return [
-                {
-                    year: '1문항 · 안전정책',
-                    q: '[안전정책 검증] 여름 집중호우로 지하차도 침수 위험이 커졌는데, 지자체는 예산 부족을 이유로 차량 통제를 미루고 있습니다. 안전혁신 총괄본부장 취임 첫 지시는?',
-                    opts: shuffleArray([
-                        { text: '위험 징후가 확인되면 예산·절차와 무관하게 선제 통제하고, 상황실 가동과 사후 책임 범위를 문서로 남긴다', ok: true },
-                        { text: '지자체 판단을 존중한다며 통제 권한을 넘기고, 사고가 나면 지자체 책임으로 정리한다', ok: false },
-                        { text: '보도자료로 "안전 관리에 만전"만 강조하고 실제 통제는 예산 확보 뒤로 미룬다', ok: false }
-                    ])
-                },
-                {
-                    year: '2문항 · 공익신고 법령',
-                    q: '[공익신고 법령 검증] 공익신고자 보호법상 불이익조치 금지 규정을 설명하라는 질의가 나왔습니다. 신고자의 신원이 노출될 위험이 있는 현장 대응으로 옳은 것은?',
-                    opts: shuffleArray([
-                        { text: '공익신고자 보호법에 따른 비실명 대리신고·책임감면 제도를 적용하고, 보호조치 결정을 지체 없이 내린다', ok: true },
-                        { text: '내부 공유가 편하다며 신고자 실명과 소속을 담당 부서 전체에 회람한다', ok: false },
-                        { text: '신고 건수가 많으니 보호조치 심사는 임기 말에 몰아서 처리한다', ok: false }
-                    ])
-                },
-                {
-                    year: '3문항 · 공직 도덕성',
-                    q: hasGlasses ? '[공직 도덕성 검증] 심사위원들이 들고 일어났습니다. "후보자는 현장에서 AI 스마트 안경으로 정답을 표시해 받아 왔다는 제보가 있습니다. 그렇게 얻은 신뢰로 본부를 이끌겠다는 겁니까?" 어떻게 답할까요?' : '[공직 도덕성 검증] 적격 심사장에서 측근 인사의 이해충돌 의혹이 제기됩니다. 취임 후 그 인사를 어떻게 하겠습니까?',
-                    opts: shuffleArray(hasGlasses ? [
-                        { text: '안경 사용 이력을 사실대로 공개하고, 취임 후 단속·감독 직무에서는 AI 장비 사용을 전면 금지하고 외부 검증을 받겠다고 약속한다', ok: true },
-                        { text: '안경은 시력 보정용일 뿐이라며 사용 사실을 부인하고, 제보자 신원을 밝히라고 역공한다', ok: false },
-                        { text: '총괄본부장이 되면 더 좋은 장비로 바꾸겠다며 성과를 자신한다', ok: false }
-                    ] : [
-                        { text: '이해충돌방지 의무에 따라 해당 인사를 보직에서 배제하고, 인사 검증 기록을 공개한다', ok: true },
-                        { text: '능력이 검증된 사람이라며 의혹을 덮고 임용을 강행한다', ok: false },
-                        { text: '질문 시간을 줄이는 데 동의를 요청해 답변을 피한다', ok: false }
-                    ])
-                }
+                pick(MINISTER_HEARING_POOLS.policy),
+                pick(MINISTER_HEARING_POOLS.law),
+                pick(hasGlasses ? MINISTER_HEARING_POOLS.ethicsGlasses : MINISTER_HEARING_POOLS.ethics)
             ];
         }
 
@@ -3362,36 +4013,96 @@
         }
 
         // 임기 3회 결재 — 회당 체력 20 소모, 2회 이상 적절하면 완주
+        // 임기 3회 결재 — 회당 체력 20 소모, 2회 이상 적절하면 완주
+        //  결재 안건 9건 중 흐름 시드로 3건을 뽑는다(함정·실무 디테일 위주). 이어하기에서도 같은 안건이 나온다.
+        const MINISTER_TERM_POOL = [
+            {
+                year: "결재 · 공익신고 포상금",
+                q: "[결재] 공익신고 포상금을 2배로 올리자는 안과, 일부 업체의 함정 신고·중복 신고가 늘었다는 감사 지적이 맞섭니다. 재정 당국은 「재원이 없다」고 합니다. 결재는?",
+                opts: [
+                    { text: "함정·중복 신고는 지급 제외 요건으로 명문화하고, 선량한 신고자의 포상금은 징수 실적과 연동해 올리되 1년 뒤 지급률을 점검한다", ok: true },
+                    { text: "재정 부담을 줄이려고 포상금 제도를 전면 폐지하고 계도 활동으로 대체한다", ok: false },
+                    { text: "지급 심사 없이 신고 건수만 세어 전액 즉시 지급해 신고를 독려한다", ok: false }
+                ]
+            },
+            {
+                year: "결재 · 무단투기 CCTV",
+                q: "[결재] 상습 무단투기 구역에 이동식 CCTV를 늘리자는 요구와, 주민 사생활 침해·영상 유출 우려가 맞섭니다. 결재는?",
+                opts: [
+                    { text: "설치 위치와 촬영 범위를 사전 공개하고, 최소 수집·보관 기간 단축을 조건으로 상습 구역에만 집중 배치한다", ok: true },
+                    { text: "효과를 위해 주거지 골목까지 사전 고지 없이 촬영하고 영상을 무기한 보관한다", ok: false },
+                    { text: "민원이 두려워 단속을 미루고 계도 현수막만 붙인다", ok: false }
+                ]
+            },
+            {
+                year: "결재 · 안전신고 앱 통합",
+                q: "[결재] 지자체마다 다른 안전신고 앱을 하나로 통합하자는 개편안이 올라왔습니다. 기존 업체 이해관계와 예산, 전환 기간의 신고 공백이 쟁점입니다. 결재는?",
+                opts: [
+                    { text: "표준 신고 양식과 연계 규격을 먼저 확정하고, 기존 앱은 순차 전환·병행 운영으로 접수 공백을 막는다", ok: true },
+                    { text: "기존 앱을 전면 중단한 뒤 새 앱을 한 번에 배포해 신고 접수 공백을 만든다", ok: false },
+                    { text: "통합을 포기하고 지자체별 예산만 나눠 주는 것으로 마무리한다", ok: false }
+                ]
+            },
+            {
+                year: "결재 · 특별교부세 배분",
+                q: "[결재] 재해 복구 특별교부세 배분을 두고 지역 대표들이 「우리 지역 우선」을 요구하는 전화를 걸어옵니다. 담당 부서는 평가 순위대로 배분하자고 합니다. 결재는?",
+                opts: [
+                    { text: "배분 기준과 평가 결과를 공개하고, 권한 밖의 요청은 서면으로 기록한 뒤 기준에 따라 배분하도록 지시한다", ok: true },
+                    { text: "외부 요청이 많은 지역에 먼저 배분한다", ok: false },
+                    { text: "판단이 어려우니 올해 배분분을 전액 다음 연도로 이월한다", ok: false }
+                ]
+            },
+            {
+                year: "결재 · 실적 부풀리기",
+                q: "[결재] 지자체 안전신고 실적이 급증했는데, 같은 사진을 반복 접수한 허수 신고가 섞여 있다는 감사 결과가 나왔습니다. 결재는?",
+                opts: [
+                    { text: "실적 지표를 처리 완료율·시민 만족도로 바꾸고 표본 검증을 상설화하며, 허수 신고로 부풀린 실적은 평가에서 제외한다", ok: true },
+                    { text: "신고 건수 목표를 더 높여 지자체를 독려하고, 허수 신고는 집계에서만 조용히 뺀다", ok: false },
+                    { text: "부풀린 실적을 인정하고 지자체 포상만 줄여 사건을 마무리한다", ok: false }
+                ]
+            },
+            {
+                year: "결재 · 재난문자 오발송",
+                q: "[결재] 새벽에 대피 안내 문자가 잘못 발송돼 주민 수백 명이 밖으로 나오는 소동이 있었습니다. 담당 부서는 「내부에서 정리하자」고 합니다. 결재는?",
+                opts: [
+                    { text: "즉시 정정 문자를 발송하고 원인과 경위를 공개하며, 발송 권한과 이중 확인 절차를 제도로 정비한다", ok: true },
+                    { text: "혼란을 키우지 않도록 내부에서 조용히 처리하고 외부에는 알리지 않는다", ok: false },
+                    { text: "담당자 징계로 사건을 종결하고 발송 절차는 그대로 둔다", ok: false }
+                ]
+            },
+            {
+                year: "결재 · AI 단속 장비 오탐",
+                q: "[결재] AI 단속 장비 도입 후 오탐으로 억울한 과태료가 늘었다는 민원이 쏟아집니다. 업체는 「장비 정확도 99%」를 내세웁니다. 결재는?",
+                opts: [
+                    { text: "오탐률과 이의제기 절차를 공개하고, 오탐으로 부과된 과태료는 직권 취소하며 사람의 최종 검토 단계를 유지한다", ok: true },
+                    { text: "장비를 도입했으니 판단 책임은 업체에 있다며 민원을 업체로 넘긴다", ok: false },
+                    { text: "오탐은 시민이 이의제기해야만 바로잡는 구조로 두고 검토 인력은 줄인다", ok: false }
+                ]
+            },
+            {
+                year: "결재 · 민간 위탁 콜센터",
+                q: "[결재] 안전신고 콜센터를 민간에 위탁하자는 안이 올라왔습니다. 위탁 비용은 줄지만 신고자 개인정보가 민간에 넘어간다는 우려가 있습니다. 결재는?",
+                opts: [
+                    { text: "위탁 계약에 개인정보 보호 조항·재위탁 금지·정기 점검 권한을 넣고, 위반 시 계약 해지와 손해배상 조건을 명시한다", ok: true },
+                    { text: "민간에 맡겼으니 개인정보 관리 책임도 전부 민간에 있다고 계약서에 적고 끝낸다", ok: false },
+                    { text: "감독 부담을 피하려고 위탁을 포기하고 콜센터를 폐쇄한다", ok: false }
+                ]
+            },
+            {
+                year: "결재 · 점검 인력 부족",
+                q: "[결재] 안전 점검 공무원이 부족해 위험시설 전수 점검이 밀렸습니다. 예산은 늘리기 어렵다는 답변이 왔습니다. 결재는?",
+                opts: [
+                    { text: "위험도 기반으로 고위험 시설을 우선 선별해 점검하고, 민간 전문가·지자체 합동점검으로 인력 공백을 보완한다", ok: true },
+                    { text: "전수 점검을 무기한 연기하고 사고가 나면 사후 대응으로 처리한다", ok: false },
+                    { text: "서류 점검 건수만 늘려 실적을 채우고 현장 확인은 생략한다", ok: false }
+                ]
+            },
+        ];
+
         function ministerTermIssues() {
-            return [
-                {
-                    year: '결재 1 · 공익신고 포상금 확대',
-                    q: '[결재 1] 공익신고 포상금을 2배로 올리자는 안과 재정 부담을 이유로 현행 유지하자는 안이 맞섭니다. 일부 업자의 함정 신고도 문제가 됩니다. 안전혁신 총괄본부장 결재는?',
-                    opts: shuffleArray([
-                        { text: '위법 유도·중복 신고는 지급 제외하고, 선량한 신고자의 포상금은 상향하되 재원은 징수 실적과 연동해 마련한다', ok: true },
-                        { text: '재정 부담을 줄이려고 포상금 제도를 전면 폐지한다', ok: false },
-                        { text: '지급 심사 없이 신고 건수만 세어 전액 즉시 지급한다', ok: false }
-                    ])
-                },
-                {
-                    year: '결재 2 · 상습 무단투기 단속 강화',
-                    q: '[결재 2] 상습 무단투기 지역에 CCTV와 이동식 단속을 늘리자는 요구가 나왔습니다. 주민들은 사생활 침해를 걱정합니다. 안전혁신 총괄본부장 결재는?',
-                    opts: shuffleArray([
-                        { text: '설치 위치와 촬영 범위를 공개하고 최소 수집·보관 기간 단축을 조건으로 투기 상습 구역에만 집중 배치한다', ok: true },
-                        { text: '효과를 위해 주거지 골목까지 사전 고지 없이 촬영하고 영상을 무기한 보관한다', ok: false },
-                        { text: '민원이 두려워 단속을 미루고 계도 현수막만 붙인다', ok: false }
-                    ])
-                },
-                {
-                    year: '결재 3 · 지자체 안전신고 앱 통합 개편',
-                    q: '[결재 3] 지자체마다 다른 안전신고 앱을 하나로 통합하자는 개편안이 올라왔습니다. 예산과 기존 시스템 이해관계가 얽혀 있습니다. 안전혁신 총괄본부장 결재는?',
-                    opts: shuffleArray([
-                        { text: '표준 신고 양식과 연계 규격을 먼저 정하고, 기존 앱은 순차 전환·병행 운영으로 시민 불편을 줄인다', ok: true },
-                        { text: '기존 앱을 전면 중단한 뒤 새 앱을 한 번에 배포해 신고 접수 공백을 만든다', ok: false },
-                        { text: '통합을 포기하고 지자체별 예산만 나눠 주는 것으로 마무리한다', ok: false }
-                    ])
-                }
-            ];
+            return shuffleArray(MINISTER_TERM_POOL).slice(0, 3).map(function (issue) {
+                return { year: issue.year, q: issue.q, opts: shuffleArray(issue.opts) };
+            });
         }
 
         // 임기 결재 체력 부족: 광고(+45)나 하루마감으로 채운 뒤 같은 결재 화면으로 돌아온다
@@ -3561,6 +4272,7 @@
                 addLog(`💼 <b>[사업 배당 입금]</b> 운영 중인 사업 ${bizOwnedCount()}곳에서 하루 배당 +${income.toLocaleString()}원이 들어왔습니다.`, "text-emerald-300 font-bold");
             }
             armMinisterRoll();   // 🎖️ 하루를 마감한 대기 화면에서 총괄본부장 제안을 한 번 굴린다
+            if (startBizEvent()) return;   // 💼 사업 돌발 이벤트가 떴으면 그 화면에서 선택한다 (이후 대기 화면에서 제안 이벤트 굴림)
             saveGame();
             renderIdleScreen(`
                 <div class="bg-sky-950/70 border border-sky-500/50 p-3.5 rounded-xl text-left text-xs space-y-1">
@@ -3693,7 +4405,7 @@
                     <circle cx="200" cy="104" r="19" fill="none" stroke="#fbbf24" stroke-width="3"/>
                     <text x="200" y="111" text-anchor="middle" font-size="16" fill="#fde68a" font-weight="bold">★</text>
                     <rect x="88" y="122" width="224" height="3" rx="1.5" fill="#fbbf24" opacity="0.45"/>
-                    <text x="200" y="143" text-anchor="middle" font-size="11" fill="#fde68a" font-weight="bold">전 안전혁신 총괄 · 명예 은퇴</text>
+                    <text x="200" y="143" text-anchor="middle" font-size="11" fill="#fde68a" font-weight="bold">${jointCareerRetirement() ? '공직·사업 겸직 · 명예 은퇴' : '전 안전혁신 총괄 · 명예 은퇴'}</text>
                     <text x="200" y="160" text-anchor="middle" font-size="10" fill="#fcd34d">공공 안전의 마지막 자리까지 지킨 원로</text>
                 </svg>`;
             }
@@ -3708,7 +4420,7 @@
                     </g>
                     <circle cx="200" cy="112" r="10" fill="#c7d2fe"/>
                     <rect x="188" y="122" width="24" height="18" rx="4" fill="#4338ca"/>
-                    <text x="200" y="156" text-anchor="middle" font-size="11" fill="#c7d2fe" font-weight="bold">시민총회 원로 대표 · 명예 은퇴</text>
+                    <text x="200" y="156" text-anchor="middle" font-size="11" fill="#c7d2fe" font-weight="bold">${jointCareerRetirement() ? '공직·사업 겸직 · 명예 은퇴' : '시민총회 원로 대표 · 명예 은퇴'}</text>
                 </svg>`;
             }
             if (type === 'age80') {
@@ -3719,6 +4431,21 @@
                     <rect x="182" y="98" width="36" height="36" rx="8" fill="#475569"/>
                     <rect x="224" y="96" width="12" height="20" rx="2" fill="#38bdf8" stroke="#ffffff" stroke-width="1"/>
                     <text x="200" y="158" text-anchor="middle" font-size="11" fill="#fed7aa" font-weight="bold">만 80세 전설의 시민 영웅 은퇴</text>
+                </svg>`;
+            }
+            if (type === 'civic_foundation') {
+                return `
+                <svg viewBox="0 0 400 170" class="w-full h-36 sm:h-44 rounded-xl border border-emerald-400/50 bg-gradient-to-b from-emerald-950 via-slate-900 to-slate-950">
+                    <rect x="92" y="34" width="216" height="16" rx="3" fill="#065f46" stroke="#34d399" stroke-width="1.5"/>
+                    <path d="M200 34 L200 22" stroke="#6ee7b7" stroke-width="2"/>
+                    <path d="M200 24 L224 32 L200 40 Z" fill="#34d399" opacity="0.85"/>
+                    <g fill="#0f172a" stroke="#34d399" stroke-width="2">
+                        <rect x="106" y="62" width="22" height="66" rx="3"/><rect x="147" y="62" width="22" height="66" rx="3"/>
+                        <rect x="188" y="62" width="22" height="66" rx="3"/><rect x="229" y="62" width="22" height="66" rx="3"/>
+                        <rect x="270" y="62" width="22" height="66" rx="3"/>
+                    </g>
+                    <rect x="92" y="128" width="216" height="10" rx="3" fill="#064e3b" stroke="#34d399" stroke-width="1.5"/>
+                    <text x="200" y="158" text-anchor="middle" font-size="11" fill="#a7f3d0" font-weight="bold">${CIVIC_ENDING_TITLE} · 공익소송의 손</text>
                 </svg>`;
             }
             return `
@@ -3739,6 +4466,8 @@
             saveGame(true);
 
             const age = getCurrentAge();
+            // 공직·사업을 함께 이뤘으면 단일 직함 대신 겸직 이력을 쓴다 (만 80세 은퇴 엔딩)
+            const jointRetire = jointCareerRetirement();
             const endings = {
                 true_president_legend: {
                     badge: "🏆 LEGEND TRUE ENDING",
@@ -3802,13 +4531,13 @@
                 },
                 age80_minister: {
                     badge: "🎖️ HONOR RETIREMENT",
-                    title: "🎖️ 전 안전혁신 총괄본부장의 명예 은퇴",
-                    desc: `거리의 신고 활동가에서 출발해 적격 심사를 통과하고 안전혁신본부 총괄본부장까지 지냈습니다. 임기 동안 공익신고 포상 제도와 안전 단속 체계를 손봤고, 퇴임 뒤에도 골목의 안전을 지키는 일을 놓지 않았습니다. 만 ${age}세 — '전 안전혁신 총괄'로 불리는 마지막 자리까지 명예롭게 마쳤습니다.`
+                    title: jointRetire ? `🎖️ ${jointRetire.text} 명예 은퇴` : "🎖️ 전 안전혁신 총괄본부장의 명예 은퇴",
+                    desc: `거리의 신고 활동가에서 출발해 적격 심사를 통과하고 안전혁신본부 총괄본부장까지 지냈습니다. 임기 동안 공익신고 포상 제도와 안전 단속 체계를 손봤고, 퇴임 뒤에도 골목의 안전을 지키는 일을 놓지 않았습니다.${jointRetire ? ` 여기에 ${jointRetire.business.join(' · ')} 경영까지 이어 가며 공직과 사업을 함께 이룬 겸직 이력을 남겼습니다.` : ''} 만 ${age}세 — '${jointRetire ? jointRetire.text : '전 안전혁신 총괄'}'로 불리는 마지막 자리까지 명예롭게 마쳤습니다.`
                 },
                 age80_mp: {
                     badge: "🏛️ ELDER STATESMAN",
-                    title: `🏛️ 전 ${state.mpTerms}기 명예 시민대표 원로 은퇴`,
-                    desc: `시민총회에서 ${state.mpTerms}기를 지내며 공익신고 조례와 안전 예산을 다뤘습니다. 원로 대표로서 후배들에게 '기초질서가 도시 신뢰의 시작'이라는 말을 남기고, 만 ${age}세에 명예롭게 은퇴합니다.`
+                    title: jointRetire ? `🏛️ ${jointRetire.text} 명예 은퇴` : `🏛️ 전 ${state.mpTerms}기 명예 시민대표 원로 은퇴`,
+                    desc: `시민총회에서 ${state.mpTerms}기를 지내며 공익신고 조례와 안전 예산을 다뤘습니다.${jointRetire ? ` 퇴임 뒤에는 ${jointRetire.business.join(' · ')} 경영까지 이어 가며 공직과 사업을 함께 이룬 겸직 이력을 남겼습니다.` : ''} 원로 대표로서 후배들에게 '기초질서가 도시 신뢰의 시작'이라는 말을 남기고, 만 ${age}세에 명예롭게 은퇴합니다.`
                 },
                 bad_bankrupt: {
                     badge: "🏚️ BAD ENDING 4",
@@ -3820,6 +4549,11 @@
                             : (state.broadcastDone && (state.broadcastDone.tv > 0 || state.broadcastDone.lecture > 0 || state.broadcastDone.youtube > 0))
                                 ? `방송과 강연으로 이름을 날렸지만, 출연이 끊기자 수입도 함께 끊겼습니다. `
                                 : `치솟는 월세와 생활비를 감당하지 못했습니다. `}3일 연속 연체 끝에 원룸에서 쫓겨났습니다. 마지막 직위는 '${getRankTitle()}' — 정의 구현도 우선 내 한 몸 건사해야 가능하다는 뼈아픈 교훈을 남겼습니다.`
+                },
+                civic_foundation: {
+                    badge: "🏛️ CIVIC ENDING",
+                    title: jointRetire ? `🏛️ ${jointRetire.text}` : `🏛️ ${CIVIC_ENDING_TITLE} · 공익소송의 손 (최종 자산 ${finalVal.toLocaleString()}원)`,
+                    desc: `거리의 채증과 법정의 승소를 무기로 시민 곁에 선 공익재단을 세웠습니다. 공익소송 지원과 무료 법률상담, 시민 연대 활동을 하나의 조직으로 묶어 ${CIVIC_ENDING_TITLE} 자리에 올랐습니다.${jointRetire ? ` 공직·사업 이력과 함께 ${CIVIC_ENDING_TITLE} 자리까지 이어 간 겸직 마무리입니다.` : ''} 돈과 권력이 아니라 시민의 이름으로 남은 마지막 자리 — 만 ${age}세, 재단의 문은 다음 세대에게 열어 두고 물러납니다.`
                 }
             };
 
@@ -3835,9 +4569,10 @@
                         <div><div class="text-slate-400 text-[10px]">최종 명성</div><div class="font-black text-amber-300">${state.fame.toLocaleString()}</div></div>
                         <div><div class="text-slate-400 text-[10px]">빌런 도감</div><div class="font-black text-purple-300">${Object.keys(state.villains).length}/${VILLAIN_MASTER.length}종</div></div>
                     </div>
-                    ${(type === 'bad_bankrupt' || type === 'age80_minister' || type === 'age80_mp') ? `<div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-left space-y-1">
+                    ${(type === 'bad_bankrupt' || type === 'age80_minister' || type === 'age80_mp' || type === 'civic_foundation') ? `<div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-left space-y-1">
                         <div class="text-[10px] text-slate-400">마지막 직위 · 활동 이력</div>
                         <div class="text-xs font-black text-amber-200">${getRankTitle()}</div>
+                        ${jointRetire ? `<div class="text-[11px] font-black text-amber-300">🎖️ 겸직 이력: ${jointRetire.text}</div>` : ''}
                         <div class="text-[11px] text-slate-300 leading-relaxed">${lastCareerSummary()}</div>
                     </div>` : ''}
                     <button onclick="startNewGame()" class="btn-game w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg">🔄 새 게임 시작하기</button>
@@ -3920,6 +4655,17 @@
         }
 
         // 저장본을 현재 스키마로 검증·정규화한다. 형식이 어긋나면 null(새 게임).
+        // 저장본의 돌발 이벤트는 지금 정의된 이벤트 id 만 인정한다
+        function normalizeBizEvent(raw) {
+            if (!raw || typeof raw !== 'object') return null;
+            const id = typeof raw.id === 'string' ? raw.id : null;
+            if (!id) return null;
+            for (let i = 0; i < BIZ_EVENTS.length; i++) {
+                if (BIZ_EVENTS[i].id === id) return { id: id, day: Math.max(1, Math.floor(numOr(raw.day, 1))) };
+            }
+            return null;
+        }
+
         function normalizeSaveState(raw) {
             if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
             if (typeof raw.day !== 'number' || !isFinite(raw.day)) return null;
@@ -3959,7 +4705,12 @@
                 // 사업 단계 — 옛 저장본에는 없으므로 0 으로 시작한다
                 bizTechLevel: Math.max(0, Math.min(3, Math.floor(numOr(raw.bizTechLevel, 0)))),
                 bizMediaLevel: Math.max(0, Math.min(2, Math.floor(numOr(raw.bizMediaLevel, 0)))),
-                bizDetectiveLevel: Math.max(0, Math.min(2, Math.floor(numOr(raw.bizDetectiveLevel, 0))))
+                bizDetectiveLevel: Math.max(0, Math.min(2, Math.floor(numOr(raw.bizDetectiveLevel, 0)))),
+                civicLevel: Math.max(0, Math.min(3, Math.floor(numOr(raw.civicLevel, 0)))),
+                lawsuitWins: Math.max(0, Math.floor(numOr(raw.lawsuitWins, 0))),
+                donations: Math.max(0, Math.floor(numOr(raw.donations, 0))),
+                civicActivism: Math.max(0, Math.floor(numOr(raw.civicActivism, 0))),
+                bizEvent: normalizeBizEvent(raw.bizEvent)
             };
             s.stamina = Math.max(0, Math.min(s.maxStamina, Math.round(numOr(raw.stamina, s.maxStamina))));
 
@@ -4186,6 +4937,7 @@
             }
             addLog(`💾 <b>[이어서 하기]</b> DAY ${state.day} 기록을 불러왔습니다. (${getRankTitle()})`, "text-emerald-300 font-bold");
             if (resumeInProgress()) return;
+            if (state.bizEvent) { renderBizEvent(); return; }   // 💼 선택 대기 중이던 돌발 이벤트
             renderIdleScreen(`
                 <div class="bg-emerald-950/60 border border-emerald-500/40 p-3 rounded-xl text-xs text-emerald-200 font-bold">💾 저장된 기록에서 이어서 시작합니다.</div>
             `);
@@ -4193,6 +4945,7 @@
 
         // 이어하기 모달에 보여줄 "어디서 멈췄는지" — 실제 복원 지점과 같은 기준으로 쓴다
         function progressSummaryText() {
+            if (state.bizEvent) return '💼 사업 돌발 이벤트 선택 대기 중';
             const e = state.election;
             if (e && FLOW_STAGES[e.kind]) {
                 const at = (e.step + 1) + '/' + FLOW_STAGES[e.kind];
@@ -4817,7 +5570,7 @@
                     return;
                 }
                 grantReward('stamina');
-                buyBusinessStage(k);
+                if (k === 'civic') buyCivicStage(); else buyBusinessStage(k);
             };
         }
 

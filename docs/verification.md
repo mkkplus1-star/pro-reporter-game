@@ -365,3 +365,35 @@ Lv.12 · 명성 6,000 · 빌런 도감 14종을 채우면 하루마감·순찰 �
 | 회귀 | `logic_test.py` · `toss/tests/logic_test.py` · `save_test.py` · `business_test.py` · `minister_test.py` · `ai_glasses_test.py` · `invest_test.py` · `toss_logic_test.py` · `static_check.py` · `check_neutral.py` 전부 통과(웹·토스 src/dist) |
 | 빌드 | `toss/build.sh` 재실행 — `dist == src`(PWA 배선 제외), 민감 표현·비속어 0건, 번들 연결 OK |
 | 라이브 | GitHub Pages 웹·토스 dist HTTP 200, 응답 본문에 `PRES_FAME_BASE = 11000` 포함 확인 |
+
+---
+
+## 🎙️ 방송 질문 확장 · 방송 도감 8/11/14 · 장관 고난도 문항 · 겸직 은퇴 (2026-12-10)
+
+사용자 요청 1·2·3·5번. 웹(`index.html`)·토스 순화판(`toss/src` → `toss/dist`) 함께 반영.
+
+| 항목 | 결과 |
+| --- | --- |
+| 방송 질문 | `BROADCAST_QUESTIONS` 등급별 3 → **10문항**(총 30). 도로교통법·공익신고자 보호법·과태료/범칙금·정보공개 등 실무 사실 기반, 등급별 문항 중복 0. `usedBroadcastIdx` 순환 출제로 10문항 소진 전 재출제 없음 |
+| 방송 도감 | 표시·판정 동시에 7/10/13 → **8/11/14**(`canYt`·`canLec`·`canTv`, 버튼 조건 문구) |
+| 인사청문회 | 카테고리별 **4문항 풀**(안전정책·공익신고 법령·공직 도덕성, 안경 보유자용 3문항) → 시드로 1문항씩 3문항 구성. `MINISTER_HEARING_POOLS` |
+| 임기 결재 | **9개 안건 풀**(`MINISTER_TERM_POOL`) → 시드로 3건. 함정·실무 디테일 선택지 포함 |
+| 이어하기 | `withFlowSeed` + `shuffleArray` 로 문항 선택·선택지 순서까지 같은 시드에 재현 |
+| 겸직 은퇴 | `bizCareerTitles()`·`politicalCareerTitles()`·`jointCareerRetirement()` — 공직+사업 모두 있을 때만 겸직 제목·본문·SVG 캡션·`🎖️ 겸직 이력` 카드 표기. 사업 직함은 `BUSINESS_DEFS.careerTitles`(단계별) |
+| 헤드리스 | `broadcast_joint_test.py` — 문항 수·중복·정답 1개·10회 순환 출제 · 8/11/14 경계(13종에서 공중파만 잠김) · 청문회/결재 시드 재현 · 겸직/비겸직 엔딩(테크3·미디어2·탐정1) |
+| 회귀 | `logic` · `difficulty` · `minister` · `ai_glasses` · `midterm_election` · `fame_bonus` · `invest` · `toss save/business/logic` 전부 통과(웹·토스 src/dist) |
+| 순화 | `check_neutral.py` 민감 표현 0·비속어 0, `dist == src` |
+
+## 💼 사업 돌발 이벤트 · 🏛️ 시민공익재단 노선 (2026-12-10, 사용자 추가 결정 6·7번)
+
+| 항목 | 결과 |
+| --- | --- |
+| 돌발 이벤트 | `BIZ_EVENTS` 6종(역고소·보안 감사·팩트체크·세무 점검·지자체 공모·B2B 수주). 사업 1단계 이상 보유 시 하루마감마다 `BIZ_EVENT_CHANCE 0.32` 로 발생, B2B는 사업 Lv.2 이상만 후보 |
+| 선택지 | 각 3개, 자금·명성·체력 증감(자금 0원 하한, 체력 0~최대 범위). `state.bizEvent` 로 선택 전 저장·복원(`normalizeBizEvent`) |
+| 재단 노선 | `CIVIC_STAGES` 3단계(2,000,000 → 5,000,000 → 8,000,000원), 요건은 공익소송 승소 1/2/3회 · 기부 1/3/5회 · 시민 연대 0/3/5회. 설립마다 체력 -15 |
+| 누적 | `lawsuitWins`(공익소송 승소), `donations`(기부 30만), `civicActivism`(시민 연대 활동, 체력 25·명성 +120) |
+| 엔딩 | `civic_foundation` — 3단계 + 명성 6,000 + 자산 3,000,000원. 화면의 `🏁 재단 엔딩 도전`. 직함 `시민공익재단 이사장`(토스 `도시공익재단 이사장`) |
+| 80세 연동 | 우선순위 전 장관 > 전 국회의원 > 재단 > 민간 치안 그룹 > 시사 앵커 > 골목 파수꾼. 공직·사업 겸직 시 재단 직함도 겸직 이력에 포함 |
+| 헤드리스 | `civic_biz_event_test.py` — 이벤트 6종 형식·발생 조건·B2B 게이트·하루마감 발동·선택지 증감·자금 0 하한·저장 복원(정상/미정의 id/옛 저장본) · 재단 단계 요건·비용·체력·누적·엔딩·겸직 |
+| 시뮬 | `sim_civic.py`(정답률 95%·시드 10회): 광고 2회 DAY 63.9(만 63.3세) 10/10 · 광고 4회 DAY 29.4(만 45.9세) 10/10 · 0회 0/10(자금 병목) |
+| 회귀 | `business_test.py` 는 하루마감 난수를 고정(`restDay()`)해 돌발 이벤트가 자금 검증을 흔들지 않게 했고, 이벤트·재단은 전용 테스트로 분리 |

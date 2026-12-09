@@ -53,6 +53,9 @@ var document = {
   documentElement: { scrollWidth: 0 }
 };
 var window = this;
+// 사업 돌발 이벤트(랜덤)가 하루마감 자금 검증을 흔들지 않게 고정 난수로 하루를 마감한다.
+// 돌발 이벤트 자체는 civic_biz_event_test.py 가 따로 검증한다.
+function restDay(){ var r = Math.random; Math.random = function(){ return 0.99; }; nextDay(); Math.random = r; }
 var navigator = { userAgent: 'Mozilla/5.0 (Linux; Android 13) Chrome/120 Mobile Safari/537.36' };
 var location = { reload: function(){}, href: 'http://localhost/' };
 var localStorage = {
@@ -190,7 +193,7 @@ def t3_daily():
     state = defaultState();
     state.money = 100000;
     var d0 = state.day;
-    nextDay();
+    restDay();
     assert(state.day === d0 + 1, 'day advanced without business');
     assert(state.money === 100000 - 35000, 'living cost only: ' + state.money);
     assert(logs().indexOf('사업 배당') < 0, 'no biz log without business');
@@ -199,7 +202,7 @@ def t3_daily():
     state = defaultState();
     state.bizTechLevel = 1;
     state.money = 100000;
-    nextDay();
+    restDay();
     assert(state.money === 100000 + 65000 - 35000, 'income then living cost: ' + state.money);
     assert(state.day === 2, 'day 2');
     assert(logs().indexOf('사업 배당 입금') >= 0, 'biz income log');
@@ -211,7 +214,7 @@ def t3_daily():
     state.bizTechLevel = 3;
     state.money = 0;
     state.debtDays = 0;
-    nextDay();
+    restDay();
     assert(state.day === 2, 'day advanced thanks to dividend');
     assert(state.money === 430000 - 35000, 'dividend covered living cost: ' + state.money);
     assert(state.debtDays === 0, 'no debt');
@@ -219,7 +222,7 @@ def t3_daily():
     // 배당이 없고 잔고도 없으면 기존처럼 생활비 부족 화면
     state = defaultState();
     state.money = 0;
-    nextDay();
+    restDay();
     assert(state.day === 1, 'stays on same day when short');
     assert(stage().indexOf('생활비 부족') >= 0, 'shortage screen');
 
@@ -237,7 +240,7 @@ def t3_daily():
     state = defaultState();
     state.bizTechLevel = 3;
     state.money = 0;
-    nextDay();
+    restDay();
     assert(state.money === 395000, 'dividend-first path ok');
     """)
 
@@ -432,7 +435,7 @@ def t7_save_restore():
     resumeSavedGame();
     openBusinessScreen();
     assert(stage().indexOf('Lv.3/3') >= 0, 'screen after restore');
-    nextDay();
+    restDay();
     assert(logs().indexOf('사업 배당 입금') >= 0, 'dividend after restore');
     """)
 
@@ -489,9 +492,9 @@ def t10_no_freeload():
     // 1) 사업 없이 하루마감만 반복 → 생활비가 모자라 '생활비 부족' 화면에 막힌다
     state = defaultState();
     state.money = 50000;
-    nextDay();
+    restDay();
     assert(state.money === 15000, 'living cost only 1: ' + state.money);
-    nextDay();
+    restDay();
     assert(state.day === 2 && stage().indexOf('생활비 부족') >= 0, 'blocked at shortage screen');
     // '그래도 하루 마감'을 누르면 연체가 쌓여 3일째 파산한다
     completeDayEnd(getDailyLivingCost());
@@ -513,7 +516,7 @@ def t10_no_freeload():
     state.bizTechLevel = 1;
     state.level = 8;
     state.money = 30000;
-    nextDay();
+    restDay();
     assert(state.money === 25000, 'Lv1 alone loses 5000/day at level 6: ' + state.money);
     completeDayEnd(getDailyLivingCost(), getBusinessDailyIncome());
     assert(state.money === 20000, 'Lv1 idle keeps shrinking: ' + state.money);

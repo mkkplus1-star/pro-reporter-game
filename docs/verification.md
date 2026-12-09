@@ -300,3 +300,27 @@ python3 static_check.py repo/index.html
 | 라이브 | 웹·토스 dist에서 임기(1선) 중 대통령 출마 버튼 노출·클릭 → 사퇴 확인 → 유세 전환까지 실제 클릭 확인. 민감 표현 0건 |
 
 검증 스크린샷·절차: [../evidence/midterm-election-2026-12-09/README.md](../evidence/midterm-election-2026-12-09/README.md)
+
+---
+
+## 🎖️ 행정안전부 장관 제안 이벤트 + 은퇴·파산 엔딩 정리 (2026-12-09, 커밋 `ac49b92` → `a310c8c`)
+
+Lv.12 · 명성 6,000 · 빌런 도감 14종을 채우면 하루마감·순찰 완료 후 27% 확률로 장관 내정 제안이 오고, 인사청문회 3문항(2문항 이상 통과) → 장관 임기 결재 3회(2회 이상 적절)를 거쳐 완주 보상을 받습니다. 토스 순화판은 같은 흐름을 `안전혁신본부 총괄본부장`·`적격 심사`·`총괄본부장 임기`로 순화했습니다.
+
+| 항목 | 결과 |
+| --- | --- |
+| 발생 요건 | `ministerEligible()` — Lv.12 이상 · 명성 6,000 이상 · 도감 14종 이상 · 유세/임기(`state.election`) 없음 · 역임·완주 이력 없음 |
+| 트리거 | `armMinisterRoll()`을 순찰 시작·하루마감에서 예약하고 `renderIdleScreen()` 끝에서 `rollMinisterOffer()`가 27%로 굴림 → `#minister-modal` 오버레이. 거절 시 패널티 없음·재제안 가능 |
+| 청문회 | `ministerHearing`(3단계): 안전정책 · 공익신고 법령 · 공직 도덕성. 2문항 이상 통과 시 취임, 낙마 시 명성 -200 (역임 기록 없음) |
+| AI 안경 | 보유 이력이 있으면 3문항이 '안경으로 정답을 받아 왔다'는 도덕성 압박 질문으로 교체. 착용 중이면 힌트(`AI 정답`) + 적발 30%(적발 시 내정 철회·명성 -1,000·압수). 제안 모달에서 바로 벗을 수 있음 |
+| 임기 | `ministerTerm`(3단계) 결재 — 공익신고 포상금 확대 · 상습 무단투기 단속 강화 · 지자체 안전신고 앱 통합 개편. **체력 소모 없음**, 2회 이상 적절하면 완주 |
+| 완주 보상 | 명성 +1,500 · 퇴임 특별 포상 1,500,000원 · `presMinisterBonus` +4%p(다음 대통령 선거 초기 지지율에 1회 적용) · HUD `🎖️ 전 행안부 장관` 배지 |
+| 경질 | 결재 2회 미달 시 보상 없음 · 명성 -200, `ministerServed`만 기록 |
+| 저장 | `ministerServed`·`ministerDone`·`presMinisterBonus` + `state.election`의 `ministerHearing`·`ministerTerm`(step·score·seed, vote 0). 옛 저장본은 기본값(false·0) |
+| 80세 엔딩 우선순위 | `age80_minister`(전 장관) > `age80_mp`(전 N선 국회의원) > `hero_corp` > `star_mc` > `age80` |
+| 파산 엔딩 | 제목·본문·요약 카드에 `getRankTitle()`(마지막 직위)와 `lastCareerSummary()`(장관·국회의원·방송·사업 이력)를 넣어 출신별 맞춤 마무리 |
+| 헤드리스 | `work/pro-reporter/minister_test.py` 신규 — 요건·확률·거절·청문회 통과/낙마·임기 완주/경질·체력 무소모·안경 연동/적발·이어하기·저장 호환·대선 보너스·80세 우선순위·파산 요약. 웹·토스 src·dist 통과 |
+| 회귀 | `logic_test.py` · `toss/tests/logic_test.py` · `save_test.py` · `business_test.py` · `difficulty_test.py`(웹·토스 dist) · `toss_logic_test.py` · `static_check.py` · `check_neutral.py` 전부 통과 |
+| 라이브 | 웹·토스 dist에서 하루마감 → 제안 → 청문회 → 임기 → 완주 보상 → 80세 전 장관/전 국회의원 은퇴 → 파산 엔딩까지 실제 클릭 확인. 순화판 민감 표현 0건 |
+
+검증 스크린샷·절차: [../evidence/minister-event-2026-12-09/README.md](../evidence/minister-event-2026-12-09/README.md)

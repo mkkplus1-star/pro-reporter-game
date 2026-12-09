@@ -349,3 +349,19 @@ Lv.12 · 명성 6,000 · 빌런 도감 14종을 채우면 하루마감·순찰 �
 | 라이브 | 웹·토스 dist에서 투자 체력·공익소송 회수·장관 결재 -20·상향된 출마 조건·초과 명성 보너스 노출을 실제 클릭으로 확인. 순화판 민감 표현 0건 |
 
 검증 스크린샷·절차: [../evidence/rebalance-2026-12-09/README.md](../evidence/rebalance-2026-12-09/README.md)
+
+---
+
+## ⚖️ 대통령 출마 기본 명성 12,000 → 11,000 (2026-12-09)
+
+대통령(토스 순화판: 안전국장) 출마 기본 명성 기준만 낮췄습니다. 웹(`index.html`)·토스 순화판(`toss/src` → `toss/dist`) 함께 반영했습니다.
+
+| 항목 | 결과 |
+| --- | --- |
+| 상수 | `PRES_FAME_BASE` **12,000 → 11,000**. 직전 임기 실패 패널티 `PRES_FAME_PENALTY 1,000`·빌런 도감 `PRES_MIN_DEX` 16종·Lv.15 조건은 그대로 |
+| 화면 문구 | 출마 배너·방송·정계 화면(`모두 충족` 카드)·HUD·유세 배지·시작 로그가 `info.requiredFame.toLocaleString()`·`flow.fameBonusBase`를 쓰므로 기준 명성이 `11,000`으로 표시됨(별도 하드코딩 없음) |
+| 턱걸이 기준선 | 대통령 턱걸이(명성 11,000) 시작 득표율 **37.0%** 유지 — 기준 명성을 넘긴 만큼만 초과 보너스(500당 +1.2%p, 상한 +12%p) |
+| 헤드리스 | `difficulty_test.py`(출마 화면 '명성 11,000'·`const PRES_FAME_BASE = 11000;`), `fame_bonus_test.py`(기준 11,000에서 초과 2,500 → +6.0·상한 +12·턱걸이 전정답 당선·1오답 낙선·배지/로그·저장 복원), `midterm_election_test.py`(`requiredFame === 11,000 + 1,000`) |
+| 회귀 | `logic_test.py` · `toss/tests/logic_test.py` · `save_test.py` · `business_test.py` · `minister_test.py` · `ai_glasses_test.py` · `invest_test.py` · `toss_logic_test.py` · `static_check.py` · `check_neutral.py` 전부 통과(웹·토스 src/dist) |
+| 빌드 | `toss/build.sh` 재실행 — `dist == src`(PWA 배선 제외), 민감 표현·비속어 0건, 번들 연결 OK |
+| 라이브 | GitHub Pages 웹·토스 dist HTTP 200, 응답 본문에 `PRES_FAME_BASE = 11000` 포함 확인 |

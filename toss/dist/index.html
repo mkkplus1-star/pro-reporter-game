@@ -126,7 +126,7 @@
                     <div id="reward-exp-count" class="text-[10px] font-bold text-emerald-400">–</div>
                 </button>
                 <button id="reward-stamina" onclick="openRewardCenter('stamina')" class="btn-game bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl py-1.5 px-1 text-center shadow">
-                    <div class="text-[11px] font-black text-white">🥤 체력 +45</div>
+                    <div class="text-[11px] font-black text-white">🥤 체력 +35</div>
                     <div id="reward-stamina-count" class="text-[10px] font-bold text-sky-400">–</div>
                 </button>
                 <button id="reward-money" onclick="openRewardCenter('money')" class="btn-game bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl py-1.5 px-1 text-center shadow">
@@ -259,9 +259,10 @@
         ];
 
         const VILLAIN_MILESTONES = [
-            { count: 6, title: '초보 도감 수집가', rewardMoney: 150000, rewardFame: 110, desc: '빌런 6종 등록 달성' },
-            { count: 12, title: '베테랑 감시관', rewardMoney: 450000, rewardFame: 300, desc: '빌런 12종 등록 달성' },
-            { count: 18, title: '전설의 빌런 헌터 (도감 완성)', rewardMoney: 1500000, rewardFame: 850, desc: '전체 18종 빌런 완벽 수집!' }
+            // 2026-12-10 상향: 6/12종 → 8/13종, 포상금 15만/45만/150만 → 10만/30만/100만, 명성 110/300/850 → 70/200/600
+            { count: 8, title: '초보 도감 수집가', rewardMoney: 100000, rewardFame: 70, desc: '빌런 8종 등록 달성' },
+            { count: 13, title: '베테랑 감시관', rewardMoney: 300000, rewardFame: 200, desc: '빌런 13종 등록 달성' },
+            { count: 18, title: '전설의 빌런 헌터 (도감 완성)', rewardMoney: 1000000, rewardFame: 600, desc: '전체 18종 빌런 완벽 수집!' }
         ];
 
         function defaultState() {
@@ -388,6 +389,7 @@
         const PRES_FAME_PENALTY = 1000;    // 직전 임기 실패 패널티
         const PRES_MIN_DEX = 16;           // 최종 단계 도전 빌런 도감 조건
         const PATROL_REWARD_MULT = 0.82;   // 순찰 1회 명성·EXP 배율 (18% 하향)
+        const PATROL_MONEY_MULT = 0.80;    // 순찰/제보 포상금 기본값 배율 (2026-12-10 20% 하향)
         const LAWSUIT_PRINCIPAL = 1200000; // 공익소송 펀딩 원금 (승소 시 회수)
         const LAWSUIT_AWARD = 600000;      // 승소 배상금
         const INVEST_STAMINA = { docu: 15, lawsuit: 20, biz: 15 };  // 투자 체력 소모
@@ -542,9 +544,9 @@
 
         // 레벨 + 실제 출연 성공을 모두 갖춰야 오르는 방송 직업 사다리
         const RANK_GOALS = [
-            { level: 4, kind: 'youtube', title: '블박 참교육 유튜버', how: '블박 제보 채널 출연 성공' },
-            { level: 6, kind: 'lecture', title: '동네 공익신고 일타강사', how: '일타강사 특강 성공' },
-            { level: 8, kind: 'tv', title: '공중파 출연 프로신고러', how: '공중파 시사토론 출연 성공' },
+            { level: 5, kind: 'youtube', title: '블박 참교육 유튜버', how: '블박 제보 채널 출연 성공' },
+            { level: 7, kind: 'lecture', title: '동네 공익신고 일타강사', how: '일타강사 특강 성공' },
+            { level: 9, kind: 'tv', title: '공중파 출연 프로신고러', how: '공중파 시사토론 출연 성공' },
             { level: 11, kind: 'all', title: '도시 공익감시관', how: '방송 3종(블박·특강·공중파) 모두 출연 성공' }
         ];
 
@@ -852,8 +854,9 @@
             }
 
             const camMult = 1 + (state.upgrades.camera - 1) * 0.22;
-            const money = Math.round(baseMoney * camMult);
-            // 2026-12-09 난이도 상향: 순찰 1회 명성·EXP 18% 하향 (포상금은 그대로)
+            // 2026-12-10 난이도 상향: 순찰/제보 포상금 기본값 -20% (PATROL_MONEY_MULT)
+            const money = Math.round(baseMoney * camMult * PATROL_MONEY_MULT);
+            // 2026-12-09 난이도 상향: 순찰 1회 명성·EXP 18% 하향
             const fame = Math.round(baseFame * camMult * PATROL_REWARD_MULT);
             state.money += money;
             state.fame += fame;
@@ -1608,7 +1611,7 @@
                     <button onclick="buyUpgrade('camera', ${camCosts[camLv] || 0})" ${camLv >= 4 || state.money < camCosts[camLv] ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-xs font-black text-white">📸 채증 장비 업그레이드 (현재 Lv.${camLv}/4)</div>
-                            <div class="text-[11px] text-slate-400">포상금·명성 획득량 +22% 영구 증가</div>
+                            <div class="text-[11px] text-slate-400">포상금·명성 획득량 +22% 영구 증가 · 🤖 AI 테크 엔딩 조건(Lv.4)</div>
                         </div>
                         <span class="text-xs font-black text-amber-300">${camLv >= 4 ? 'MAX' : `${camCosts[camLv].toLocaleString()}원`}</span>
                     </button>
@@ -1633,7 +1636,7 @@
                     <button onclick="buyAiGlasses()" ${state.money < AI_GLASSES_PRICE ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-cyan-700/70 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-xs font-black text-cyan-200">👓 AI 스마트 안경</div>
-                            <div class="text-[11px] text-slate-400">순찰 선택지에 정답 표시 · 방송·선출에 쓴 채 들어가면 부정행위 적발 리스크</div>
+                            <div class="text-[11px] text-slate-400">순찰 선택지에 정답 표시 · 방송·선출에 쓴 채 들어가면 부정행위 적발 리스크 · 🤖 AI 테크 엔딩 조건(보유)</div>
                         </div>
                         <span class="text-right"><span class="block text-xs font-black ${state.money < AI_GLASSES_PRICE ? 'text-slate-500' : 'text-amber-300'}">800,000원</span>${state.money < AI_GLASSES_PRICE ? '<span class="block text-[10px] font-black text-rose-400">자금 부족</span>' : ''}</span>
                     </button>`}
@@ -2440,7 +2443,8 @@
                     { label: 'AI 채증·보안 테크 Lv.3 (코스닥 상장)', met: lv >= 3 },
                     { label: '빌런 도감 14종 이상', met: vCount >= 14 },
                     { label: '보유 자산 4,000,000원 이상', met: state.money >= 4000000 },
-                    { label: '👓 AI 안경 보유 또는 채증 장비 Lv.3 이상', met: state.hasAiGlasses === true || state.upgrades.camera >= 3 }
+                    { label: '📸 채증 장비 Lv.4 이상 (현재 Lv.' + state.upgrades.camera + ')', met: state.upgrades.camera >= 4 },
+                    { label: '👓 AI 스마트 안경 보유', met: state.hasAiGlasses === true }
                 ];
             } else if (key === 'media') {
                 reqs = [
@@ -2452,7 +2456,7 @@
             } else if (key === 'detective') {
                 reqs = [
                     { label: '탐정·법률 컨설팅 Lv.2 (대형 법인 전환)', met: lv >= 2 },
-                    { label: '빌런 도감 15종 이상', met: vCount >= 15 },
+                    { label: '빌런 도감 16종 이상', met: vCount >= 16 },
                     { label: 'Lv.10 이상', met: state.level >= 10 },
                     { label: '보유 자산 3,000,000원 이상', met: state.money >= 3000000 }
                 ];
@@ -2525,6 +2529,7 @@
                         <div class="border-t border-slate-800 pt-2 space-y-1">
                             <div class="text-[10px] font-black text-slate-400">🏁 사업 엔딩 조건</div>
                             ${reqHtml}
+                            ${key === 'tech' ? `<div class="text-[10px] text-cyan-300/90 leading-relaxed border-t border-slate-800 pt-1.5">📸 채증 장비 Lv.${state.upgrades.camera}/4 · 👓 AI 안경 ${state.hasAiGlasses ? '보유' : '미보유'} — <b>두 장비를 모두 갖춰야</b> 유니콘 엔딩 조건이 열립니다.</div>` : ''}
                             <button onclick="achieveBusinessEnding('${key}')" ${check.ok ? '' : 'disabled'} class="btn-game w-full ${check.ok ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-500'} font-black py-2 rounded-lg text-[11px]">${check.ok ? '🏁 사업 엔딩 도전!' : '조건 미달'}</button>
                         </div>
                     </div>
@@ -2739,11 +2744,11 @@
                     <p class="text-xs text-slate-300 bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left leading-relaxed">
                         ${ui.runPhrase} ${ui.word} 조건(레벨 ${info.requiredLevel}·명성 ${info.requiredFame.toLocaleString()}·${ui.cycle} 주기)은 <b class="text-emerald-300">모두 충족</b>했습니다.<br>
                         체력이 <b>${info.staminaCost}</b> 필요한데 지금은 <b class="text-sky-300">${state.stamina}/${state.maxStamina}</b>입니다.
-                        ${info.staminaOk ? '이제 바로 ' + ui.word + '할 수 있습니다.' : '광고로 <b class="text-emerald-300">+45</b>를 채우거나 하루마감으로 회복하면 바로 ' + ui.word + '할 수 있습니다.'}
+                        ${info.staminaOk ? '이제 바로 ' + ui.word + '할 수 있습니다.' : '광고로 <b class="text-emerald-300">+35</b>를 채우거나 하루마감으로 회복하면 바로 ' + ui.word + '할 수 있습니다.'}
                     </p>`;
             const buttons = info.staminaOk
                 ? `<button onclick="electionRunClick('${kind}')" class="btn-game bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm">${ui.button} ➔</button>`
-                : `<button onclick="electionAdStamina('${kind}')" class="btn-game bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm">📺 광고 보고 체력 +45 채우기</button>
+                : `<button onclick="electionAdStamina('${kind}')" class="btn-game bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm">📺 광고 보고 체력 +35 채우기</button>
                         <button onclick="electionRestThenRun('${kind}')" class="btn-game bg-sky-600 hover:bg-sky-500 text-white font-black py-2.5 rounded-xl text-xs">🛌 하루마감 (체력 전부 회복)</button>`;
             document.getElementById('game-stage').innerHTML = head + `
                     <div class="grid grid-cols-1 gap-2">
@@ -2804,9 +2809,9 @@
         function openSideJobModal() {
             const age = getCurrentAge();
             const vCount = Object.keys(state.villains).length;
-            const canYt = state.level >= 4 && state.fame >= 700 && vCount >= 8;
-            const canLec = state.level >= 6 && state.fame >= 1600 && vCount >= 11;
-            const canTv = state.level >= 8 && state.fame >= 3200 && vCount >= 14;
+            const canYt = state.level >= 5 && state.fame >= 1000 && vCount >= 9;
+            const canLec = state.level >= 7 && state.fame >= 2200 && vCount >= 12;
+            const canTv = state.level >= 9 && state.fame >= 4200 && vCount >= 15;
             const nextMpTerm = state.mpTerms + 1;
             const penaltyFame = state.mpLastTermFailed ? 500 : 0;
             const requiredMpFame = MP_FAME_BASE + state.mpTerms * MP_FAME_PER_TERM + penaltyFame;
@@ -2845,7 +2850,7 @@
                     <button onclick="startBroadcast('youtube', 45, 85000, 45, 55)" ${!canYt || state.stamina < 45 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📺 <블박 제보 채널> 블랙박스 제보 출연</div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.4 · 명성 700 · 도감 8종 (${vCount}/8) | 체력 -45</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.5 · 명성 1,000 · 도감 9종 (${vCount}/9) | 체력 -45</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canYt ? '출연 ➔' : '조건 미달'}</span>
                     </button>
@@ -2853,7 +2858,7 @@
                     <button onclick="startBroadcast('lecture', 55, 180000, 70, 85)" ${!canLec || state.stamina < 55 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">🎓 동네 공익신고 일타강사 특강</div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.6 · 명성 1,600 · 도감 11종 (${vCount}/11) | 체력 -55</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.7 · 명성 2,200 · 도감 12종 (${vCount}/12) | 체력 -55</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canLec ? '강연 ➔' : '조건 미달'}</span>
                     </button>
@@ -2861,7 +2866,7 @@
                     <button onclick="startBroadcast('tv', 70, 320000, 110, 120)" ${!canTv || state.stamina < 70 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📡 공중파 시민토론 <현장 리포트 24></div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.8 · 명성 3,200 · 도감 14종 (${vCount}/14) | 체력 -70</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.9 · 명성 4,200 · 도감 15종 (${vCount}/15) | 체력 -70</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canTv ? '출연 ➔' : '조건 미달'}</span>
                     </button>
@@ -3738,7 +3743,7 @@
 
         // ==========================================
         // 6-C. 🎖️ 안전혁신본부 총괄본부장 내정 제안 (적격 심사 3문항 → 총괄본부장 임기 3회 결재)
-        //   - Lv.12 · 명성 6,500 · 빌런 도감 14종을 채우면 하루마감·순찰 완료 후 확률로 제안이 온다.
+        //   - Lv.12 · 명성 6,500 · 빌런 도감 15종(2026-12-10 상향)을 채우면 하루마감·순찰 완료 후 확률로 제안이 온다.
         //   - 거절하면 패널티 없이 다음 기회를 노리고, 적격 심사에서 2문항 이상 통과하면 취임한다.
         //   - 임기 결재 3회 중 2회 이상 적절하게 처리하면 완주 보상(명성·퇴임금·안전국장 선출 보너스)을 받는다.
         //   - 임기 결재 3회는 회당 체력 20을 쓴다(부족하면 광고·휴식으로 채운 뒤 결재).
@@ -3749,7 +3754,7 @@
             offerChance: 0.27,       // 조건 달성 후 하루마감·순찰 완료 1회당 제안 확률
             minLevel: 12,
             minFame: 6500,
-            minVillains: 14,
+            minVillains: 15,
             hearingPass: 2,          // 3문항 중 2문항 이상
             termPass: 2,             // 결재 3회 중 2회 이상
             hearingFailFame: 200,
@@ -4177,7 +4182,7 @@
             });
         }
 
-        // 임기 결재 체력 부족: 광고(+45)나 하루마감으로 채운 뒤 같은 결재 화면으로 돌아온다
+        // 임기 결재 체력 부족: 광고(+35)나 하루마감으로 채운 뒤 같은 결재 화면으로 돌아온다
         function ministerTermStaminaHelp() {
             if (state.gameEnded) return;
             if (!(state.election && state.election.kind === 'ministerTerm')) return;
@@ -4187,10 +4192,10 @@
                     <span class="bg-rose-500/20 text-rose-300 border border-rose-500/40 text-xs font-black px-3 py-1 rounded-full">🥤 체력 부족</span>
                     <p class="text-xs text-slate-300 bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">
                         임기 결재에는 회당 체력 <b>${cost}</b>이 필요합니다. 지금 체력은 <b class="text-sky-300">${state.stamina}/${state.maxStamina}</b>입니다.<br>
-                        광고로 <b class="text-emerald-300">+45</b>를 채우거나 하루마감으로 회복하면 같은 결재로 돌아옵니다.
+                        광고로 <b class="text-emerald-300">+35</b>를 채우거나 하루마감으로 회복하면 같은 결재로 돌아옵니다.
                     </p>
                     <div class="grid grid-cols-1 gap-2">
-                        <button onclick="ministerTermAd()" class="btn-game bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm">📺 광고 보고 체력 +45 채우기</button>
+                        <button onclick="ministerTermAd()" class="btn-game bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm">📺 광고 보고 체력 +35 채우기</button>
                         <button onclick="ministerTermRest()" class="btn-game bg-sky-600 hover:bg-sky-500 text-white font-black py-2.5 rounded-xl text-xs">🛌 하루마감 (체력 전부 회복)</button>
                         <button onclick="ministerTermBack()" class="btn-game bg-slate-700 hover:bg-slate-600 text-white font-black py-2.5 rounded-xl text-xs">✕ 결재 화면으로</button>
                     </div>
@@ -4749,7 +4754,7 @@
             });
         }
 
-        // 심의 체력 부족: 광고(+45)나 하루마감으로 채운 뒤 같은 심의 화면으로 돌아온다
+        // 심의 체력 부족: 광고(+35)나 하루마감으로 채운 뒤 같은 심의 화면으로 돌아온다
         function advisorTermStaminaHelp() {
             if (state.gameEnded) return;
             if (!(state.election && state.election.kind === 'advisorTerm')) return;
@@ -4759,10 +4764,10 @@
                     <span class="bg-rose-500/20 text-rose-300 border border-rose-500/40 text-xs font-black px-3 py-1 rounded-full">🥤 체력 부족</span>
                     <p class="text-xs text-slate-300 bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">
                         핵심 심의에는 회당 체력 <b>${cost}</b>이 필요합니다. 지금 체력은 <b class="text-sky-300">${state.stamina}/${state.maxStamina}</b>입니다.<br>
-                        광고로 <b class="text-emerald-300">+45</b>를 채우거나 하루마감으로 회복하면 같은 심의로 돌아옵니다.
+                        광고로 <b class="text-emerald-300">+35</b>를 채우거나 하루마감으로 회복하면 같은 심의로 돌아옵니다.
                     </p>
                     <div class="grid grid-cols-1 gap-2">
-                        <button onclick="advisorTermAd()" class="btn-game bg-sky-500 hover:bg-sky-400 text-slate-950 font-black py-3 rounded-xl text-sm">📺 광고 보고 체력 +45 채우기</button>
+                        <button onclick="advisorTermAd()" class="btn-game bg-sky-500 hover:bg-sky-400 text-slate-950 font-black py-3 rounded-xl text-sm">📺 광고 보고 체력 +35 채우기</button>
                         <button onclick="advisorTermRest()" class="btn-game bg-sky-600 hover:bg-sky-500 text-white font-black py-2.5 rounded-xl text-xs">🛌 하루마감 (체력 전부 회복)</button>
                         <button onclick="advisorTermBack()" class="btn-game bg-slate-700 hover:bg-slate-600 text-white font-black py-2.5 rounded-xl text-xs">✕ 심의 화면으로</button>
                     </div>
@@ -5245,10 +5250,10 @@
                     <span class="bg-rose-500/20 text-rose-300 border border-rose-500/40 text-xs font-black px-3 py-1 rounded-full">🥤 체력 부족</span>
                     <p class="text-xs text-slate-300 bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">
                         생방송·특집 기획에는 회당 체력 <b>${cost}</b>이 필요합니다. 지금 체력은 <b class="text-sky-300">${state.stamina}/${state.maxStamina}</b>입니다.<br>
-                        광고로 <b class="text-emerald-300">+45</b>를 채우거나 하루마감으로 회복하면 같은 기획으로 돌아옵니다.
+                        광고로 <b class="text-emerald-300">+35</b>를 채우거나 하루마감으로 회복하면 같은 기획으로 돌아옵니다.
                     </p>
                     <div class="grid grid-cols-1 gap-2">
-                        <button onclick="mcShowAd()" class="btn-game bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-black py-3 rounded-xl text-sm">📺 광고 보고 체력 +45 채우기</button>
+                        <button onclick="mcShowAd()" class="btn-game bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-black py-3 rounded-xl text-sm">📺 광고 보고 체력 +35 채우기</button>
                         <button onclick="mcShowRest()" class="btn-game bg-sky-600 hover:bg-sky-500 text-white font-black py-2.5 rounded-xl text-xs">🛌 하루마감 (체력 전부 회복)</button>
                         <button onclick="mcShowBack()" class="btn-game bg-slate-700 hover:bg-slate-600 text-white font-black py-2.5 rounded-xl text-xs">✕ 기획 화면으로</button>
                     </div>
@@ -5738,10 +5743,10 @@
                     <span class="bg-rose-500/20 text-rose-300 border border-rose-500/40 text-xs font-black px-3 py-1 rounded-full">🥤 체력 부족</span>
                     <p class="text-xs text-slate-300 bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">
                         특강·질의응답에는 회당 체력 <b>${cost}</b>이 필요합니다. 지금 체력은 <b class="text-sky-300">${state.stamina}/${state.maxStamina}</b>입니다.<br>
-                        광고로 <b class="text-emerald-300">+45</b>를 채우거나 하루마감으로 회복하면 같은 특강으로 돌아옵니다.
+                        광고로 <b class="text-emerald-300">+35</b>를 채우거나 하루마감으로 회복하면 같은 특강으로 돌아옵니다.
                     </p>
                     <div class="grid grid-cols-1 gap-2">
-                        <button onclick="profLectureAd()" class="btn-game bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3 rounded-xl text-sm">📺 광고 보고 체력 +45 채우기</button>
+                        <button onclick="profLectureAd()" class="btn-game bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3 rounded-xl text-sm">📺 광고 보고 체력 +35 채우기</button>
                         <button onclick="profLectureRest()" class="btn-game bg-sky-600 hover:bg-sky-500 text-white font-black py-2.5 rounded-xl text-xs">🛌 하루마감 (체력 전부 회복)</button>
                         <button onclick="profLectureBack()" class="btn-game bg-slate-700 hover:bg-slate-600 text-white font-black py-2.5 rounded-xl text-xs">✕ 특강 화면으로</button>
                     </div>
@@ -6417,6 +6422,9 @@
                 advisorDone: raw.advisorDone === true,
                 bizEvent: normalizeBizEvent(raw.bizEvent)
             };
+            // 2026-12-10 도감 마일스톤 기준 상향(6·12 → 8·13): 이미 받은 단계는 새 기준에서도 수령 완료로 옮긴다
+            if (s.claimedMilestones.indexOf(6) >= 0 && s.claimedMilestones.indexOf(8) < 0) s.claimedMilestones.push(8);
+            if (s.claimedMilestones.indexOf(12) >= 0 && s.claimedMilestones.indexOf(13) < 0) s.claimedMilestones.push(13);
             s.stamina = Math.max(0, Math.min(s.maxStamina, Math.round(numOr(raw.stamina, s.maxStamina))));
 
             const u = (raw.upgrades && typeof raw.upgrades === 'object') ? raw.upgrades : {};
@@ -6779,7 +6787,7 @@
             },
             rewards: {
                 exp:     { icon: '⚡', title: '정의 경험치 +60', short: '+60',  kind: 'exp',     amount: 60,    daily: 5, cooldownSec: 20 },
-                stamina: { icon: '🥤', title: '체력 긴급 회복 +45', short: '+45', kind: 'stamina', amount: 45,    daily: 5, cooldownSec: 20 },
+                stamina: { icon: '🥤', title: '체력 긴급 회복 +35', short: '+35', kind: 'stamina', amount: 35,    daily: 5, cooldownSec: 20 },
                 money:   { icon: '💸', title: '긴급 지원금 +35,000원', short: '3.5만', kind: 'money', amount: 35000, daily: 3, cooldownSec: 60 }
             },
             demoSeconds: 8
@@ -7170,7 +7178,7 @@
             const cfg = AD_CONFIG.rewards[type];
             if (cfg.kind === 'stamina' && state.stamina >= state.maxStamina) {
                 addLog(`💧 <b>[체력이 가득 찼습니다]</b> 지금은 체력 회복 보상이 필요하지 않습니다. (${state.stamina}/${state.maxStamina})`, "text-slate-400");
-                showRewardResult('체력이 이미 가득 찼습니다', '순찰로 체력을 쓴 뒤 광고를 보면 +45를 채울 수 있습니다.', false);
+                showRewardResult('체력이 이미 가득 찼습니다', '순찰로 체력을 쓴 뒤 광고를 보면 +35를 채울 수 있습니다.', false);
                 return;
             }
             if (adRemaining(type) <= 0) {
@@ -7214,7 +7222,7 @@
                     <span class="bg-rose-500/20 text-rose-300 border border-rose-500/40 text-xs font-black px-3 py-1 rounded-full">🥤 체력 부족</span>
                     <p class="text-xs text-slate-300 bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">
                         순찰에는 체력 35가 필요합니다. 지금 체력은 <b class="text-sky-300">${state.stamina}/${state.maxStamina}</b>입니다.<br>
-                        광고를 보면 체력을 <b class="text-emerald-300">+45</b> 회복하고 바로 순찰할 수 있습니다.
+                        광고를 보면 체력을 <b class="text-emerald-300">+35</b> 회복하고 바로 순찰할 수 있습니다.
                     </p>
                     <div class="grid grid-cols-1 gap-2">
                         <button onclick="adThenPatrol()" class="btn-game bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm">📺 광고 보고 체력 회복 → 순찰</button>
@@ -7244,7 +7252,7 @@
                     <span class="bg-rose-500/20 text-rose-300 border border-rose-500/40 text-xs font-black px-3 py-1 rounded-full">🥤 체력 부족</span>
                     <p class="text-xs text-slate-300 bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">
                         ${label}에는 체력 <b>${cost}</b>이 필요합니다. 지금 체력은 <b class="text-sky-300">${state.stamina}/${state.maxStamina}</b>입니다.<br>
-                        광고를 보면 체력을 <b class="text-emerald-300">+45</b> 회복하고 바로 진행할 수 있습니다.
+                        광고를 보면 체력을 <b class="text-emerald-300">+35</b> 회복하고 바로 진행할 수 있습니다.
                     </p>
                     <div class="grid grid-cols-1 gap-2">
                         <button onclick="adThenInvest('${kind}')" class="btn-game bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm">📺 광고 보고 체력 회복 → ${label}</button>
@@ -7274,7 +7282,7 @@
                     <span class="bg-rose-500/20 text-rose-300 border border-rose-500/40 text-xs font-black px-3 py-1 rounded-full">🥤 체력 부족</span>
                     <p class="text-xs text-slate-300 bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">
                         ${def ? def.name : '사업'} 투자에는 체력 <b>${cost}</b>이 필요합니다. 지금 체력은 <b class="text-sky-300">${state.stamina}/${state.maxStamina}</b>입니다.<br>
-                        광고를 보면 체력을 <b class="text-emerald-300">+45</b> 회복하고 바로 투자할 수 있습니다.
+                        광고를 보면 체력을 <b class="text-emerald-300">+35</b> 회복하고 바로 투자할 수 있습니다.
                     </p>
                     <div class="grid grid-cols-1 gap-2">
                         <button onclick="adThenBiz('${key}')" class="btn-game bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm">📺 광고 보고 체력 회복 → 투자</button>

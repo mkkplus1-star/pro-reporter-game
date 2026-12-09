@@ -253,12 +253,17 @@ def t4_tech_ending():
     state = defaultState();
     state.bizTechLevel = 3;
     state.money = 4000000;
-    state.upgrades.camera = 3;
+    state.upgrades.camera = 4;
+    state.hasAiGlasses = true;                      // 2026-12-10: 채증 Lv.4 + AI 안경 둘 다 필요
     ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy','wastewater','pm_scooter','corridor_fire'].forEach(function(id){ state.villains[id] = 1; });
     assert(Object.keys(state.villains).length === 14, '14 villains');
     var chk = bizEndingCheck('tech');
-    assert(chk.ok === true, 'tech ending ready');
-    assert(chk.reqs.length === 4, 'tech has 4 requirements');
+    assert(chk.ok === true, 'tech ending ready (camera Lv.4 + AI glasses)');
+    assert(chk.reqs.length === 5, 'tech has 5 requirements');
+    assert(chk.reqs.some(function(r){ return r.label.indexOf('채증 장비 Lv.4') >= 0; }), 'camera Lv.4 requirement listed');
+    assert(chk.reqs.some(function(r){ return r.label === '👓 AI 스마트 안경 보유'; }), 'AI glasses requirement listed');
+    openBusinessScreen();
+    assert(stage().indexOf('AI 안경 보유') >= 0, 'business screen shows the equipment lock note');
 
     openBusinessScreen();
     assert(stage().indexOf('사업 엔딩 도전!') >= 0, 'ready button shown: ' + stage().slice(0, 200));
@@ -272,11 +277,11 @@ def t4_tech_ending():
     assert(s.indexOf('유니콘') >= 0, 'tech ending title');
     assert(s.length > 400, 'tech ending rendered');
 
-    // 조건 미달: 장비 없음
+    // 조건 미달: 장비 없음 (카메라 Lv.3 + 안경 없음)
     state = defaultState();
     state.bizTechLevel = 3;
     state.money = 4000000;
-    state.upgrades.camera = 2;
+    state.upgrades.camera = 3;
     state.hasAiGlasses = false;
     ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy','wastewater','pm_scooter','corridor_fire'].forEach(function(id){ state.villains[id] = 1; });
     assert(bizEndingCheck('tech').ok === false, 'blocked without gear');
@@ -285,10 +290,12 @@ def t4_tech_ending():
     achieveBusinessEnding('tech');
     assert(state.gameEnded === false && state.endingType === null, 'no ending when blocked');
 
-    // AI 안경으로 조건 충족
+    // AI 안경만으로는 부족 — 채증 장비 Lv.3 이면 여전히 미달
     state.hasAiGlasses = true;
     state.aiGlassesWorn = true;
-    assert(bizEndingCheck('tech').ok === true, 'AI glasses satisfy gear requirement');
+    assert(bizEndingCheck('tech').ok === false, 'glasses alone do not open the tech ending (needs camera Lv.4)');
+    state.upgrades.camera = 4;
+    assert(bizEndingCheck('tech').ok === true, 'camera Lv.4 + AI glasses open the tech ending');
 
     // 자산 조건 미달 (테크는 4,000,000원 이상)
     state.money = 3999999;
@@ -365,8 +372,8 @@ def t6_detective_ending():
     state.bizDetectiveLevel = 2;
     state.level = 10;
     state.money = 3000000;
-    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy','wastewater','pm_scooter','corridor_fire','food_hygiene'].forEach(function(id){ state.villains[id] = 1; });
-    assert(Object.keys(state.villains).length === 15, '15 villains');
+    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy','wastewater','pm_scooter','corridor_fire','food_hygiene','ticket_scalping'].forEach(function(id){ state.villains[id] = 1; });
+    assert(Object.keys(state.villains).length === 16, '16 villains');
     assert(bizEndingCheck('detective').ok === true, 'detective ending ready');
 
     achieveBusinessEnding('detective');
@@ -375,21 +382,21 @@ def t6_detective_ending():
     assert(s.indexOf('BIZ ENDING 3') >= 0, 'detective ending badge');
     assert(s.indexOf('탐정') >= 0, 'detective ending title');
 
-    // 도감 14종 → 미달 (탐정은 15종 이상, 2026-12-09 7차 조정)
+    // 도감 15종 → 미달 (탐정은 16종 이상, 2026-12-10 상향)
     state = defaultState();
     state.bizDetectiveLevel = 2;
     state.level = 10;
     state.money = 3000000;
-    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy','wastewater','pm_scooter','corridor_fire'].forEach(function(id){ state.villains[id] = 1; });
-    assert(Object.keys(state.villains).length === 14, '14 villains');
-    assert(bizEndingCheck('detective').ok === false, 'blocked at 14 villains');
+    ['smoker','disabled_park','disabled_block','forged_tag','reckless','school_zone','fire_hydrant','trash_dump','banner','origin_fake','valley_occupy','wastewater','pm_scooter','corridor_fire','food_hygiene'].forEach(function(id){ state.villains[id] = 1; });
+    assert(Object.keys(state.villains).length === 15, '15 villains');
+    assert(bizEndingCheck('detective').ok === false, 'blocked at 15 villains');
     var dchk = bizEndingCheck('detective');
     var dexReq = dchk.reqs.filter(function(r){ return r.label.indexOf('도감') >= 0; })[0];
-    assert(dexReq && dexReq.label === '빌런 도감 15종 이상' && dexReq.met === false, 'dex label 15: ' + (dexReq && dexReq.label));
+    assert(dexReq && dexReq.label === '빌런 도감 16종 이상' && dexReq.met === false, 'dex label 16: ' + (dexReq && dexReq.label));
 
-    // 레벨 미달 (도감은 15종으로 채워 둔다)
-    state.villains['food_hygiene'] = 1;
-    assert(Object.keys(state.villains).length === 15, '15 villains');
+    // 레벨 미달 (도감은 16종으로 채워 둔다)
+    state.villains['ticket_scalping'] = 1;
+    assert(Object.keys(state.villains).length === 16, '16 villains');
     state.level = 9;
     assert(bizEndingCheck('detective').ok === false, 'blocked on level');
 

@@ -97,18 +97,20 @@ for (var nc = 0; nc < NEW_SCEN.length; nc++) {
   assert(state.reportsSuccess === 1, 'report counted ' + NEW_SCEN[nc][2]);
 }
 
-// ---- 도감 마일스톤 6/12/18 수령 ----
+// ---- 도감 마일스톤 8/13/18 수령 (2026-12-10 상향) ----
 state = defaultState();
 VILLAIN_MASTER.forEach(function (v) { state.villains[v.id] = 1; });
 openVillainBook();
 assert(stage().indexOf('18종') >= 0, 'book shows 18 species total');
 VILLAIN_MILESTONES.forEach(function (m) { window.claimVillainMilestone(m.count); });
-assert(state.claimedMilestones.join(',') === '6,12,18', 'milestones 6/12/18: ' + state.claimedMilestones.join(','));
-assert(state.money === 30000 + 150000 + 450000 + 1500000, 'milestone money total: ' + state.money);
+assert(state.claimedMilestones.join(',') === '8,13,18', 'milestones 8/13/18: ' + state.claimedMilestones.join(','));
+assert(state.money === 30000 + 100000 + 300000 + 1000000, 'milestone money total: ' + state.money);
 
-// ---- 옛 저장본의 마일스톤 배열(4/8/12)도 그대로 읽혀 도감 화면이 깨지지 않는다 ----
+// ---- 옛 저장본의 마일스톤 배열(4/8/12)도 그대로 읽히고, 이미 받은 12단계는 13단계로 승계된다 ----
 var oldRec = parseSave(JSON.stringify({ version: 1, savedAt: 1, state: { day: 5, level: 3, money: 50000, claimedMilestones: [4, 8, 12], villains: { smoker: 1 } } }));
-assert(oldRec.state.claimedMilestones.join(',') === '4,8,12', 'old milestone array kept: ' + oldRec.state.claimedMilestones.join(','));
+assert(oldRec.state.claimedMilestones.join(',') === '4,8,12,13', 'old milestone array kept + 12→13 승계: ' + oldRec.state.claimedMilestones.join(','));
+var oldRec2 = parseSave(JSON.stringify({ version: 1, savedAt: 1, state: { day: 5, level: 3, money: 50000, claimedMilestones: [6], villains: { smoker: 1 } } }));
+assert(oldRec2.state.claimedMilestones.join(',') === '6,8', '옛 6단계 → 8단계 승계: ' + oldRec2.state.claimedMilestones.join(','));
 state = oldRec.state;
 openVillainBook();
 assert(stage().indexOf('18종') >= 0, 'book renders with old milestone array');
@@ -137,7 +139,7 @@ grantReward('money');
 assert(state.money === m0 + 35000, 'money +35000');
 state.stamina = 10;
 grantReward('stamina');
-assert(state.stamina === Math.min(state.maxStamina, 55), 'stamina +45');
+assert(state.stamina === Math.min(state.maxStamina, 45), 'stamina +35 (2026-12-10 상향)');
 state.exp = 0; state.level = 1; state.maxExp = 110;
 grantReward('exp');
 assert(state.exp === 60 && state.level === 1, 'exp +60 exact');

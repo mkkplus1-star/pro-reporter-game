@@ -82,6 +82,9 @@
                     <div id="hud-stamina" class="text-xs sm:text-sm font-black text-sky-400">100 / 100</div>
                 </div>
             </div>
+
+            <!-- 🗳️ 출마·도전 조건이 차면 어느 화면에서든 바로 출마할 수 있는 상시 배너 -->
+            <div id="hud-election-cta" class="hidden space-y-1.5"></div>
         </header>
 
         <!-- 중앙 메인 스테이지 -->
@@ -597,6 +600,14 @@
             document.getElementById('hud-living-cost').textContent = `일일 생활비: ${getDailyLivingCost().toLocaleString()}원`;
             document.getElementById('btn-villain-count').textContent = `${Object.keys(state.villains).length} / ${VILLAIN_MASTER.length}`;
 
+            const electionCta = document.getElementById('hud-election-cta');
+            if (electionCta) {
+                const ctaHtml = electionHudCtaHtml();
+                electionCta.innerHTML = ctaHtml;
+                if (ctaHtml) electionCta.classList.remove('hidden');
+                else electionCta.classList.add('hidden');
+            }
+
             const debtBadge = document.getElementById('hud-debt-badge');
             if (state.debtDays > 0) {
                 debtBadge.classList.remove('hidden');
@@ -664,6 +675,7 @@
                     </div>
                     ${state.stamina <= 30 ? `<div class="bg-orange-950/70 border border-orange-500/50 text-orange-200 text-xs p-2.5 rounded-xl">⚠️ <b>피로 누적(체력 30 이하):</b> 촬영 흔들림(반려율 35%) 및 오신고 페널티 1.5배가 적용됩니다!</div>` : ''}
                     ${extraHtml}
+                    ${electionCalloutHtml()}
                     <button onclick="openBusinessScreen()" class="btn-game w-full bg-slate-900 hover:bg-slate-800 border border-indigo-700/60 p-2.5 rounded-xl text-left flex justify-between items-center gap-2">
                         <div class="min-w-0">
                             <div class="text-xs font-black text-indigo-200">🏢 사업 경영 ${bizOwnedCount() > 0 ? `(${bizOwnedCount()}곳 운영 중)` : '— 아직 사업 없음'}</div>
@@ -1403,6 +1415,8 @@
                         <span class="bg-purple-500/20 text-purple-300 text-xs font-black px-3 py-1 rounded-full">👹 전국 빌런 도감 (${collectedCount}/${VILLAIN_MASTER.length}종 · 누적 ${totalReports}건)</span>
                         <button onclick="renderIdleScreen()" class="text-xs text-slate-400 hover:text-white font-bold">✕ 닫기</button>
                     </div>
+
+                    ${electionMiniCtaHtml(false)}
                     <div class="space-y-1.5">${milestoneHtml}</div>
                     <div class="max-h-60 overflow-y-auto custom-scroll space-y-2 pr-1">${cardsHtml}</div>
                 </div>
@@ -1437,6 +1451,8 @@
                         <span class="bg-indigo-500/20 text-indigo-300 text-xs font-black px-3 py-1 rounded-full">🛒 장비 상점 & 💎 공익재단/투자</span>
                         <button onclick="renderIdleScreen()" class="text-xs text-slate-400 hover:text-white font-bold">✕ 닫기</button>
                     </div>
+
+                    ${electionMiniCtaHtml(false)}
 
                     <button onclick="buyUpgrade('camera', ${camCosts[camLv] || 0})" ${camLv >= 4 || state.money < camCosts[camLv] ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
@@ -1832,12 +1848,197 @@
                         <span class="bg-indigo-500/20 text-indigo-300 text-xs font-black px-3 py-1 rounded-full">🏢 사업 경영 · 일일 배당 ${income.toLocaleString()}원</span>
                         <button onclick="renderIdleScreen()" class="text-xs text-slate-400 hover:text-white font-bold">✕ 닫기</button>
                     </div>
+
+                    ${electionMiniCtaHtml(false)}
                     <div class="bg-slate-950 border border-slate-800 p-2.5 rounded-xl text-[11px] text-slate-400 leading-relaxed text-left">
                         사업에 투자하면 <b class="text-emerald-300">하루마감마다 배당금</b>이 통장에 들어옵니다. 사업을 최종 단계까지 키우고 조건을 채우면 <b class="text-amber-300">사업 엔딩</b>에 도전할 수 있습니다.
                     </div>
                     ${cards}
                 </div>
             `;
+        }
+
+        // ===== 🗳️ 임기·다른 행동 중 즉시 출마·도전 (2026-12-09) =====
+        //  임기 중이든 순찰·상점·결과 화면이든 같은 기준(레벨·명성·선거 주기)으로 판정하고,
+        //  조건이 차면 어느 화면에서든 바로 출마·도전을 고를 수 있게 한다.
+        //  체력만 모자라면 '조건은 모두 충족'을 알리고 채우는 길(광고·하루마감)을 함께 보여 준다.
+        const ELECTION_UI = {
+            mp: {
+                emoji: '🏛️', name: '국회의원', cycle: '총선', word: '출마',
+                runPhrase: '국회의원 선거',
+                banner: '🗳️ 지금 국회의원 선거 출마 가능!',
+                button: '🏛️ 국회의원 선거 출마'
+            },
+            pres: {
+                emoji: '👑', name: '대통령', cycle: '대선', word: '출마',
+                runPhrase: '대통령 선거',
+                banner: '👑 지금 대통령 선거 출마 가능!',
+                button: '👑 대통령 선거 출마'
+            }
+        };
+
+        // 후보 한 명의 출마·도전 요건 (openSideJobModal 과 같은 기준을 쓴다)
+        function electionRunInfo(kind) {
+            const isPres = kind === 'pres';
+            const age = getCurrentAge();
+            const requiredLevel = isPres ? 15 : 11;
+            const requiredFame = isPres
+                ? 9000 + (state.mpLastTermFailed ? 1000 : 0)
+                : 4800 + state.mpTerms * 900 + (state.mpLastTermFailed ? 500 : 0);
+            const staminaCost = isPres ? 85 : 60;
+            const ageOk = isPres ? presElectionAgeOk(age) : mpElectionAgeOk(age);
+            return {
+                kind: isPres ? 'pres' : 'mp',
+                ui: ELECTION_UI[isPres ? 'pres' : 'mp'],
+                age: age,
+                requiredLevel: requiredLevel,
+                requiredFame: requiredFame,
+                staminaCost: staminaCost,
+                ageOk: ageOk,
+                levelOk: state.level >= requiredLevel,
+                fameOk: state.fame >= requiredFame,
+                staminaOk: state.stamina >= staminaCost,
+                // ready = 레벨·명성·선거 주기 충족 (체력은 staminaOk 로 따로 본다)
+                ready: ageOk && state.level >= requiredLevel && state.fame >= requiredFame,
+                nextAge: isPres ? nextElectionAge(age, PRES_MIN_AGE, PRES_CYCLE) : nextElectionAge(age, MP_MIN_AGE, MP_CYCLE)
+            };
+        }
+        // 출마 요건(레벨·명성·선거 주기)이 지금 충족되는가 — 체력은 보지 않는다
+        function canRunMpNow() { return electionRunInfo('mp').ready; }
+        function canRunPresNow() { return electionRunInfo('pres').ready; }
+
+        // 지금 화면에서 바로 띄울 후보. 유세·대통령 임기 중에는 새 도전을 띄우지 않고,
+        // 국회 임기 중에는 둘 다(임기를 사퇴하고 도전) 고를 수 있다.
+        function electionRunTargets() {
+            if (state.gameEnded) return [];
+            const kind = state.election && state.election.kind;
+            if (kind === 'mpCampaign' || kind === 'presCampaign' || kind === 'presTerm') return [];
+            const list = [];
+            if (canRunMpNow()) list.push(electionRunInfo('mp'));
+            if (canRunPresNow()) list.push(electionRunInfo('pres'));
+            return list;
+        }
+
+        function electionStaminaNote(info) {
+            return info.staminaOk
+                ? `체력 ${info.staminaCost} 사용 (현재 ${state.stamina})`
+                : `체력 ${info.staminaCost} 필요 · 지금 ${state.stamina} — 채우면 바로 ${info.ui.word} 가능`;
+        }
+
+        // 상단 상태창(HUD) 상시 배너 — 어느 화면에서든 보인다
+        function electionHudCtaHtml() {
+            if (state.screen === 'election' && state.election) return '';
+            return electionRunTargets().map((info) => `
+                    <div class="flex items-center justify-between gap-2 bg-amber-500/15 border border-amber-400/70 rounded-xl px-2.5 py-1.5 text-left">
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-black text-amber-200">${info.ui.banner}</div>
+                            <div class="text-[10px] text-slate-300 truncate">Lv.${info.requiredLevel} · 명성 ${info.requiredFame.toLocaleString()} · ${info.ui.cycle} 주기 충족 · ${electionStaminaNote(info)}</div>
+                        </div>
+                        <button onclick="electionRunClick('${info.kind}')" class="btn-game shrink-0 ${info.staminaOk ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-slate-800 hover:bg-slate-700 text-white'} font-black text-[11px] px-2.5 py-1.5 rounded-lg whitespace-nowrap">${info.ui.emoji} ${info.ui.word} ➔</button>
+                    </div>`).join('');
+        }
+
+        // 대기·결과 화면 큰 배너 (조건·체력 안내 포함)
+        function electionCalloutHtml() {
+            const list = electionRunTargets();
+            if (!list.length) return '';
+            return `<div class="space-y-2 w-full">` + list.map((info) => `
+                    <div class="bg-amber-500/10 border-2 border-amber-400/70 rounded-xl p-3 text-left space-y-1.5">
+                        <div class="text-xs sm:text-sm font-black text-amber-200">${info.ui.banner}</div>
+                        <div class="text-[11px] text-slate-300">조건: Lv.${info.requiredLevel} · 명성 ${info.requiredFame.toLocaleString()} · ${info.ui.cycle} 주기 — <b class="text-emerald-300">모두 충족</b><br>${electionStaminaNote(info)}</div>
+                        <button onclick="electionRunClick('${info.kind}')" class="btn-game w-full ${info.staminaOk ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-slate-800 hover:bg-slate-700 text-white'} font-black py-2.5 rounded-xl text-xs">${info.staminaOk ? `${info.ui.button} ➔` : `${info.ui.button} — 체력 채우고 바로`}</button>
+                    </div>`).join('') + `</div>`;
+        }
+
+        // 상점·도감·사업·임기 화면 한 줄 버튼 (inTerm: 임기 중 안내 문구 추가)
+        function electionMiniCtaHtml(inTerm) {
+            return electionRunTargets().map((info) => `
+                    <button onclick="electionRunClick('${info.kind}')" class="btn-game w-full bg-amber-500/15 hover:bg-amber-500/25 border ${info.staminaOk ? 'border-amber-400/80' : 'border-slate-600'} px-3 py-2 rounded-xl flex justify-between items-center gap-2 text-left">
+                        <span class="text-[11px] font-black ${info.staminaOk ? 'text-amber-200' : 'text-slate-300'}">${info.ui.banner}${inTerm ? ` <span class="font-bold text-slate-400">— 임기 중에도 바로 ${info.ui.word} 가능</span>` : ''}</span>
+                        <span class="text-[11px] font-black text-amber-300 whitespace-nowrap">${info.ui.emoji} ${info.ui.word} ➔</span>
+                    </button>`).join('');
+        }
+
+        // 출마·도전 버튼의 공통 진입점: 조건 확인 → 임기 중이면 사퇴 확인 → 체력 부족이면 회복 안내 → 바로 시작
+        function electionRunClick(kind) {
+            const info = electionRunInfo(kind);
+            if (!info.ready) return;                       // 조건(레벨·명성·주기) 미달이면 아무 일도 하지 않는다
+            if (state.election && state.election.kind === 'mpTerm') { openMpTermRunConfirm(kind); return; }
+            if (!info.staminaOk) { openElectionStaminaHelp(kind); return; }
+            if (kind === 'pres') startPresidentialElection();
+            else startMpElection();
+        }
+
+        // 체력만 모자를 때: 조건은 충족됐다는 사실과 채우는 동선을 보여 준다
+        function openElectionStaminaHelp(kind) {
+            const info = electionRunInfo(kind);
+            const ui = info.ui;
+            const head = `
+                <div class="w-full max-w-md space-y-3 text-center">
+                    <span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-black px-3 py-1 rounded-full">${ui.banner}</span>
+                    <p class="text-xs text-slate-300 bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left leading-relaxed">
+                        ${ui.runPhrase} ${ui.word} 조건(레벨 ${info.requiredLevel}·명성 ${info.requiredFame.toLocaleString()}·${ui.cycle} 주기)은 <b class="text-emerald-300">모두 충족</b>했습니다.<br>
+                        체력이 <b>${info.staminaCost}</b> 필요한데 지금은 <b class="text-sky-300">${state.stamina}/${state.maxStamina}</b>입니다.
+                        ${info.staminaOk ? '이제 바로 ' + ui.word + '할 수 있습니다.' : '광고로 <b class="text-emerald-300">+45</b>를 채우거나 하루마감으로 회복하면 바로 ' + ui.word + '할 수 있습니다.'}
+                    </p>`;
+            const buttons = info.staminaOk
+                ? `<button onclick="electionRunClick('${kind}')" class="btn-game bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm">${ui.button} ➔</button>`
+                : `<button onclick="electionAdStamina('${kind}')" class="btn-game bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm">📺 광고 보고 체력 +45 채우기</button>
+                        <button onclick="electionRestThenRun('${kind}')" class="btn-game bg-sky-600 hover:bg-sky-500 text-white font-black py-2.5 rounded-xl text-xs">🛌 하루마감 (체력 전부 회복)</button>`;
+            document.getElementById('game-stage').innerHTML = head + `
+                    <div class="grid grid-cols-1 gap-2">
+                        ${buttons}
+                        <button onclick="electionCloseGate()" class="btn-game bg-slate-700 hover:bg-slate-600 text-white font-black py-2.5 rounded-xl text-xs">✕ 돌아가기</button>
+                    </div>
+                </div>`;
+        }
+
+        window.electionAdStamina = async function (kind) {
+            await openRewardCenter('stamina');
+            if (electionRunInfo(kind).staminaOk) openElectionStaminaHelp(kind);
+        };
+        window.electionRestThenRun = function (kind) {
+            const d0 = state.day;
+            nextDay();
+            if (state.gameEnded || state.day === d0) return;   // 생활비 부족 등으로 하루마감이 막히면 그 안내를 그대로 둔다
+            openElectionStaminaHelp(kind);
+        };
+        function electionCloseGate() {
+            if (!resumeInProgress()) renderIdleScreen();
+        }
+
+        // 임기 중 출마: 남은 임기를 사퇴하고 새 선거로 넘어간다는 것을 먼저 확인받는다
+        function openMpTermRunConfirm(kind) {
+            const info = electionRunInfo(kind);
+            const ui = info.ui;
+            const term = (state.election && state.election.term) || state.mpTerms;
+            document.getElementById('game-stage').innerHTML = `
+                <div class="w-full max-w-md space-y-3 text-center">
+                    <span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-black px-3 py-1 rounded-full">${ui.banner}</span>
+                    <p class="text-xs text-slate-300 bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left leading-relaxed">
+                        지금 ${ui.word}하면 <b class="text-amber-300">${term}선 ${ELECTION_UI.mp.name} 임기를 사퇴</b>하고 ${ui.runPhrase}로 넘어갑니다.<br>
+                        남은 임기 활동과 정산금은 받지 못하고, ${ui.runPhrase}에서 이기지 못하면 의석도 돌아오지 않습니다.<br>
+                        <span class="text-slate-400">${electionStaminaNote(info)}</span>
+                    </p>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button onclick="abandonMpTermAndRun('${kind}')" ${info.staminaOk ? '' : 'disabled'} class="btn-game ${info.staminaOk ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-500'} font-black py-3 rounded-xl text-sm">${info.staminaOk ? `${ui.emoji} 사퇴하고 지금 ${ui.word}` : `체력 ${info.staminaCost} 필요 (현재 ${state.stamina})`}</button>
+                        ${info.staminaOk ? '' : `<button onclick="openElectionStaminaHelp('${kind}')" class="btn-game bg-amber-600 hover:bg-amber-500 text-white font-black py-2.5 rounded-xl text-xs">🥤 체력 채우고 ${ui.word}</button>`}
+                        <button onclick="electionCloseGate()" class="btn-game bg-slate-700 hover:bg-slate-600 text-white font-black py-2.5 rounded-xl text-xs">🏛️ 임기 계속</button>
+                    </div>
+                </div>`;
+        }
+
+        // 임기를 사퇴하고 새 선거 흐름으로 전환한다 (사퇴한 임기는 평가 미달이 아니므로 실패 패널티를 붙이지 않는다)
+        function abandonMpTermAndRun(kind) {
+            const flow = state.election;
+            const info = electionRunInfo(kind);
+            if (!flow || flow.kind !== 'mpTerm' || !info.ready || !info.staminaOk) return;
+            const term = flow.term;
+            clearFlow();
+            state.election = null;
+            addLog(`🏛️➡️${info.ui.emoji} <b>[임기 중 ${info.ui.runPhrase} ${info.ui.word}]</b> ${term}선 ${ELECTION_UI.mp.name} 임기를 사퇴하고 ${info.ui.runPhrase}에 나섭니다. (남은 임기 정산금 없음 · 의석 반납)`, "text-amber-300 font-bold");
+            if (kind === 'pres') startPresidentialElection();
+            else startMpElection();
         }
 
         function openSideJobModal() {
@@ -2119,6 +2320,8 @@
             if (resumeFlow) {
                 flow = resumeFlow;
             } else {
+                // 임기 중에 다른 화면에서 곧바로 불려도 임기를 말없이 버리지 않는다 → 사퇴 확인을 거친다
+                if (state.election && state.election.kind === 'mpTerm') { openMpTermRunConfirm('mp'); return; }
                 if (state.stamina < 60) return;
                 if (!mpElectionAgeOk(getCurrentAge())) return;   // 4년 주기(만 36·40·44…)에만 출마
                 state.stamina -= 60;
@@ -2419,6 +2622,7 @@
                             <span class="font-black text-indigo-300">🏛️ ${currentTerm}선 국회의원 (${cur.year})</span>
                             <span class="font-black ${approval < 40 ? 'text-rose-400 animate-pulse' : 'text-amber-300'}">의정 지지율: ${approval}% · 통과 점수: ${score}/${step} (4/4 필수)</span>
                         </div>
+                        ${electionMiniCtaHtml(true)}
                         ${termCaughtLoss > 0 ? `<div class="bg-rose-950/80 border border-rose-500/60 text-rose-200 text-[11px] font-bold p-2 rounded-lg text-left">👓🚨 임기 중 AI 안경 적발 — 명성 -${termCaughtLoss} · 안경 압수 (이후 정답 표시 없음)</div>` : ''}
                         ${aiGlassesBanner()}
                         <p class="text-xs sm:text-sm font-bold text-white bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">${cur.q}</p>
@@ -2493,6 +2697,8 @@
             if (resumeFlow) {
                 flow = resumeFlow;
             } else {
+                // 임기 중에 다른 화면에서 곧바로 불려도 임기를 말없이 버리지 않는다 → 사퇴 확인을 거친다
+                if (state.election && state.election.kind === 'mpTerm') { openMpTermRunConfirm('pres'); return; }
                 if (state.stamina < 85 || !presElectionAgeOk(getCurrentAge())) return;   // 5년 주기(만 40·45·50…)에만 출마
                 state.stamina -= 85;
                 updateHUD();

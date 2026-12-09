@@ -324,3 +324,28 @@ Lv.12 · 명성 6,000 · 빌런 도감 14종을 채우면 하루마감·순찰 �
 | 라이브 | 웹·토스 dist에서 하루마감 → 제안 → 청문회 → 임기 → 완주 보상 → 80세 전 장관/전 국회의원 은퇴 → 파산 엔딩까지 실제 클릭 확인. 순화판 민감 표현 0건 |
 
 검증 스크린샷·절차: [../evidence/minister-event-2026-12-09/README.md](../evidence/minister-event-2026-12-09/README.md)
+
+---
+
+## ⚖️ 체력소모·공익소송·난이도 상향 + 초과 명성 보너스 (2026-12-09)
+
+사용자가 만 60세 대통령 레전드 엔딩을 본 뒤 요청한 4가지 밸런스 수정에, 이어서 확정한 AI 안경 가격·명성 보너스를 더해 웹(`index.html`)·토스 순화판(`toss/src` → `toss/dist`)에 함께 반영했습니다.
+
+| 항목 | 결과 |
+| --- | --- |
+| 출마 기준 | 국회의원 `MP_FAME_BASE 5,800 + 임기×MP_FAME_PER_TERM 1,200 + 패널티 500`, 대통령 `PRES_FAME_BASE 12,000 + 패널티 1,000` **+ `PRES_MIN_DEX` 16종**. `electionRunInfo()`·`openSideJobModal()`·상단 배너가 같은 상수를 씀 |
+| 장관 제안 | `MINISTER.minFame` 6,000 → **6,500**(Lv.12·도감 14종 유지) |
+| 순찰 보상 | `PATROL_REWARD_MULT = 0.82` — `succeedReport()`의 명성·EXP와 긴급특보 보상에 적용(포상금 불변) |
+| 투자 체력 | `INVEST_STAMINA = { docu: 15, lawsuit: 20, biz: 15 }`. 버튼 잠금·`체력 부족` 안내·광고/휴식 동선(`showInvestStaminaShortage`, `showBusinessStaminaShortage`) |
+| 공익소송 회수 | 승소 시 `LAWSUIT_PRINCIPAL 1,200,000` 회수 + `LAWSUIT_AWARD 600,000` 입금, 명성 +600·즉시 레벨업 유지. 로그·결과 카드에 회수/배상금 표기. 패소는 1,500,000 손실·명성 -150 |
+| 장관 결재 체력 | `MINISTER.termStamina = 20` — `answerMinister()`가 차감 전에 검사하고, 부족하면 `ministerTermStaminaHelp()`로 광고(+45)/하루마감 후 같은 결재 복귀(`resumeInProgress()`) |
+| AI 안경 | `AI_GLASSES_PRICE` 1,000,000 → **800,000**, 상점 카드·구매 로그·압수 안내 문구 동기화 |
+| 초과 명성 보너스 | `FAME_VOTE_BONUS = { mp: {per 1.2, cap 10, step 500}, pres: {per 1.2, cap 12, step 500} }`, `fameVoteBonus()` — 출마 화면·HUD 배너·유세 화면 배지·시작 로그에 `+X.X%p (500당 +1.2%p)` 표시. `presMinisterBonus`·실패 패널티(-3.5%p)와 합산 |
+| 턱걸이 기준선 | `campaignBaseVote(stages)` = `50.1 - 정답 delta 합`. 국회의원 37.6%(합 12.5)·대통령 37.0%(합 13.1) → 모두 정답이면 50.1%, 한 문항 오답이면 미달. `buildPresCampaignStages()`로 대선 문항을 분리해 같은 함수로 역산 |
+| 저장 | 유세 흐름에 `fameBonus`·`fameBonusBase` 추가(`normalizeElectionFlow`), 옛 저장본은 0으로 복원해 이어하기 유지 |
+| 헤드리스 | `invest_test.py`(투자 체력·공익소송 원금 회수·기부 무소모), `fame_bonus_test.py`(턱걸이 전정답 당선/1오답 낙선·500당 보너스·상한·화면/로그·저장 복원), `difficulty_test.py`(순찰 18%·출마 기준·장관 6,500), `minister_test.py`(결재 -20·부족 시 복귀), `ai_glasses_test.py`(80만 원) |
+| 회귀 | `logic_test.py` · `toss/tests/logic_test.py` · `save_test.py` · `business_test.py` · `toss_logic_test.py` · `midterm_election_test.py` · `static_check.py` · `check_neutral.py` 전부 통과(웹·토스 src/dist) |
+| 시뮬 | `sim_q95_ads.py`(20시드)·`sim_q100.py`(12시드) — README 8차 표 참고. 95%: 대통령 무광고 4/20·2회 62세·4회 56세, 당선 76.3%(전설 63.0%) |
+| 라이브 | 웹·토스 dist에서 투자 체력·공익소송 회수·장관 결재 -20·상향된 출마 조건·초과 명성 보너스 노출을 실제 클릭으로 확인. 순화판 민감 표현 0건 |
+
+검증 스크린샷·절차: [../evidence/rebalance-2026-12-09/README.md](../evidence/rebalance-2026-12-09/README.md)

@@ -2346,6 +2346,7 @@
                 state.election = flow;
                 state.screen = 'election';
                 scheduleSave();
+                updateHUD();      // 상단 출마 배너를 바로 갱신한다 (유세가 시작되면 숨김)
             }
 
             const nextTerm = flow.term;
@@ -2367,7 +2368,7 @@
                     <div class="w-full max-w-md space-y-3 text-center">
                         <div class="flex justify-between items-center bg-indigo-950/90 border border-indigo-500/50 px-3 py-1.5 rounded-full text-xs">
                             <span class="font-black text-indigo-200">🗳️ 제${21 + state.mpTerms}대 총선 (${nextTerm}선 도전)</span>
-                            <span class="font-black ${voteShare >= winThreshold ? 'text-emerald-300' : 'text-amber-300'}">예상 득표율: ${voteShare.toFixed(1)}% (당선선 ${winThreshold.toFixed(1)}%)</span>
+                            <span class="font-black ${voteShare >= winThreshold ? 'text-emerald-300' : 'text-amber-300'}">예상 득표율: ${voteShare.toFixed(1)}% (당선 기준 ${winThreshold.toFixed(1)}%)</span>
                         </div>
                         ${hadFailPenalty ? `<div class="bg-rose-950/80 border border-rose-500/50 text-rose-200 text-[11px] px-3 py-1.5 rounded-lg font-bold">⚠️ 직전 ${state.mpTerms}선 임기 실패 패널티 적용 중 (초기 지지율 -3.5%)</div>` : ''}
                         <div class="text-xs font-black text-sky-300">${cur.phase}</div>
@@ -2439,7 +2440,7 @@
                 step: 0, score: 0, seed: newFlowSeed()
             };
             const flowSeed = flow.seed;
-            if (!resumeFlow) { state.election = flow; state.screen = 'election'; scheduleSave(); }
+            if (!resumeFlow) { state.election = flow; state.screen = 'election'; scheduleSave(); updateHUD(); }
             // 👓 AI 안경을 쓴 채 임기에 들어가면 부정행위 적발 리스크 (임기는 계속되지만 명성 타격 + 안경 압수)
             let termCaughtLoss = 0;
             if (!resumeFlow && aiGlassesRisk('term') === 'caught') {
@@ -2720,6 +2721,7 @@
                 state.election = flow;
                 state.screen = 'election';
                 scheduleSave();
+                updateHUD();      // 상단 출마 배너를 바로 갱신한다 (유세가 시작되면 숨김)
             }
 
             const hadFailPenalty = flow.hadFailPenalty;
@@ -2780,7 +2782,7 @@
                     <div class="w-full max-w-md space-y-3 text-center">
                         <div class="flex justify-between items-center bg-amber-950/90 border border-amber-500/50 px-3 py-1.5 rounded-full text-xs">
                             <span class="font-black text-amber-300">👑 제21대 대통령 선거 (${pStep + 1}/4단계)</span>
-                            <span class="font-black ${presVote >= 50.0 ? 'text-emerald-300' : 'text-sky-300'}">전국 지지율: ${presVote.toFixed(1)}% (당선선 50.0%)</span>
+                            <span class="font-black ${presVote >= 50.0 ? 'text-emerald-300' : 'text-sky-300'}">전국 지지율: ${presVote.toFixed(1)}% (당선 기준 50.0%)</span>
                         </div>
                         ${hadFailPenalty ? `<div class="bg-rose-950/80 border border-rose-500/50 text-rose-200 text-[11px] px-3 py-1.5 rounded-lg font-bold">⚠️ 직전 ${state.mpTerms}선 국회 임기 실패 패널티 적용 중 (초기 전국 지지율 -3.5%)</div>` : ''}
                         <div class="text-xs font-black text-amber-200">${cur.phase}</div>
@@ -2828,7 +2830,7 @@
                 step: 0, seed: newFlowSeed()
             };
             const flowSeed = flow.seed;
-            if (!resumeFlow) { state.election = flow; state.screen = 'election'; scheduleSave(); }
+            if (!resumeFlow) { state.election = flow; state.screen = 'election'; scheduleSave(); updateHUD(); }
             // 👓 AI 안경을 쓴 채 임기에 들어가면 부정행위 적발 리스크 (임기는 계속되지만 명성 타격 + 안경 압수)
             let termCaughtLoss = 0;
             if (!resumeFlow && aiGlassesRisk('term') === 'caught') {

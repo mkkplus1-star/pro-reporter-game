@@ -2355,6 +2355,7 @@
                 state.election = flow;
                 state.screen = 'election';
                 scheduleSave();
+                updateHUD();      // 상단 도전 배너를 바로 갱신한다 (선출 유세가 시작되면 숨김)
             }
 
             const nextTerm = flow.term;
@@ -2448,7 +2449,7 @@
                 step: 0, score: 0, seed: newFlowSeed()
             };
             const flowSeed = flow.seed;
-            if (!resumeFlow) { state.election = flow; state.screen = 'election'; scheduleSave(); }
+            if (!resumeFlow) { state.election = flow; state.screen = 'election'; scheduleSave(); updateHUD(); }
             // 👓 AI 안경을 쓴 채 임기에 들어가면 부정행위 적발 리스크 (임기는 계속되지만 명성 타격 + 안경 압수)
             let termCaughtLoss = 0;
             if (!resumeFlow && aiGlassesRisk('term') === 'caught') {
@@ -2729,6 +2730,7 @@
                 state.election = flow;
                 state.screen = 'election';
                 scheduleSave();
+                updateHUD();      // 상단 도전 배너를 바로 갱신한다 (선출 유세가 시작되면 숨김)
             }
 
             const hadFailPenalty = flow.hadFailPenalty;
@@ -2837,7 +2839,7 @@
                 step: 0, seed: newFlowSeed()
             };
             const flowSeed = flow.seed;
-            if (!resumeFlow) { state.election = flow; state.screen = 'election'; scheduleSave(); }
+            if (!resumeFlow) { state.election = flow; state.screen = 'election'; scheduleSave(); updateHUD(); }
             // 👓 AI 안경을 쓴 채 임기에 들어가면 부정행위 적발 리스크 (임기는 계속되지만 명성 타격 + 안경 압수)
             let termCaughtLoss = 0;
             if (!resumeFlow && aiGlassesRisk('term') === 'caught') {

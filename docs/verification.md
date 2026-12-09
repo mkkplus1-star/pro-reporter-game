@@ -278,3 +278,25 @@ python3 static_check.py repo/index.html
 | 라이브 | 웹·토스 dist 양쪽에서 사업 화면·투자·배당·엔딩 3종 실제 클릭 확인, 민감 표현 0건 |
 
 설계·수치·시뮬레이션·스크린샷: [docs/business-endings.md](business-endings.md)
+
+---
+
+## 🗳️ 임기·행동 중 즉시 출마 (2026-12-09, 커밋 `58c170d` → `4939201`)
+
+국회 임기 중이거나 순찰·상점·결과 화면을 보는 중에도 출마 요건(레벨·명성·선거 주기)이 차면 **어느 화면에서든 바로 출마**를 고를 수 있게 했습니다. 판정은 `electionRunInfo()` 한 곳에서 하고(`canRunMpNow()`·`canRunPresNow()`), 방송·정계 화면과 같은 조건을 씁니다.
+
+| 항목 | 결과 |
+| --- | --- |
+| 상단 상태창 배너 | 조건이 차면 `🗳️ 지금 국회의원 / 👑 대통령 선거 출마 가능!` 한 줄 + 출마 버튼. 유세·대통령 임기 중에는 사라짐(유세 시작 즉시 갱신) |
+| 대기·결과 화면 | 큰 배너(조건·체력 안내) — 순찰·방송·휴식 결과 포함. `electionCalloutHtml()` |
+| 상점·빌런도감·사업 화면 | 상단 한 줄 버튼. `electionMiniCtaHtml()` |
+| 국회 임기 화면 | 문항 위에 `👑 대통령 선거 출마`(또는 `🏛️ 국회의원 선거 출마`) 버튼 → 사퇴 확인 → 새 선거 흐름으로 전환 |
+| 임기 중 사퇴 처리 | `clearFlow()` 후 새 흐름 시작, 임기 정산금 없음·의석 반납, '임기 평가 미달' 패널티(`mpLastTermFailed`)는 붙이지 않음. 방송·정계 모달·직접 호출도 같은 확인을 거침 |
+| 같은 해 재도전 차단 | `mpTerm.startAge`를 저장해, 임기를 시작한 해와 같은 주기 나이에서는 다음 총선(시민대표) 도전을 띄우지 않음. 옛 저장본에 없으면 띄우지 않음(보수적) |
+| 체력 부족 | 출마를 시작하지 않고 `조건은 모두 충족` + 체력 수치 + 광고(+45)·하루마감 동선 안내 |
+| 저장 | `proReporterSave.v1` 형식 유지. `mpTerm` 흐름에 `startAge`(선택)만 추가 — 없으면 기존처럼 복원 |
+| 헤드리스 | `work/pro-reporter/midterm_election_test.py` 신규 — 웹·토스 src·dist 3빌드 통과 |
+| 회귀 | `logic_test.py` · `difficulty_test.py` · `save_test.py` · `business_test.py` · `toss_logic_test.py` · `static_check.py` · `check_neutral.py` 전부 통과 |
+| 라이브 | 웹·토스 dist에서 임기(1선) 중 대통령 출마 버튼 노출·클릭 → 사퇴 확인 → 유세 전환까지 실제 클릭 확인. 민감 표현 0건 |
+
+검증 스크린샷·절차: [../evidence/midterm-election-2026-12-09/README.md](../evidence/midterm-election-2026-12-09/README.md)

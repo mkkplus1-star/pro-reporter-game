@@ -2816,9 +2816,10 @@
             const age = getCurrentAge();
             const vCount = Object.keys(state.villains).length;
             // 2026-12-10 7차: 레벨 Lv.6/8/10 → Lv.5/7/9 (도감 10/13/15 · 명성은 그대로)
-            const canYt = state.level >= 5 && state.fame >= 1000 && vCount >= 10;
-            const canLec = state.level >= 7 && state.fame >= 2200 && vCount >= 13;
-            const canTv = state.level >= 9 && state.fame >= 4200 && vCount >= 15;
+            // 2026-12-10 12:41: 명성 1,000/2,200/4,200 → 800/1,800/3,500 · 블박 도감 10 → 11종
+            const canYt = state.level >= 5 && state.fame >= 800 && vCount >= 11;
+            const canLec = state.level >= 7 && state.fame >= 1800 && vCount >= 13;
+            const canTv = state.level >= 9 && state.fame >= 3500 && vCount >= 15;
             const nextMpTerm = state.mpTerms + 1;
             const penaltyFame = state.mpLastTermFailed ? 500 : 0;
             const requiredMpFame = MP_FAME_BASE + state.mpTerms * MP_FAME_PER_TERM + penaltyFame;
@@ -2857,7 +2858,7 @@
                     <button onclick="startBroadcast('youtube', 45, 70000, 70, 55)" ${!canYt || state.stamina < 45 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📺 <블박 제보 채널> 블랙박스 제보 출연</div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.5 · 명성 1,000 · 도감 10종 (${vCount}/10) | 체력 -45 · 성공 시 명성 +70</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.5 · 명성 800 · 도감 11종 (${vCount}/11) | 체력 -45 · 성공 시 명성 +70</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canYt ? '출연 ➔' : '조건 미달'}</span>
                     </button>
@@ -2865,7 +2866,7 @@
                     <button onclick="startBroadcast('lecture', 55, 150000, 110, 85)" ${!canLec || state.stamina < 55 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">🎓 동네 공익신고 일타강사 특강</div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.7 · 명성 2,200 · 도감 13종 (${vCount}/13) | 체력 -55 · 성공 시 명성 +110</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.7 · 명성 1,800 · 도감 13종 (${vCount}/13) | 체력 -55 · 성공 시 명성 +110</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canLec ? '강연 ➔' : '조건 미달'}</span>
                     </button>
@@ -2873,7 +2874,7 @@
                     <button onclick="startBroadcast('tv', 70, 270000, 180, 120)" ${!canTv || state.stamina < 70 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📡 공중파 시민토론 <현장 리포트 24></div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.9 · 명성 4,200 · 도감 15종 (${vCount}/15) | 체력 -70 · 성공 시 명성 +180</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.9 · 명성 3,500 · 도감 15종 (${vCount}/15) | 체력 -70 · 성공 시 명성 +180</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canTv ? '출연 ➔' : '조건 미달'}</span>
                     </button>

@@ -6388,6 +6388,9 @@
                 // 🏅 초과 명성 보너스 (옛 저장본에는 없다 → 0)
                 flow.fameBonus = Math.max(0, Math.min(12, Math.round(numOr(raw.fameBonus, 0) * 10) / 10));
                 flow.fameBonusBase = Math.max(0, Math.min(1000000, Math.round(numOr(raw.fameBonusBase, 0))));
+                // 🏛️ 역임 경력 보너스 (옛 저장본에는 없다 → 0)
+                flow.mpTermBonus = Math.max(0, Math.min(PRES_MP_TERM_BONUS_CAP, Math.round(numOr(raw.mpTermBonus, 0) * 10) / 10));
+                flow.mpTermTerms = Math.max(0, Math.min(9, Math.floor(numOr(raw.mpTermTerms, 0))));
             }
             if (kind === 'mpTerm' || kind === 'ministerTerm' || kind === 'ministerHearing'
                 || kind === 'advisorReview' || kind === 'advisorTerm'

@@ -2855,26 +2855,26 @@
                         <div class="text-[10px] text-slate-400 leading-relaxed">방송 출연 적발 ${AI_RISK_TEXT.broadcast} · 선출 도전 ${AI_RISK_TEXT.election} · 임기 활동 ${AI_RISK_TEXT.term} — 걸리면 명성 대폭 하락 + 안경 압수</div>
                     </div>` : ''}
 
-                    <button onclick="startBroadcast('youtube', 45, 70000, 45, 55)" ${!canYt || state.stamina < 45 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
+                    <button onclick="startBroadcast('youtube', 45, 70000, 70, 55)" ${!canYt || state.stamina < 45 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📺 <블박 제보 채널> 블랙박스 제보 출연</div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.6 · 명성 1,000 · 도감 10종 (${vCount}/10) | 체력 -45</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.6 · 명성 1,000 · 도감 10종 (${vCount}/10) | 체력 -45 · 성공 시 명성 +70</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canYt ? '출연 ➔' : '조건 미달'}</span>
                     </button>
 
-                    <button onclick="startBroadcast('lecture', 55, 150000, 70, 85)" ${!canLec || state.stamina < 55 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
+                    <button onclick="startBroadcast('lecture', 55, 150000, 110, 85)" ${!canLec || state.stamina < 55 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">🎓 동네 공익신고 일타강사 특강</div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.8 · 명성 2,200 · 도감 13종 (${vCount}/13) | 체력 -55</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.8 · 명성 2,200 · 도감 13종 (${vCount}/13) | 체력 -55 · 성공 시 명성 +110</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canLec ? '강연 ➔' : '조건 미달'}</span>
                     </button>
 
-                    <button onclick="startBroadcast('tv', 70, 270000, 110, 120)" ${!canTv || state.stamina < 70 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
+                    <button onclick="startBroadcast('tv', 70, 270000, 180, 120)" ${!canTv || state.stamina < 70 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📡 공중파 시민토론 <현장 리포트 24></div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.10 · 명성 4,200 · 도감 15종 (${vCount}/15) | 체력 -70</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.10 · 명성 4,200 · 도감 15종 (${vCount}/15) | 체력 -70 · 성공 시 명성 +180</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canTv ? '출연 ➔' : '조건 미달'}</span>
                     </button>

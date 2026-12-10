@@ -484,3 +484,23 @@ Lv.12 · 명성 6,000 · 빌런 도감 14종을 채우면 하루마감·순찰 �
 | 라이브(웹) | HTTP 200 · 556,907B · `PRES_MIN_LEVEL = 13` · `cost: 14000000, income: 330000` · `level: 3, cost: 4500000` · `money: 2000000` 확인. 방송·정계 화면 `조건: Lv.13 · 명성 11,000 이상 · 도감 16종 (16/16)`에 대권 도전 버튼 활성, 사업 화면 미디어 2단계 `14,000,000원 · 회수 약 43일`, 재단 `Lv.2/3 · 설립 자금 4,500,000원 · 보유 자산 2,000,000원 이상` — 스크린샷 `work/pro-reporter/evidence/rebalance6-2026-12-10/` |
 | 라이브(토스 dist) | HTTP 200 · 558,427B · 로컬 `toss/dist`와 같은 바이트 |
 | 상세 | `work/pro-reporter/sim/full_100_report_20261210_6th.md` |
+
+## ⚖️ 대통령 도감 16종 제거 · 🎙️ 방송 레벨 -1 (2026-12-10 7차)
+
+사용자 지시(2026-12-10 11:27) — "대통령 도감조건 빼고 방송출연 레벨 기준 -1". 웹(`index.html`)·토스 순화판(`toss/src` → `toss/build.sh` → `toss/dist`) 함께 반영, `.ait` 재포장.
+
+| 항목 | 결과 |
+| --- | --- |
+| 대통령 도감 | `const PRES_MIN_DEX = 16;` 삭제. `electionRunInfo()`의 `requiredVillains`·`villainsOk`, `ready` 조건, 방송·정계 카드의 `canPres`와 조건 문구(`도감 16종 (n/16)`)에서 모두 제거. 남은 조건은 **Lv.13(`PRES_MIN_LEVEL`) · 명성 11,000(+직전 임기 실패 시 +1,000) · 만 40세 이상 5년 주기 · 체력 85** |
+| HUD 정합 | `electionRunInfo()`의 하드코딩 `isPres ? 15 : 11` → `isPres ? PRES_MIN_LEVEL : 11`. 6차에서 화면(Lv.13)만 바꾸고 남아 있던 상단 배너 판정(15)을 상수로 통일 |
+| 방송 레벨 | `canYt` Lv.6 → **5**, `canLec` 8 → **7**, `canTv` 10 → **9**. 카드 조건 문구 `Lv.5/Lv.7/Lv.9`로 교체, 직업 사다리 `RANK_GOALS` 6/8/10 → **5/7/9**(11 유지). 도감 10/13/15 · 명성 1,000/2,200/4,200 · 포상 · 체력 소모는 그대로 |
+| 유지 | 탐정 엔딩 도감 16종, 간판 MC 도감 16종, 장관 14종, 자문 13종 등 다른 게이트는 건드리지 않음 |
+| 헤드리스 | `difficulty_test.py`(Lv.4 잠김·Lv.5 열림 / Lv.6·8 잠김·Lv.7·9 열림 / 조건 문구 `Lv.5·7·9` / 대통령 카드에 `도감 16종 (` 없음 / `PRES_MIN_DEX` 잔존 금지) · `broadcast_joint_test.py`(Lv.8·도감 15종이면 공중파 잠김 → Lv.9에서 해제) · `midterm_election_test.py`(도감 0종으로도 `canRunPresNow()` true, `requiredLevel` 11/13) — 웹·토스 src·dist 통과 |
+| 회귀 | `logic` · `difficulty` · `broadcast_joint` · `ai_glasses` · `minister` · `midterm_election` · `invest` · `fame_bonus` · `special3` · `civic_biz_event` · `static_check` · `toss_logic` · `toss logic/save/business`(src·웹) 전부 통과 |
+| 순화 | `check_neutral.py` 민감 표현 0 · 비속어 0 · `dist == src` · PWA 자산 OK |
+| `.ait` | 재포장 **269,632B** — `sources/` 3종 구성 유지, `byteLength` 1,010,641, deploymentId `0b41893f-af11-44f1-b665-22da6d43f7fe` |
+| 시뮬(광고 0회·25시드) | 대통령 96%(67.9 → **69.1일** · 만 70.4 → **71.0세**) · 미디어 100%(63.6 → 63.8일 · 63.0 → 63.1세) · 탐정 100%(59.3·60.9) · 테크 100%(72.1·67.2) · 재단 92%(65.2·63.8) 그대로. 100시드: 대통령 **98%**(68.2일·만 70.6세), 미디어 **100%**(63.3일·만 62.9세) — 6차와 같은 값 |
+| 시뮬 하네스 | `presReady()`·`stepPresident()`에서 `PRES_MIN_DEX` 참조 제거, `--gate-lv` 기본값 **5,7,9**, 대통령 게이트 `dex16` 마커 제거 |
+| 해석 | 도감 16종은 무광고 100% AI도 DAY 20.9에 채우던 조건이어서 난이도 곡선은 거의 그대로이고, 도감을 덜 모은 실제 플레이어의 출마 진입 장벽만 없어짐. 대통령 +1.2일은 도감 파밍 대신 카메라·다큐에 체력을 쓴 순서 차이 범위 |
+| 라이브(웹) | HTTP 200 · 556,159B · `PRES_MIN_DEX` 없음 · `canYt` Lv.5/`canLec` Lv.7/`canTv` Lv.9 · `PRES_MIN_LEVEL = 13` 확인 |
+| 라이브(토스 dist) | HTTP 200 · 558,057B · 로컬 `toss/dist`와 동일 |

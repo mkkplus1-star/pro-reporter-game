@@ -370,7 +370,7 @@
         }
 
         // ----- 2026-12-09 난이도·체력 밸런스 -----
-        //  · 선출 도전 명성 상향, 최종 단계는 빌런 도감 16종 조건 추가
+        //  · 선출 도전 명성 상향 (최종 단계 빌런 도감 16종 조건은 2026-12-10 7차에 제거)
         //  · 순찰 1회 명성·EXP 18% 하향으로 성장 속도 조절
         //  · 투자(다큐·공익소송·사업 단계)와 임기 결재에도 체력 소모
         const MP_FAME_BASE = 5800;         // 선출 도전 기본 명성
@@ -378,7 +378,6 @@
         const MP_FAME_PENALTY = 500;       // 직전 임기 실패 패널티
         const PRES_FAME_BASE = 11000;      // 최종 단계 도전 기본 명성 (2026-12-09 9차: 12,000 → 11,000)
         const PRES_FAME_PENALTY = 1000;    // 직전 임기 실패 패널티
-        const PRES_MIN_DEX = 16;           // 최종 단계 도전 빌런 도감 조건
         const PRES_MIN_LEVEL = 13;         // 최종 단계 도전 레벨 (2026-12-10 6차: Lv.15 → Lv.13)
         // 2026-12-10 4차: 순찰 포상(현금·명성·EXP) 30% 하향 — 방송 출연(7만·15만·27만)이
         //   체력 대비 확실한 상위 보상이 되도록. 삭감 폭은 광고 0회 시뮬로 확인
@@ -539,9 +538,9 @@
 
         // 레벨 + 실제 출연 성공을 모두 갖춰야 오르는 방송 직업 사다리
         const RANK_GOALS = [
-            { level: 6, kind: 'youtube', title: '블박 참교육 유튜버', how: '블박 제보 채널 출연 성공' },
-            { level: 8, kind: 'lecture', title: '동네 공익신고 일타강사', how: '일타강사 특강 성공' },
-            { level: 10, kind: 'tv', title: '공중파 출연 프로신고러', how: '공중파 시사토론 출연 성공' },
+            { level: 5, kind: 'youtube', title: '블박 참교육 유튜버', how: '블박 제보 채널 출연 성공' },
+            { level: 7, kind: 'lecture', title: '동네 공익신고 일타강사', how: '일타강사 특강 성공' },
+            { level: 9, kind: 'tv', title: '공중파 출연 프로신고러', how: '공중파 시사토론 출연 성공' },
             { level: 11, kind: 'all', title: '도시 공익감시관', how: '방송 3종(블박·특강·공중파) 모두 출연 성공' }
         ];
 
@@ -2632,12 +2631,10 @@
         function electionRunInfo(kind) {
             const isPres = kind === 'pres';
             const age = getCurrentAge();
-            const requiredLevel = isPres ? 15 : 11;
+            const requiredLevel = isPres ? PRES_MIN_LEVEL : 11;
             const requiredFame = isPres
                 ? PRES_FAME_BASE + (state.mpLastTermFailed ? PRES_FAME_PENALTY : 0)
                 : MP_FAME_BASE + state.mpTerms * MP_FAME_PER_TERM + (state.mpLastTermFailed ? MP_FAME_PENALTY : 0);
-            const requiredVillains = isPres ? PRES_MIN_DEX : 0;
-            const villainsOk = Object.keys(state.villains).length >= requiredVillains;
             const staminaCost = isPres ? 85 : 60;
             const ageOk = isPres ? presElectionAgeOk(age) : mpElectionAgeOk(age);
             return {
@@ -2646,16 +2643,14 @@
                 age: age,
                 requiredLevel: requiredLevel,
                 requiredFame: requiredFame,
-                requiredVillains: requiredVillains,
                 fameBonus: fameVoteBonus(isPres ? 'pres' : 'mp', requiredFame),
                 staminaCost: staminaCost,
                 ageOk: ageOk,
                 levelOk: state.level >= requiredLevel,
                 fameOk: state.fame >= requiredFame,
-                villainsOk: villainsOk,
                 staminaOk: state.stamina >= staminaCost,
                 // ready = 레벨·명성·선출 주기 충족 (체력은 staminaOk 로 따로 본다)
-                ready: ageOk && state.level >= requiredLevel && state.fame >= requiredFame && villainsOk,
+                ready: ageOk && state.level >= requiredLevel && state.fame >= requiredFame,
                 nextAge: isPres ? nextElectionAge(age, PRES_MIN_AGE, PRES_CYCLE) : nextElectionAge(age, MP_MIN_AGE, MP_CYCLE)
             };
         }
@@ -2811,10 +2806,10 @@
         function openSideJobModal() {
             const age = getCurrentAge();
             const vCount = Object.keys(state.villains).length;
-            // 2026-12-10 4차 상향: 도감 9/12/15 → 10/13/15 · 레벨 Lv.5/7/9 → Lv.6/8/10
-            const canYt = state.level >= 6 && state.fame >= 1000 && vCount >= 10;
-            const canLec = state.level >= 8 && state.fame >= 2200 && vCount >= 13;
-            const canTv = state.level >= 10 && state.fame >= 4200 && vCount >= 15;
+            // 2026-12-10 7차: 레벨 Lv.6/8/10 → Lv.5/7/9 (도감 10/13/15 · 명성은 그대로)
+            const canYt = state.level >= 5 && state.fame >= 1000 && vCount >= 10;
+            const canLec = state.level >= 7 && state.fame >= 2200 && vCount >= 13;
+            const canTv = state.level >= 9 && state.fame >= 4200 && vCount >= 15;
             const nextMpTerm = state.mpTerms + 1;
             const penaltyFame = state.mpLastTermFailed ? 500 : 0;
             const requiredMpFame = MP_FAME_BASE + state.mpTerms * MP_FAME_PER_TERM + penaltyFame;
@@ -2828,7 +2823,7 @@
             const presPenaltyFame = state.mpLastTermFailed ? 1000 : 0;
             const requiredPresFame = PRES_FAME_BASE + presPenaltyFame;
             const presFameBonus = fameVoteBonus('pres', requiredPresFame);
-            const canPres = state.level >= PRES_MIN_LEVEL && state.fame >= requiredPresFame && vCount >= PRES_MIN_DEX && presAgeOk;
+            const canPres = state.level >= PRES_MIN_LEVEL && state.fame >= requiredPresFame && presAgeOk;
             const mpWaitHtml = mpAgeOk ? ''
                 : `<div class="text-[10px] font-bold text-amber-400">🗳️ 시민대표 선출은 4년 주기 — 만 ${nextMpAge}세 선출까지 약 ${daysUntilElectionAge(nextMpAge, age)}일 남음 (현재 만 ${age}세)</div>`;
             const presWaitHtml = presAgeOk ? ''
@@ -2853,7 +2848,7 @@
                     <button onclick="startBroadcast('youtube', 45, 70000, 70, 55)" ${!canYt || state.stamina < 45 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📺 <블박 제보 채널> 블랙박스 제보 출연</div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.6 · 명성 1,000 · 도감 10종 (${vCount}/10) | 체력 -45 · 성공 시 명성 +70</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.5 · 명성 1,000 · 도감 10종 (${vCount}/10) | 체력 -45 · 성공 시 명성 +70</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canYt ? '출연 ➔' : '조건 미달'}</span>
                     </button>
@@ -2861,7 +2856,7 @@
                     <button onclick="startBroadcast('lecture', 55, 150000, 110, 85)" ${!canLec || state.stamina < 55 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">🎓 동네 공익신고 일타강사 특강</div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.8 · 명성 2,200 · 도감 13종 (${vCount}/13) | 체력 -55 · 성공 시 명성 +110</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.7 · 명성 2,200 · 도감 13종 (${vCount}/13) | 체력 -55 · 성공 시 명성 +110</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canLec ? '강연 ➔' : '조건 미달'}</span>
                     </button>
@@ -2869,7 +2864,7 @@
                     <button onclick="startBroadcast('tv', 70, 270000, 180, 120)" ${!canTv || state.stamina < 70 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📡 공중파 시민토론 <현장 리포트 24></div>
-                            <div class="text-[11px] text-slate-400">조건: Lv.10 · 명성 4,200 · 도감 15종 (${vCount}/15) | 체력 -70 · 성공 시 명성 +180</div>
+                            <div class="text-[11px] text-slate-400">조건: Lv.9 · 명성 4,200 · 도감 15종 (${vCount}/15) | 체력 -70 · 성공 시 명성 +180</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400">${canTv ? '출연 ➔' : '조건 미달'}</span>
                     </button>
@@ -2887,7 +2882,7 @@
                     <button onclick="startPresidentialElection()" ${!canPres || state.stamina < 85 ? 'disabled' : ''} class="btn-game w-full bg-amber-950 hover:bg-amber-900 border ${state.mpLastTermFailed ? 'border-rose-500' : 'border-amber-500'} p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-amber-300">🛡️ 안전국장 선출 도전 (후보 검증·시민투표 + 5년 임기)</div>
-                            <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-amber-200'}">조건: Lv.${PRES_MIN_LEVEL} · 명성 ${requiredPresFame.toLocaleString()} 이상 · 도감 16종 (${vCount}/16) · 만 40세 이상 5년 주기(40·45·50…) ${state.mpLastTermFailed ? '(⚠️ 직전 시민대표 활동 평가 미달 패널티: 명성+1,000 & 초기 신뢰도 -3.5%)' : ''} | 체력 -85</div>
+                            <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-amber-200'}">조건: Lv.${PRES_MIN_LEVEL} · 명성 ${requiredPresFame.toLocaleString()} 이상 · 만 40세 이상 5년 주기(40·45·50…) ${state.mpLastTermFailed ? '(⚠️ 직전 시민대표 활동 평가 미달 패널티: 명성+1,000 & 초기 신뢰도 -3.5%)' : ''} | 체력 -85</div>
                             ${presWaitHtml}
                             ${presFameBonus > 0 ? `<div class="text-[10px] font-bold text-emerald-300">${famePremiumLine('pres', presFameBonus)}</div>` : ''}
                             ${state.presMinisterBonus > 0 ? `<div class="text-[10px] font-bold text-amber-300">🎖️ 전 안전혁신 총괄 보너스: 안전국장 선출 도전 시 초기 신뢰도 +${state.presMinisterBonus}%p</div>` : ''}

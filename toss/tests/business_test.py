@@ -13,7 +13,7 @@
 - 사업 엔딩 3종 조건(자산 400만/350만/300만·명성·도감 14/없음/15종·레벨·방송·장비) 충족/미달 판정과 실제 엔딩 발동
 - 저장·복원: 사업 단계가 proReporterSave.v1 로 저장되고 새 컨텍스트에서 복원
 - 옛 저장본(사업 필드 없음) → 0 호환, 범위 밖 값 보정
-- '놀고먹기' 차단: 테크 1단계 배당은 레벨 7에서 본전(생활비 6.5만)이고 레벨 8부터는 하루 -5,000원이며, 누적 투자 회수에 33~58일이 걸린다
+- '놀고먹기' 차단: 테크 1단계 배당은 레벨 7에서 본전(생활비 6.5만)이고 레벨 8부터는 하루 -5,000원이며, 누적 투자 회수에 33~54일이 걸린다
 - 엔딩 13종 전부 렌더 오류 없음
 """
 import json, re, sys, pathlib, quickjs
@@ -167,7 +167,7 @@ def t2_invest():
     buyBusinessStage('media');
     buyBusinessStage('detective');
     assert(state.bizMediaLevel === 1 && state.bizDetectiveLevel === 1, 'media/detective stage1');
-    assert(getBusinessDailyIncome() === 430000 + 90000 + 85000, 'stacked daily income');
+    assert(getBusinessDailyIncome() === 430000 + 90000 + 100000, 'stacked daily income');
 
     // 누적 투자금 (회수 기간 표시용)
     assert(bizInvestedOf('tech') === 23000000, 'tech invested total: ' + bizInvestedOf('tech'));
@@ -437,7 +437,7 @@ def t7_save_restore():
     assert(state.bizTechLevel === 3, 'tech restored');
     assert(state.bizMediaLevel === 1, 'media restored');
     assert(state.bizDetectiveLevel === 1, 'detective restored');
-    assert(getBusinessDailyIncome() === 430000 + 90000 + 85000, 'income restored');
+    assert(getBusinessDailyIncome() === 430000 + 90000 + 100000, 'income restored');
     assert(bizOwnedCount() === 3, '3 ventures restored');
     resumeSavedGame();
     openBusinessScreen();
@@ -530,30 +530,30 @@ def t10_no_freeload():
     for (var idle = 0; idle < 5; idle++) { completeDayEnd(getDailyLivingCost(), getBusinessDailyIncome()); }
     assert(state.money === -5000 && state.debtDays === 1, 'Lv1 idle goes into debt: ' + state.money);
 
-    //    미디어·탐정 1단계는 생활비와 본전이 되는 레벨이 더 높다 (9만 → 레벨 12 · 8.5만 → 레벨 11)
+    //    미디어·탐정 1단계는 생활비와 본전이 되는 레벨이 더 높다 (9만 → 레벨 12 · 10만 → 레벨 14)
     assert(BUSINESS_DEFS.media.stages[0].income === 90000, 'media Lv1 90000');
-    assert(BUSINESS_DEFS.detective.stages[0].income === 85000, 'detective Lv1 85000');
+    assert(BUSINESS_DEFS.detective.stages[0].income === 100000, 'detective Lv1 100000');
 
-    // 3) 투자 회수 기간이 길다 (놀고먹기 방지) — 1단계 39~48일 · 누적 49~58일
+    // 3) 투자 회수 기간이 길다 (놀고먹기 방지) — 1단계 33~40일 · 누적 49~54일
     assert(Math.ceil(2500000 / 65000) === 39, 'tech Lv1 payback 39d');
     assert(Math.ceil(6500000 / 170000) === 39, 'tech Lv2 stage payback 39d');
     assert(Math.ceil(14000000 / 430000) === 33, 'tech Lv3 stage payback 33d');
     assert(Math.ceil(23000000 / 430000) === 54, 'tech cumulative payback 54d');
     assert(Math.ceil(3500000 / 90000) === 39, 'media Lv1 payback 39d');
     assert(Math.ceil(13500000 / 280000) === 49, 'media cumulative payback 49d');
-    assert(Math.ceil(4000000 / 85000) === 48, 'detective Lv1 payback 48d');
-    assert(Math.ceil(15000000 / 260000) === 58, 'detective cumulative payback 58d');
+    assert(Math.ceil(4000000 / 100000) === 40, 'detective Lv1 payback 40d');
+    assert(Math.ceil(15000000 / 300000) === 50, 'detective cumulative payback 50d');
 
-    // 4) 세 사업을 모두 풀업해도 하루 최대 970,000원 · 누적 투자 51,500,000원
+    // 4) 세 사업을 모두 풀업해도 하루 최대 1,010,000원 · 누적 투자 51,500,000원
     state = defaultState();
     state.bizTechLevel = 3;
     state.bizMediaLevel = 2;
     state.bizDetectiveLevel = 2;
-    assert(getBusinessDailyIncome() === 970000, 'all max daily 970000');
+    assert(getBusinessDailyIncome() === 1010000, 'all max daily 1010000');
     assert(bizInvestedOf('media') === 13500000, 'media cumulative invest 13500000: ' + bizInvestedOf('media'));
     var totalInvest = bizInvestedOf('tech') + bizInvestedOf('media') + bizInvestedOf('detective');
     assert(totalInvest === 51500000, 'all max invested 51500000: ' + totalInvest);
-    assert(Math.ceil(totalInvest / getBusinessDailyIncome()) === 54, 'all max payback 54d');
+    assert(Math.ceil(totalInvest / getBusinessDailyIncome()) === 51, 'all max payback 51d');
 
     // 5) 초반에는 1단계조차 열기 어렵다 — 시작 자금 3만 원으로는 어떤 사업도 못 산다
     state = defaultState();

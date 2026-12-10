@@ -388,6 +388,17 @@
         const PRES_FAME_BASE = 11000;      // 최종 단계 도전 기본 명성 (2026-12-09 9차: 12,000 → 11,000)
         const PRES_FAME_PENALTY = 1000;    // 직전 임기 실패 패널티
         const PRES_MIN_LEVEL = 13;         // 최종 단계 도전 레벨 (2026-12-10 6차: Lv.15 → Lv.13)
+
+        // ----- 2026-12-11 시민대표 임기 보상·안전국장 경력 보너스 -----
+        //  · 명예 시민대표 4년 활동 = 수명 8일. 그 8일을 방송·순찰로 파밍하면 명성 1,900~3,500을
+        //    벌어 기존 정산(명성 500)보다 4~7배 이득이라 시민대표 선출을 건너뛰는 것이 최적이었다.
+        //    → 4년 완주 보상을 8일 파밍 상회 수준(명성 5,000)으로 올리고, 3/4도 통과(60%)로 인정한다.
+        //  · 역임 선수에 따른 최종 단계 초기 신뢰도 보너스(+2.5%p/선, 상한 +7.5%p)를 신설.
+        //    직전 활동 평가 미달 시 -3.5%p 패널티가 함께 붙어 1선 보너스(+2.5)는 순 -1.0%p가 된다.
+        const MP_TERM_REWARD = { fame: 5000, famePer: 600, money: 2500000, moneyPer: 600000, exp: 3200, expPer: 400, partialRate: 0.6 };
+        const PRES_MP_TERM_BONUS = 2.5;      // 명예 시민대표 1선당 최종 단계 초기 신뢰도 보너스(%p)
+        const PRES_MP_TERM_BONUS_CAP = 7.5;  // 상한 (3선)
+
         // 2026-12-10 4차: 순찰 포상(현금·명성·EXP) 30% 하향 — 방송 출연(7만·15만·27만)이
         //   체력 대비 확실한 상위 보상이 되도록. 삭감 폭은 광고 0회 시뮬로 확인
         //   (-30%까지 전 노선 엔딩 도달 · -40%부터 테크 실패 · -50% 이하 파산)
@@ -2636,6 +2647,24 @@
             return `🏅 초과 명성 보너스: 지금 도전하면 초기 득표율 +${b.toFixed(1)}%p (500당 +${cfg.per}%p)`;
         }
 
+        // 명예 시민대표 임기 보상 (perfect=true 4/4 만점 · false 3/4 통과 60%)
+        function mpTermReward(term, perfect) {
+            const n = Math.max(1, Math.floor(numOr(term, 1)));
+            const full = {
+                fame: MP_TERM_REWARD.fame + MP_TERM_REWARD.famePer * (n - 1),
+                money: MP_TERM_REWARD.money + MP_TERM_REWARD.moneyPer * (n - 1),
+                exp: MP_TERM_REWARD.exp + MP_TERM_REWARD.expPer * (n - 1)
+            };
+            if (perfect) return full;
+            const r = MP_TERM_REWARD.partialRate;
+            return { fame: Math.round(full.fame * r), money: Math.round(full.money * r), exp: Math.round(full.exp * r) };
+        }
+        // 역임 선수 → 최종 단계 초기 신뢰도 보너스(%p). 상한 +7.5%p (3선)
+        function presMpTermBonus() {
+            const bonus = Math.max(0, numOr(state.mpTerms, 0)) * PRES_MP_TERM_BONUS;
+            return Math.min(PRES_MP_TERM_BONUS_CAP, Math.round(bonus * 10) / 10);
+        }
+
         // 후보 한 명의 도전 요건 (openSideJobModal 과 같은 기준을 쓴다)
         function electionRunInfo(kind) {
             const isPres = kind === 'pres';
@@ -2821,6 +2850,8 @@
             const canLec = state.level >= 7 && state.fame >= 1800 && vCount >= 13;
             const canTv = state.level >= 9 && state.fame >= 3500 && vCount >= 15;
             const nextMpTerm = state.mpTerms + 1;
+            const mpTermPay = mpTermReward(nextMpTerm, true);
+            const mpTermBonus = presMpTermBonus();
             const penaltyFame = state.mpLastTermFailed ? 500 : 0;
             const requiredMpFame = MP_FAME_BASE + state.mpTerms * MP_FAME_PER_TERM + penaltyFame;
             const mpFameBonus = fameVoteBonus('mp', requiredMpFame);
@@ -2885,6 +2916,7 @@
                             <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-indigo-300'}">조건: Lv.11 · 명성 ${requiredMpFame.toLocaleString()} 이상 · 만 36세 이상 4년 주기(36·40·44…) ${state.mpLastTermFailed ? '(⚠️ 직전 활동 평가 미달 패널티: 명성+500 & 초기 득표율 -3.5%)' : ''} | 체력 -60</div>
                             ${mpWaitHtml}
                             ${mpFameBonus > 0 ? `<div class="text-[10px] font-bold text-emerald-300">${famePremiumLine('mp', mpFameBonus)}</div>` : ''}
+                            <div class="text-[10px] font-bold text-amber-200">🏛️ 4년 임기 완주 보상: 명성 +${mpTermPay.fame.toLocaleString()} · 활동 정산금 +${mpTermPay.money.toLocaleString()}원 · EXP +${mpTermPay.exp.toLocaleString()} (3/4 통과 시 60%)</div>
                         </div>
                         <span class="text-xs font-black text-amber-300 whitespace-nowrap">${canMp ? '선출 도전 ➔' : (mpTermLocked ? '임기 중 — 다음 선출 주기 대기' : (mpAgeOk ? '조건 미달' : `만 ${nextMpAge}세 시민대표 선출 대기`))}</span>
                     </button>
@@ -2895,6 +2927,7 @@
                             <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-amber-200'}">조건: Lv.${PRES_MIN_LEVEL} · 명성 ${requiredPresFame.toLocaleString()} 이상 · 만 40세 이상 5년 주기(40·45·50…) ${state.mpLastTermFailed ? '(⚠️ 직전 시민대표 활동 평가 미달 패널티: 명성+1,000 & 초기 신뢰도 -3.5%)' : ''} | 체력 -85</div>
                             ${presWaitHtml}
                             ${presFameBonus > 0 ? `<div class="text-[10px] font-bold text-emerald-300">${famePremiumLine('pres', presFameBonus)}</div>` : ''}
+                            ${mpTermBonus > 0 ? `<div class="text-[10px] font-bold text-indigo-300">🏛️ 명예 시민대표 ${state.mpTerms}선 경력 보너스: 안전국장 선출 도전 시 초기 신뢰도 +${mpTermBonus.toFixed(1)}%p</div>` : ''}
                             ${state.presMinisterBonus > 0 ? `<div class="text-[10px] font-bold text-amber-300">🎖️ 전 안전혁신 총괄 보너스: 안전국장 선출 도전 시 초기 신뢰도 +${state.presMinisterBonus}%p</div>` : ''}
                         </div>
                         <span class="text-xs font-black text-amber-300 whitespace-nowrap">${canPres ? '안전국장 도전 ➔' : (presAgeOk ? '조건 미달' : `만 ${nextPresAge}세 안전국장 선출 대기`)}</span>
@@ -3407,6 +3440,7 @@
             let step = flow.step;
             let score = flow.score;
             let approval = (flow.approval === undefined || flow.approval === null) ? Math.round(flow.vote) : flow.approval;
+            const termPay = mpTermReward(currentTerm, true);   // 4/4 만점 기준 (3/4는 60%)
 
             function renderMpStep() {
                 const cur = issues[step];
@@ -3414,8 +3448,9 @@
                     <div class="w-full max-w-md space-y-3 text-center">
                         <div class="flex justify-between items-center bg-indigo-950/90 border border-indigo-500/40 px-3 py-1.5 rounded-full text-xs">
                             <span class="font-black text-indigo-300">🏛️ ${currentTerm}선 명예 시민대표 (${cur.year})</span>
-                            <span class="font-black ${approval < 40 ? 'text-rose-400 animate-pulse' : 'text-amber-300'}">시민 신뢰도: ${approval}% · 통과 점수: ${score}/${step} (4/4 필수)</span>
+                            <span class="font-black ${approval < 40 ? 'text-rose-400 animate-pulse' : 'text-amber-300'}">시민 신뢰도: ${approval}% · 통과 점수: ${score}/${step} (4/4 만점 · 3/4 통과)</span>
                         </div>
+                        <div class="text-[10px] font-bold text-amber-200/90 bg-amber-950/40 border border-amber-700/40 rounded-lg px-2 py-1 text-center">🏛️ 4년 활동 완주 보상: 명성 +${termPay.fame.toLocaleString()} · 활동 정산금 +${termPay.money.toLocaleString()}원 · EXP +${termPay.exp.toLocaleString()} <span class="text-slate-400">(3/4 통과 시 60%)</span></div>
                         ${electionMiniCtaHtml(true)}
                         ${termCaughtLoss > 0 ? `<div class="bg-rose-950/80 border border-rose-500/60 text-rose-200 text-[11px] font-bold p-2 rounded-lg text-left">👓🚨 임기 중 AI 안경 적발 — 명성 -${termCaughtLoss} · 안경 압수 (이후 정답 표시 없음)</div>` : ''}
                         ${aiGlassesBanner()}
@@ -3450,21 +3485,25 @@
                 clearFlow();
                 state.ageOffset += 4;
                 applyAging();
-                if (sc === 4) {
+                if (sc >= 3) {
                     state.mpLastTermFailed = false;
-                    const termBonus = currentTerm * 300000;
-                    const totalMoney = 1200000 + termBonus;
-                    const totalFame = 380 + currentTerm * 120;
-                    const rawExp = 900 + currentTerm * 250;
+                    const perfect = sc === 4;
+                    const pay = mpTermReward(currentTerm, perfect);
+                    const totalMoney = pay.money;
+                    const totalFame = pay.fame;
                     state.money += totalMoney;
                     state.fame += totalFame;
-                    const exp = gainExp(rawExp);
-                    addLog(`🏛️ <b>[${currentTerm}선 명예 시민대표 4년 활동 완벽 완주!]</b> 활동 정산금 +${totalMoney.toLocaleString()}원, 명성 +${totalFame}, EXP +${exp}`, "text-amber-300 font-bold");
+                    const exp = gainExp(pay.exp);
+                    const head = perfect
+                        ? `${currentTerm}선 명예 시민대표 4년 활동 완벽 완주!`
+                        : `${currentTerm}선 명예 시민대표 4년 활동 통과 (3/4)`;
+                    addLog(`🏛️ <b>[${head}]</b> 활동 정산금 +${totalMoney.toLocaleString()}원, 명성 +${totalFame}, EXP +${exp}`, "text-amber-300 font-bold");
                     renderIdleScreen(`
                         <div class="bg-amber-950/80 border border-amber-500/60 p-4 rounded-xl text-left text-xs space-y-1.5">
-                            <div class="font-black text-amber-300 text-sm">🏛️ ${currentTerm}선 명예 시민대표 4년 활동 만점 완주! (득표율 ${electedVote.toFixed(1)}%)</div>
-                            <div class="text-white">활동 정산금: +${totalMoney.toLocaleString()}원 / 명성 +${totalFame} / EXP +${exp}</div>
+                            <div class="font-black text-amber-300 text-sm">🏛️ ${head} (득표율 ${electedVote.toFixed(1)}%)</div>
+                            <div class="text-white">활동 정산금: +${totalMoney.toLocaleString()}원 / 명성 +${totalFame} / EXP +${exp}${perfect ? '' : ' <span class="text-amber-200/80">(3/4 통과 60% 정산)</span>'}</div>
                             <div class="text-slate-300">현재 직책: <b>${getRankTitle()}</b> (만 ${getCurrentAge()}세) · 다음 선출 시 <b>${currentTerm + 1}선 도전</b> 가능</div>
+                            <div class="text-emerald-300">🏛️ ${currentTerm}선 역임 경력 → 안전국장 선출 도전 시 초기 신뢰도 <b>+${presMpTermBonus().toFixed(1)}%p</b> 보유</div>
                         </div>
                     `);
                 } else {
@@ -3511,11 +3550,13 @@
                 const baseVote0 = campaignBaseVote(buildPresCampaignStages(state.mpLastTermFailed));
                 const presFameBase = PRES_FAME_BASE + (state.mpLastTermFailed ? PRES_FAME_PENALTY : 0);
                 const presFameBonus = fameVoteBonus('pres', presFameBase);
+                const mpTermBonus = presMpTermBonus();
                 flow = {
                     kind: 'presCampaign', hadFailPenalty: state.mpLastTermFailed,
                     vote: Math.min(100, (state.mpLastTermFailed ? baseVote0 - 3.5 : baseVote0)
-                        + Math.max(0, numOr(state.presMinisterBonus, 0)) + presFameBonus),
+                        + Math.max(0, numOr(state.presMinisterBonus, 0)) + presFameBonus + mpTermBonus),
                     fameBonus: presFameBonus, fameBonusBase: presFameBase,
+                    mpTermBonus: mpTermBonus, mpTermTerms: state.mpTerms,
                     step: 0, seed: presSeed
                 };
                 state.election = flow;
@@ -3524,6 +3565,9 @@
                 if (ministerBonus > 0) {
                     state.presMinisterBonus = 0;
                     addLog(`🎖️ <b>[전 안전혁신 총괄 프리미엄]</b> 총괄본부장 임기 완주 경력이 인정되어 초기 시민 신뢰도에 <b>+${ministerBonus}%p</b> 보너스가 적용되었습니다. (초기 ${flow.vote.toFixed(1)}%)`, "text-amber-300 font-bold");
+                }
+                if (mpTermBonus > 0) {
+                    addLog(`🏛️ <b>[명예 시민대표 ${state.mpTerms}선 경력 보너스]</b> 활동 경력이 인정되어 안전국장 선출 초기 신뢰도에 <b>+${mpTermBonus.toFixed(1)}%p</b>가 더해졌습니다. (초기 ${flow.vote.toFixed(1)}%)`, "text-indigo-300 font-bold");
                 }
                 scheduleSave();
                 updateHUD();      // 상단 도전 배너를 바로 갱신한다 (선출 유세가 시작되면 숨김)
@@ -3597,6 +3641,7 @@
                         </div>
                         ${hadFailPenalty ? `<div class="bg-rose-950/80 border border-rose-500/50 text-rose-200 text-[11px] px-3 py-1.5 rounded-lg font-bold">⚠️ 직전 ${state.mpTerms}선 활동 평가 미달 패널티 적용 중 (초기 신뢰도 -3.5%)</div>` : ''}
                         ${famePremiumBadgeHtml(flow.fameBonus, flow.fameBonusBase, 'pres')}
+                        ${numOr(flow.mpTermBonus, 0) > 0 ? `<div class="bg-indigo-950/70 border border-indigo-500/50 text-indigo-200 text-[11px] font-bold px-3 py-1.5 rounded-lg">🏛️ 명예 시민대표 ${flow.mpTermTerms}선 경력 보너스 <b>+${numOr(flow.mpTermBonus, 0).toFixed(1)}%p</b> (1선당 +2.5%p · 상한 +7.5%p)</div>` : ''}
                         <div class="text-xs font-black text-amber-200">${cur.phase}</div>
                         ${aiGlassesBanner()}
                         <p class="text-xs sm:text-sm font-bold text-white bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">${cur.q}</p>

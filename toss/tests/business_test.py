@@ -158,7 +158,7 @@ def t2_invest():
     buyBusinessStage('tech');
     assert(state.money === 29500000, 'tech stage3 cost 14000000: ' + state.money);
     assert(state.bizTechLevel === 3, 'tech maxed');
-    assert(bizIncomeOf('tech') === 430000, 'tech stage3 income 430000');
+    assert(bizIncomeOf('tech') === 510000, 'tech stage3 income 510000');
     var beforeMax = state.money;
     buyBusinessStage('tech');
     assert(state.bizTechLevel === 3 && state.money === beforeMax, 'cannot invest past max');
@@ -167,7 +167,7 @@ def t2_invest():
     buyBusinessStage('media');
     buyBusinessStage('detective');
     assert(state.bizMediaLevel === 1 && state.bizDetectiveLevel === 1, 'media/detective stage1');
-    assert(getBusinessDailyIncome() === 430000 + 90000 + 100000, 'stacked daily income');
+    assert(getBusinessDailyIncome() === 510000 + 90000 + 100000, 'stacked daily income');
 
     // 누적 투자금 (회수 기간 표시용)
     assert(bizInvestedOf('tech') === 23000000, 'tech invested total: ' + bizInvestedOf('tech'));
@@ -178,9 +178,9 @@ def t2_invest():
     openBusinessScreen();
     assert(stage().indexOf('Lv.3/3') >= 0, 'tech Lv.3/3 shown');
     assert(stage().indexOf('일일 배당') >= 0, 'daily income shown on card');
-    assert(stage().indexOf('430000') >= 0 || stage().indexOf('430,000') >= 0, 'tech stage3 income value on card');
+    assert(stage().indexOf('510000') >= 0 || stage().indexOf('510,000') >= 0, 'tech stage3 income value on card');
     assert(stage().indexOf('회수 약') >= 0, 'payback days shown on card');
-    assert(stage().indexOf('회수 약 54일') >= 0 || stage().indexOf('54일') >= 0, 'tech cumulative payback 54d on card: ' + stage().slice(0, 120));
+    assert(stage().indexOf('회수 약 46일') >= 0 || stage().indexOf('46일') >= 0, 'tech cumulative payback 46d on card: ' + stage().slice(0, 120));
     """)
 
 
@@ -209,14 +209,14 @@ def t3_daily():
     assert(stage().indexOf('사업 배당') >= 0 && stage().indexOf('입금') >= 0, 'rest card shows income: ' + stage().slice(0, 200));
     assert(state.stamina === state.maxStamina, 'rest refilled stamina');
 
-    // 배당으로 생활비 충당 (잔고 0원 · 테크 최종 단계 43만)
+    // 배당으로 생활비 충당 (잔고 0원 · 테크 최종 단계 51만)
     state = defaultState();
     state.bizTechLevel = 3;
     state.money = 0;
     state.debtDays = 0;
     restDay();
     assert(state.day === 2, 'day advanced thanks to dividend');
-    assert(state.money === 430000 - 35000, 'dividend covered living cost: ' + state.money);
+    assert(state.money === 510000 - 35000, 'dividend covered living cost: ' + state.money);
     assert(state.debtDays === 0, 'no debt');
 
     // 배당이 없고 잔고도 없으면 기존처럼 생활비 부족 화면
@@ -235,13 +235,13 @@ def t3_daily():
     showLivingCostShortage(35000);
     assert(stage().indexOf('생활비 부족') >= 0, 'shortage screen with small dividend');
     """)
-    # 테크 최종 단계 배당(43만)이면 생활비(3.5만)를 넘기므로 nextDay 자체가 막히지 않는다
+    # 테크 최종 단계 배당(51만)이면 생활비(3.5만)를 넘기므로 nextDay 자체가 막히지 않는다
     c.eval(r"""
     state = defaultState();
     state.bizTechLevel = 3;
     state.money = 0;
     restDay();
-    assert(state.money === 395000, 'dividend-first path ok');
+    assert(state.money === 475000, 'dividend-first path ok');
     """)
 
 
@@ -437,7 +437,7 @@ def t7_save_restore():
     assert(state.bizTechLevel === 3, 'tech restored');
     assert(state.bizMediaLevel === 1, 'media restored');
     assert(state.bizDetectiveLevel === 1, 'detective restored');
-    assert(getBusinessDailyIncome() === 430000 + 90000 + 100000, 'income restored');
+    assert(getBusinessDailyIncome() === 510000 + 90000 + 100000, 'income restored');
     assert(bizOwnedCount() === 3, '3 ventures restored');
     resumeSavedGame();
     openBusinessScreen();
@@ -534,26 +534,26 @@ def t10_no_freeload():
     assert(BUSINESS_DEFS.media.stages[0].income === 90000, 'media Lv1 90000');
     assert(BUSINESS_DEFS.detective.stages[0].income === 100000, 'detective Lv1 100000');
 
-    // 3) 투자 회수 기간이 길다 (놀고먹기 방지) — 1단계 33~40일 · 누적 49~54일
+    // 3) 투자 회수 기간이 길다 (놀고먹기 방지) — 1단계 33~40일 · 누적 41~46일
     assert(Math.ceil(2500000 / 65000) === 39, 'tech Lv1 payback 39d');
-    assert(Math.ceil(6500000 / 170000) === 39, 'tech Lv2 stage payback 39d');
-    assert(Math.ceil(14000000 / 430000) === 33, 'tech Lv3 stage payback 33d');
-    assert(Math.ceil(23000000 / 430000) === 54, 'tech cumulative payback 54d');
+    assert(Math.ceil(6500000 / 200000) === 33, 'tech Lv2 stage payback 33d');
+    assert(Math.ceil(14000000 / 510000) === 28, 'tech Lv3 stage payback 28d');
+    assert(Math.ceil(23000000 / 510000) === 46, 'tech cumulative payback 46d');
     assert(Math.ceil(3500000 / 90000) === 39, 'media Lv1 payback 39d');
-    assert(Math.ceil(13500000 / 280000) === 49, 'media cumulative payback 49d');
+    assert(Math.ceil(13500000 / 330000) === 41, 'media cumulative payback 41d');
     assert(Math.ceil(4000000 / 100000) === 40, 'detective Lv1 payback 40d');
-    assert(Math.ceil(15000000 / 300000) === 50, 'detective cumulative payback 50d');
+    assert(Math.ceil(15000000 / 350000) === 43, 'detective cumulative payback 43d');
 
-    // 4) 세 사업을 모두 풀업해도 하루 최대 1,010,000원 · 누적 투자 51,500,000원
+    // 4) 세 사업을 모두 풀업해도 하루 최대 1,190,000원 · 누적 투자 51,500,000원
     state = defaultState();
     state.bizTechLevel = 3;
     state.bizMediaLevel = 2;
     state.bizDetectiveLevel = 2;
-    assert(getBusinessDailyIncome() === 1010000, 'all max daily 1010000');
+    assert(getBusinessDailyIncome() === 1190000, 'all max daily 1190000');
     assert(bizInvestedOf('media') === 13500000, 'media cumulative invest 13500000: ' + bizInvestedOf('media'));
     var totalInvest = bizInvestedOf('tech') + bizInvestedOf('media') + bizInvestedOf('detective');
     assert(totalInvest === 51500000, 'all max invested 51500000: ' + totalInvest);
-    assert(Math.ceil(totalInvest / getBusinessDailyIncome()) === 51, 'all max payback 51d');
+    assert(Math.ceil(totalInvest / getBusinessDailyIncome()) === 44, 'all max payback 44d');
 
     // 5) 초반에는 1단계조차 열기 어렵다 — 시작 자금 3만 원으로는 어떤 사업도 못 산다
     state = defaultState();

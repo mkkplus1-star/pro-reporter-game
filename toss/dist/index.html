@@ -388,6 +388,7 @@
         const PRES_FAME_BASE = 11000;      // 최종 단계 도전 기본 명성 (2026-12-09 9차: 12,000 → 11,000)
         const PRES_FAME_PENALTY = 1000;    // 직전 임기 실패 패널티
         const PRES_MIN_DEX = 16;           // 최종 단계 도전 빌런 도감 조건
+        const PRES_MIN_LEVEL = 13;         // 최종 단계 도전 레벨 (2026-12-10 6차: Lv.15 → Lv.13)
         // 2026-12-10 4차: 순찰 포상(현금·명성·EXP) 30% 하향 — 방송 출연(7만·15만·27만)이
         //   체력 대비 확실한 상위 보상이 되도록. 삭감 폭은 광고 0회 시뮬로 확인
         //   (-30%까지 전 노선 엔딩 도달 · -40%부터 테크 실패 · -50% 이하 파산)
@@ -2037,7 +2038,8 @@
                 stages: [
                     { level: 1, cost: 3500000, income: 90000, title: '공익제보 채널 MCN 법인 설립' },
                     // 2026-12-10 4차 상향: 2단계 28만→33만 (1단계는 그대로)
-                    { level: 2, cost: 10000000, income: 330000, title: '방송국 인수 · 미디어 제국 완성' }
+                    // 2026-12-10 6차 상향: 1,000만 → 1,400만 (무광고 미디어가 탐정보다 늦게 깨지도록)
+                    { level: 2, cost: 14000000, income: 330000, title: '방송국 인수 · 미디어 제국 완성' }
                 ]
             },
             detective: {
@@ -2208,15 +2210,17 @@
         //   공직·사업 이력을 함께 이뤘다면 은퇴 화면에서 겸직 이력으로도 표기된다.
         // ==========================================
         const CIVIC_STAGES = [
-            { level: 1, cost: 2000000, title: '시민법률상담소 개소', careerTitle: '시민법률상담소장',
+            // 2026-12-10 6차 완화: 자금 사다리 200만/500만/800만 → 150만/350만/450만
+            { level: 1, cost: 1500000, title: '시민법률상담소 개소', careerTitle: '시민법률상담소장',
               need: { lawsuitWins: 1, donations: 1, civicActivism: 0 } },
-            { level: 2, cost: 5000000, title: '공익소송 지원센터 개편', careerTitle: '공익소송 지원센터장',
+            { level: 2, cost: 3500000, title: '공익소송 지원센터 개편', careerTitle: '공익소송 지원센터장',
               need: { lawsuitWins: 2, donations: 3, civicActivism: 3 } },
-            { level: 3, cost: 8000000, title: '도시공익재단 설립', careerTitle: '도시공익재단 이사장',
+            // 2026-12-10 6차 완화: 800만 → 450만 (무광고에서 만 63~70세 재단 엔딩)
+            { level: 3, cost: 4500000, title: '도시공익재단 설립', careerTitle: '도시공익재단 이사장',
               need: { lawsuitWins: 3, donations: 5, civicActivism: 5 } }
         ];
         const CIVIC_ACTIVISM = { stamina: 25, fame: 120 };            // 시민 연대 활동 1회
-        const CIVIC_ENDING = { fame: 6000, money: 3000000 };          // 재단 엔딩 최종 조건
+        const CIVIC_ENDING = { fame: 6000, money: 2000000 };          // 재단 엔딩 최종 조건 (2026-12-10 6차: 300만 → 200만)
         const CIVIC_ENDING_TITLE = '도시공익재단 이사장';
 
         function civicLevel() {
@@ -2458,7 +2462,7 @@
                     { label: '미디어 사업 Lv.2 (방송국 인수)', met: lv >= 2 },
                     { label: '방송 3종(블박·특강·공중파) 출연 성공', met: hasAllBroadcasts() },
                     { label: '정의 명성 5,000 이상', met: state.fame >= 5000 },
-                    { label: '보유 자산 3,500,000원 이상', met: state.money >= 3500000 }
+                    { label: '보유 자산 5,000,000원 이상', met: state.money >= 5000000 }
                 ];
             } else if (key === 'detective') {
                 reqs = [
@@ -2833,7 +2837,7 @@
             const presPenaltyFame = state.mpLastTermFailed ? 1000 : 0;
             const requiredPresFame = PRES_FAME_BASE + presPenaltyFame;
             const presFameBonus = fameVoteBonus('pres', requiredPresFame);
-            const canPres = state.level >= 15 && state.fame >= requiredPresFame && vCount >= PRES_MIN_DEX && presAgeOk;
+            const canPres = state.level >= PRES_MIN_LEVEL && state.fame >= requiredPresFame && vCount >= PRES_MIN_DEX && presAgeOk;
             const mpWaitHtml = mpAgeOk ? ''
                 : `<div class="text-[10px] font-bold text-amber-400">🗳️ 시민대표 선출은 4년 주기 — 만 ${nextMpAge}세 선출까지 약 ${daysUntilElectionAge(nextMpAge, age)}일 남음 (현재 만 ${age}세)</div>`;
             const presWaitHtml = presAgeOk ? ''
@@ -2892,7 +2896,7 @@
                     <button onclick="startPresidentialElection()" ${!canPres || state.stamina < 85 ? 'disabled' : ''} class="btn-game w-full bg-amber-950 hover:bg-amber-900 border ${state.mpLastTermFailed ? 'border-rose-500' : 'border-amber-500'} p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-amber-300">🛡️ 안전국장 선출 도전 (후보 검증·시민투표 + 5년 임기)</div>
-                            <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-amber-200'}">조건: Lv.15 · 명성 ${requiredPresFame.toLocaleString()} 이상 · 도감 16종 (${vCount}/16) · 만 40세 이상 5년 주기(40·45·50…) ${state.mpLastTermFailed ? '(⚠️ 직전 시민대표 활동 평가 미달 패널티: 명성+1,000 & 초기 신뢰도 -3.5%)' : ''} | 체력 -85</div>
+                            <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-amber-200'}">조건: Lv.${PRES_MIN_LEVEL} · 명성 ${requiredPresFame.toLocaleString()} 이상 · 도감 16종 (${vCount}/16) · 만 40세 이상 5년 주기(40·45·50…) ${state.mpLastTermFailed ? '(⚠️ 직전 시민대표 활동 평가 미달 패널티: 명성+1,000 & 초기 신뢰도 -3.5%)' : ''} | 체력 -85</div>
                             ${presWaitHtml}
                             ${presFameBonus > 0 ? `<div class="text-[10px] font-bold text-emerald-300">${famePremiumLine('pres', presFameBonus)}</div>` : ''}
                             ${state.presMinisterBonus > 0 ? `<div class="text-[10px] font-bold text-amber-300">🎖️ 전 안전혁신 총괄 보너스: 안전국장 선출 도전 시 초기 신뢰도 +${state.presMinisterBonus}%p</div>` : ''}

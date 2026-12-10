@@ -323,7 +323,7 @@ def t5_media_ending():
     state = defaultState();
     state.bizMediaLevel = 2;
     state.fame = 5000;
-    state.money = 3500000;
+    state.money = 5000000;
     state.broadcastDone = { youtube: 1, lecture: 1, tv: 1 };
     // 도감 조건은 삭제됨 — 도감이 0종이어도 방송 3종·명성·자산·단계만 차면 열린다
     assert(Object.keys(state.villains).length === 0, '0 villains');
@@ -343,7 +343,7 @@ def t5_media_ending():
     state = defaultState();
     state.bizMediaLevel = 2;
     state.fame = 5000;
-    state.money = 3500000;
+    state.money = 5000000;
     state.broadcastDone = { youtube: 1, lecture: 1, tv: 0 };
     assert(bizEndingCheck('media').ok === false, 'blocked without all broadcasts');
 
@@ -352,14 +352,14 @@ def t5_media_ending():
     state.fame = 4999;
     assert(bizEndingCheck('media').ok === false, 'blocked on fame');
 
-    // 자산 미달 (미디어는 3,500,000원 이상)
+    // 자산 미달 (미디어는 5,000,000원 이상)
     state.fame = 5000;
-    state.money = 3499999;
+    state.money = 4999999;
     assert(bizEndingCheck('media').ok === false, 'blocked on asset');
 
-    // 자산 3,500,000원은 통과 · 도감이 비어 있어도 통과 (도감 조건 삭제 확인)
-    state.money = 3500000;
-    assert(bizEndingCheck('media').ok === true, 'asset exactly 3500000 passes');
+    // 자산 5,000,000원은 통과 · 도감이 비어 있어도 통과 (도감 조건 삭제 확인)
+    state.money = 5000000;
+    assert(bizEndingCheck('media').ok === true, 'asset exactly 5000000 passes');
     """)
 
 
@@ -540,7 +540,7 @@ def t10_no_freeload():
     assert(Math.ceil(14000000 / 510000) === 28, 'tech Lv3 stage payback 28d');
     assert(Math.ceil(23000000 / 510000) === 46, 'tech cumulative payback 46d');
     assert(Math.ceil(3500000 / 90000) === 39, 'media Lv1 payback 39d');
-    assert(Math.ceil(13500000 / 330000) === 41, 'media cumulative payback 41d');
+    assert(Math.ceil(17500000 / 330000) === 54, 'media cumulative payback 54d');
     assert(Math.ceil(4000000 / 100000) === 40, 'detective Lv1 payback 40d');
     assert(Math.ceil(15000000 / 350000) === 43, 'detective cumulative payback 43d');
 
@@ -550,10 +550,10 @@ def t10_no_freeload():
     state.bizMediaLevel = 2;
     state.bizDetectiveLevel = 2;
     assert(getBusinessDailyIncome() === 1190000, 'all max daily 1190000');
-    assert(bizInvestedOf('media') === 13500000, 'media cumulative invest 13500000: ' + bizInvestedOf('media'));
+    assert(bizInvestedOf('media') === 17500000, 'media cumulative invest 17500000: ' + bizInvestedOf('media'));
     var totalInvest = bizInvestedOf('tech') + bizInvestedOf('media') + bizInvestedOf('detective');
-    assert(totalInvest === 51500000, 'all max invested 51500000: ' + totalInvest);
-    assert(Math.ceil(totalInvest / getBusinessDailyIncome()) === 44, 'all max payback 44d');
+    assert(totalInvest === 55500000, 'all max invested 55500000: ' + totalInvest);
+    assert(Math.ceil(totalInvest / getBusinessDailyIncome()) === 47, 'all max payback 47d');
 
     // 5) 초반에는 1단계조차 열기 어렵다 — 시작 자금 3만 원으로는 어떤 사업도 못 산다
     state = defaultState();
@@ -561,7 +561,7 @@ def t10_no_freeload():
     assert(state.bizTechLevel === 0 && state.bizMediaLevel === 0 && state.bizDetectiveLevel === 0, 'cannot buy at start');
     assert(BUSINESS_DEFS.tech.stages[0].cost === 2500000, 'tech Lv1 2500000');
     assert(BUSINESS_DEFS.tech.stages[1].cost === 6500000 && BUSINESS_DEFS.tech.stages[2].cost === 14000000, 'tech Lv2/Lv3 costs');
-    assert(BUSINESS_DEFS.media.stages[0].cost === 3500000 && BUSINESS_DEFS.media.stages[1].cost === 10000000, 'media costs');
+    assert(BUSINESS_DEFS.media.stages[0].cost === 3500000 && BUSINESS_DEFS.media.stages[1].cost === 14000000, 'media costs');
     assert(BUSINESS_DEFS.detective.stages[0].cost === 4000000 && BUSINESS_DEFS.detective.stages[1].cost === 11000000, 'detective costs');
     """)
 

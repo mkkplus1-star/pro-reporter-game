@@ -6876,6 +6876,11 @@
                 rewardedAdGroupIds: { exp: '', stamina: '', money: '' }, // 보상 유형별 리워드 광고 그룹 ID (권장)
                 bannerTestId: 'ait-ad-test-banner-id'
             },
+            onestore: {
+                // ONEconsole > 앱 수익화 > 인앱 광고 에서 게임별로 발급되는 지면 ID.
+                // 발급 전에는 비워 둔다 — 지면 ID가 없으면 보상 바를 숨기고 광고를 요청하지 않는다.
+                placements: { exp: '', stamina: '', money: '', interstitial: '' }
+            },
             rewards: {
                 exp:     { icon: '⚡', title: '정의 경험치 +60', short: '+60',  kind: 'exp',     amount: 60,    daily: 5, cooldownSec: 20 },
                 stamina: { icon: '🥤', title: '체력 긴급 회복 +35', short: '+35', kind: 'stamina', amount: 35,    daily: 5, cooldownSec: 20 },
@@ -6975,6 +6980,12 @@
                 return (type && m[type]) || AD_CONFIG.toss.rewardedAdGroupId;
             }
 
+            function isOnestore() {
+                if (AD_CONFIG.mode === 'onestore') return true;
+                if (AD_CONFIG.mode === 'toss' || AD_CONFIG.mode === 'web') return false;
+                return !!(window.__ONESTORE_BUILD__ || window.__ONESTORE_ADS__);
+            }
+
             function isToss() {
                 if (AD_CONFIG.mode === 'toss') return true;
                 if (AD_CONFIG.mode === 'web') return false;
@@ -6984,7 +6995,7 @@
             }
 
             function env() {
-                if (!envCache) envCache = isToss() ? 'toss' : 'web';
+                if (!envCache) envCache = isOnestore() ? 'onestore' : (isToss() ? 'toss' : 'web');
                 return envCache;
             }
 
@@ -7153,6 +7164,58 @@
                 }).then(r => { rewardedLoaded[type || 'default'] = false; setTimeout(() => preloadRewarded(type), 400); return r; });
             }
 
+            // ---------- 원스토어 H5 Game SDK (리워드·전면) ----------
+            // 지면 ID는 브리지(one-bridge.js)가 주입한 값을 우선 쓰고, 없으면 AD_CONFIG 값을 쓴다.
+            function onestorePlacement(type) {
+                const b = window.__ONESTORE_ADS__ || {};
+                const bridge = b.placements || {};
+                const conf = (AD_CONFIG.onestore && AD_CONFIG.onestore.placements) || {};
+                const pick = (k) => bridge[k] || conf[k] || '';
+                return (type && pick(type)) || pick('default') || '';
+            }
+
+            function onestoreHasPlacements() {
+                return !!(onestorePlacement('exp') || onestorePlacement('stamina') || onestorePlacement('money'));
+            }
+
+            async function onestoreRewarded(type) {
+                const b = window.__ONESTORE_ADS__;
+                if (!b || !b.showRewarded) return { ok: false, reason: 'unsupported' };
+                if (b.isSupported && !b.isSupported('rewarded')) return { ok: false, reason: 'unsupported' };
+                const placementId = onestorePlacement(type);
+                if (!placementId) return { ok: false, reason: 'no-placement' };
+
+                // requestId: 광고 요청마다 새로 발급. 보상 수신 조회(getRewardStatus)의 대조 키.
+                const requestId = 'pr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+                let res;
+                try { res = await b.showRewarded({ placementId: placementId, requestId: requestId }); }
+                catch (e) { return { ok: false, reason: 'error' }; }
+                if (!res || res.status !== 'rewarded') {
+                    const r = (res && res.reason) || '';
+                    if (res && res.status === 'dismissed') return { ok: false, reason: 'dismissed' };
+                    if (r === 'no_fill') return { ok: false, reason: 'no-fill' };
+                    if (r === 'ad_opt_out' || r === 'platform_not_supported') return { ok: false, reason: 'unsupported' };
+                    if (r === 'already_showing') return { ok: false, reason: 'error' };
+                    return { ok: false, reason: 'failed' };
+                }
+
+                // 게임 서버(SSV 포스트백)가 없으므로 광고 서버의 보상 수신 여부를 조회해 확인한다.
+                // 2초 간격 최대 30초 — 그 안에 'received'가 아니면 지급하지 않는다.
+                if (b.getRewardStatus && !(b.isSupported && !b.isSupported('getRewardStatus'))) {
+                    let confirmed = false;
+                    for (let i = 0; i < 15; i++) {
+                        let st;
+                        try { st = await b.getRewardStatus(requestId); } catch (e) { st = null; }
+                        if (st && st.status === 'received') { confirmed = true; break; }
+                        if (st && st.status === 'failed') break;
+                        await new Promise(function (s) { setTimeout(s, 2000); });
+                    }
+                    if (!confirmed) return { ok: false, reason: 'not-confirmed' };
+                }
+                gtagEvent('ad_impression', { reward_type: type, env: 'onestore' });
+                return { ok: true, reason: 'rewarded' };
+            }
+
             function h5Rewarded(type) {
                 return new Promise((resolve) => {
                     let rewarded = false, settled = false;
@@ -7176,6 +7239,19 @@
 
             async function init() {
                 const badge = document.getElementById('ad-env-badge');
+                if (env() === 'onestore') {
+                    // 원스토어 Web SDK에는 배너 지면이 없다 — 상·하단 배너 자리를 숨긴다.
+                    hideAdArea('ad-top');
+                    hideAdArea('ad-bottom');
+                    if (!onestoreHasPlacements()) {
+                        // 지면 ID 발급 전: 광고 없는 보상 지급은 하지 않는다.
+                        if (badge) badge.innerHTML = '<span class="text-slate-400">원스토어 · 광고 준비 중</span>';
+                        markLimited();
+                        return;
+                    }
+                    if (badge) badge.innerHTML = '<span class="text-rose-300">원스토어 · 리워드 광고</span>';
+                    return;
+                }
                 if (env() === 'toss') {
                     if (badge) badge.innerHTML = '<span class="text-sky-400">토스 앱인토스 · 리워드 광고</span>';
                     initTossBanners();
@@ -7192,6 +7268,7 @@
             async function showRewarded(type) {
                 const e = env();
                 gtagEvent('ad_reward_click', { reward_type: type, env: e });
+                if (e === 'onestore') return onestoreRewarded(type);
                 if (e === 'toss') return tossRewarded(type);
                 if (AD_CONFIG.web.h5Rewarded && typeof window.adBreak === 'function') {
                     const r = await h5Rewarded(type);
@@ -7294,6 +7371,8 @@
 
         function adFailMessage(reason) {
             const map = {
+                'no-placement': '아직 광고 지면이 준비되지 않았습니다. 잠시 후 다시 시도해 주세요.',
+                'not-confirmed': '광고 보상 확인이 지연되고 있습니다. 조금 뒤에 다시 시도해 주세요.',
                 'no-fill': '지금은 보여줄 광고가 없습니다. 잠시 후 다시 시도해 주세요.',
                 'dismissed': '광고를 끝까지 보지 않아 보상이 지급되지 않았습니다.',
                 'failed': '광고를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',

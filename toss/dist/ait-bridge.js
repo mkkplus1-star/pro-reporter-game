@@ -20,12 +20,13 @@ window.__AIT_STORAGE__ = AIT.Storage || null;
 window.PRO_AD_OVERRIDE = {
   mode: "toss",
   toss: {
-    bannerAdGroupId: "",
-    rewardedAdGroupId: "ait-ad-test-rewarded-id", // 테스트 ID. 출시 전 실제 리워드 광고 그룹 ID 로 교체
+    // 2026-12-11 앱인토스 콘솔 > 인앱 광고 > 광고 그룹에서 발급된 실제 ID
+    bannerAdGroupId: "ait.v2.live.686b71b4e8244dcb",   // 메인 배너
+    rewardedAdGroupId: "ait.v2.live.bca3e217d09f4139", // 공통 폴백(지원금 그룹)
     rewardedAdGroupIds: {
-      exp: "",
-      stamina: "",
-      money: "",
+      exp: "ait.v2.live.ebfdb179c7e5468e",     // 보상_경험치 +60
+      stamina: "ait.v2.live.d4cdd362fd6c40a1", // 보상_체력 +45
+      money: "ait.v2.live.bca3e217d09f4139",   // 보상_지원금 35000원
     },
   },
 };

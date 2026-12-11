@@ -336,6 +336,69 @@ except Exception as e:
     fail = 1
     print('TOSS AD PATH ERROR:', e)
 
+# ---- 토스 인앱 광고 에러 처리 (2026-12-08 공지 · 12/26 시행) ----
+AD_ERR_STUB = STUB + r"""
+window.__AIT_ADS__ = {
+  TossAds: {
+    initialize: function(){},
+    attachBanner: function(id, sel, opt){ return { destroy: function(){} }; }
+  },
+  loadFullScreenAd: function(){},
+  showFullScreenAd: function(){ return function(){}; }
+};
+window.__APPS_IN_TOSS__ = true;
+window.PRO_AD_OVERRIDE = {
+  mode: 'toss',
+  toss: {
+    bannerAdGroupId: 'ait.v2.live.686b71b4e8244dcb',
+    rewardedAdGroupId: 'ait.v2.live.bca3e217d09f4139',
+    rewardedAdGroupIds: { exp: 'ait.v2.live.ebfdb179c7e5468e', stamina: 'ait.v2.live.d4cdd362fd6c40a1', money: 'ait.v2.live.bca3e217d09f4139' }
+  }
+};
+"""
+AD_ERR_TEST = r"""
+window.onload();
+// 에러 코드 추출: error.code / errorCode / payload.error.code / 중첩 error.code
+assert(adErrorCode({ code: 1005 }) === 1005, 'code from error.code');
+assert(adErrorCode({ errorCode: 1003 }) === 1003, 'code from errorCode');
+assert(adErrorCode({ payload: { error: { code: 1003 } } }) === 1003, 'code from payload.error.code');
+assert(adErrorCode({ error: { code: 1005 } }) === 1005, 'code from error.error.code');
+assert(adErrorCode(new Error('network')) === 0, 'unknown error -> 0');
+assert(adErrorCode(null) === 0, 'null -> 0');
+// 광고 그룹 ID 주입
+assert(AD_CONFIG.toss.bannerAdGroupId === 'ait.v2.live.686b71b4e8244dcb', 'banner id');
+assert(AD_CONFIG.toss.rewardedAdGroupIds.exp === 'ait.v2.live.ebfdb179c7e5468e', 'exp id');
+assert(AD_CONFIG.toss.rewardedAdGroupIds.stamina === 'ait.v2.live.d4cdd362fd6c40a1', 'stamina id');
+assert(AD_CONFIG.toss.rewardedAdGroupIds.money === 'ait.v2.live.bca3e217d09f4139', 'money id');
+// 지면 숨김
+hideAdArea('ad-top');
+assert(document.getElementById('ad-top').classList.contains('hidden'), 'single area hidden');
+assert(document.getElementById('ad-top').style.display === 'none', 'display none');
+// 1005: 보상 바까지 숨기고 보상 진입 차단
+assert(AdBridge.isLimited() === false, 'not limited yet');
+AdBridge.markLimited();
+assert(AdBridge.isLimited() === true, 'limited flag');
+assert(document.getElementById('ad-reward-section').classList.contains('hidden'), 'reward bar hidden');
+assert(document.getElementById('ad-top').classList.contains('hidden'), 'top banner hidden');
+assert(document.getElementById('ad-bottom').classList.contains('hidden'), 'bottom banner hidden');
+var moneyBefore = state.money;
+openRewardCenter('money');
+assert(state.money === moneyBefore, 'no reward attempt when limited');
+assert(!document._els['ad-demo-overlay'], 'no demo overlay when limited');
+updateAdBar();
+assert(document.getElementById('ad-reward-section').classList.contains('hidden'), 'stays hidden after re-render');
+assert(adFailMessage('limited').length > 0, 'limited message');
+"""
+try:
+    c3 = quickjs.Context()
+    c3.eval(AD_ERR_STUB)
+    c3.eval(game)
+    c3.eval(AD_ERR_TEST)
+    print('TOSS AD ERROR PATH PASSED')
+except Exception as e:
+    fail = 1
+    print('TOSS AD ERROR PATH ERROR:', e)
+
 # ---- 텍스트 검사 ----
 BANNED = ['계엄','탄핵','대통령','국회','의원','정계','여당','야당','청와대','정권','총선','대선',
           '공천','선관위','국정','하야','파면','촛불','면책특권','불체포특권','특별사면','대법관',

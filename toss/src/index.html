@@ -106,7 +106,7 @@
         </section>
 
         <!-- 보상형 광고 바: 광고마다 리워드가 다름 -->
-        <section class="bg-slate-950/95 border-t border-slate-800 px-2 pt-2 pb-1.5">
+        <section id="ad-reward-section" class="bg-slate-950/95 border-t border-slate-800 px-2 pt-2 pb-1.5">
             <div class="flex items-center justify-between px-1 mb-1.5">
                 <span class="text-[11px] font-black text-amber-300">🎁 광고 보고 받는 보상</span>
                 <span id="ad-env-badge" class="text-[10px] font-bold text-slate-500">광고 환경 확인 중…</span>
@@ -6893,6 +6893,31 @@
             try { if (typeof gtag === 'function') gtag('event', name, params || {}); } catch (e) {}
         }
 
+        // 광고 지면 표시/숨김 — 앱인토스 정책: 지면 제한(1005)·재고 없음이면 빈 영역을 남기지 않는다
+        let adsLimited = false;
+        function hideAdArea(id) {
+            try {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (el.classList) el.classList.add('hidden');
+                if (el.style) el.style.display = 'none';
+            } catch (e) {}
+        }
+        function hideAllAdAreas() {
+            hideAdArea('ad-reward-section');
+            hideAdArea('ad-top');
+            hideAdArea('ad-bottom');
+        }
+        function adErrorCode(err) {
+            if (!err) return 0;
+            let raw = err.code;
+            if (raw === undefined && err.errorCode !== undefined) raw = err.errorCode;
+            if (raw === undefined && err.payload && err.payload.error && err.payload.error.code !== undefined) raw = err.payload.error.code;
+            if (raw === undefined && err.error && err.error.code !== undefined) raw = err.error.code;
+            const n = Number(raw);
+            return isFinite(n) ? n : 0;
+        }
+
         // ---------- 환경 감지 + 광고 SDK 브리지 ----------
         const AdBridge = (function () {
             let envCache = null;
@@ -6987,14 +7012,27 @@
                 if (!s || !s.TossAds) return ['ad-top', 'ad-bottom'].forEach(w => placeholder(document.getElementById('ad-' + w), '토스 광고 영역', '배너 광고 그룹 ID 등록 후 표시'));
                 const T = s.TossAds;
                 if (T.initialize && (!T.initialize.isSupported || T.initialize.isSupported())) {
-                    T.initialize({ callbacks: { onInitializationFailed: () => {} } });
+                    T.initialize({ callbacks: { onInitializationFailed: () => { hideAdArea('ad-top'); hideAdArea('ad-bottom'); } } });
                 }
                 const id = AD_CONFIG.toss.bannerAdGroupId || AD_CONFIG.toss.bannerTestId;
                 ['ad-top', 'ad-bottom'].forEach(which => {
                     const el = document.getElementById('ad-' + which);
                     if (!el || !T.attachBanner) return;
                     el.innerHTML = `<div class="flex items-center justify-between px-1 text-[9px] text-slate-500"><span class="font-bold">광고</span><span>토스 광고</span></div><div id="toss-banner-${which}" class="rounded-xl overflow-hidden"></div>`;
-                    try { T.attachBanner(id, '#toss-banner-' + which, { variant: 'expanded', theme: 'dark' }); } catch (e) {}
+                    const hideThis = () => hideAdArea('ad-' + which);
+                    try {
+                        T.attachBanner(id, '#toss-banner-' + which, {
+                            variant: 'expanded',
+                            theme: 'dark',
+                            callbacks: {
+                                onNoFill: hideThis,
+                                onAdFailedToRender: (p) => {
+                                    if (p && p.error && p.error.code === 1005) markLimited();
+                                    else hideThis();
+                                }
+                            }
+                        });
+                    } catch (e) { hideThis(); }
                 });
             }
 
@@ -7016,7 +7054,8 @@
                                     w.forEach(fn => fn(true));
                                 }
                             },
-                            onError: () => {
+                            onError: (err) => {
+                                if (adErrorCode(err) === 1005) markLimited();
                                 rewardedLoaded[key] = false;
                                 const w = rewardedWaiters[key] || []; rewardedWaiters[key] = [];
                                 w.forEach(fn => fn(false));
@@ -7058,7 +7097,12 @@
                                 else if (ev.type === 'dismissed') { try { cleanupShow && cleanupShow(); } catch (e) {} done({ ok: earned, reason: earned ? 'rewarded' : 'dismissed' }); }
                                 else if (ev.type === 'failedToShow') { try { cleanupShow && cleanupShow(); } catch (e) {} done({ ok: false, reason: 'failed' }); }
                             },
-                            onError: () => { try { cleanupShow && cleanupShow(); } catch (e) {} done({ ok: false, reason: 'error' }); }
+                            onError: (err) => {
+                                const code = adErrorCode(err);
+                                if (code === 1005) markLimited();
+                                try { cleanupShow && cleanupShow(); } catch (e2) {}
+                                done({ ok: false, reason: code === 1005 ? 'limited' : code === 1003 ? 'no-fill' : 'error' });
+                            }
                         });
                     } catch (e) { done({ ok: false, reason: 'error' }); }
                     setTimeout(() => done({ ok: false, reason: 'timeout' }), 60000);
@@ -7148,13 +7192,22 @@
                 });
             }
 
-            return { init, showRewarded, env, preloadRewarded };
+            function markLimited() {
+                adsLimited = true;
+                hideAllAdAreas();
+                try { updateAdBar(); } catch (e) {}
+            }
+            function isLimited() { return adsLimited; }
+
+            return { init, showRewarded, env, preloadRewarded, isLimited, markLimited };
         })();
 
         // ---------- 리워드 지급 ----------
         function updateAdBar() {
             // 자정을 넘긴 채 탭을 열어둔 경우에도 일일 한도가 초기화되도록
             if (adUsage.date !== todayKey()) adUsage = loadAdUsage();
+            // 1005(광고 지면 제한) 판정이 났으면 보상 바 자체를 숨긴다
+            if (adsLimited) { hideAdArea('ad-reward-section'); return; }
             const map = { exp: 'reward-exp', stamina: 'reward-stamina', money: 'reward-money' };
             Object.keys(map).forEach(type => {
                 const btn = document.getElementById(map[type]);
@@ -7204,7 +7257,8 @@
                 'timeout': '광고 응답이 없습니다. 잠시 후 다시 시도해 주세요.',
                 'canceled': '광고 시청을 취소했습니다.',
                 'unsupported': '이 환경에서는 아직 광고를 사용할 수 없습니다.',
-                'frequencyCapped': '지금은 광고를 볼 수 없습니다. 잠시 후 다시 시도해 주세요.'
+                'frequencyCapped': '지금은 광고를 볼 수 없습니다. 잠시 후 다시 시도해 주세요.',
+                'limited': '지금은 이 지면에서 광고를 보여줄 수 없습니다.'
             };
             return map[reason] || '광고를 불러오지 못했습니다.';
         }
@@ -7222,6 +7276,7 @@
 
         async function openRewardCenter(type) {
             if (state.gameEnded) return;
+            if (adsLimited) { hideAdArea('ad-reward-section'); return; }
             const cfg = AD_CONFIG.rewards[type];
             if (cfg.kind === 'stamina' && state.stamina >= state.maxStamina) {
                 addLog(`💧 <b>[체력이 가득 찼습니다]</b> 지금은 체력 회복 보상이 필요하지 않습니다. (${state.stamina}/${state.maxStamina})`, "text-slate-400");

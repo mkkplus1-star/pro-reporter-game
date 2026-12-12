@@ -106,7 +106,7 @@
         </section>
 
         <!-- 보상형 광고 바: 광고마다 리워드가 다름 -->
-        <section class="bg-slate-950/95 border-t border-slate-800 px-2 pt-2 pb-1.5">
+        <section id="ad-reward-section" class="bg-slate-950/95 border-t border-slate-800 px-2 pt-2 pb-1.5">
             <div class="flex items-center justify-between px-1 mb-1.5">
                 <span class="text-[11px] font-black text-amber-300">🎁 광고 보고 받는 보상</span>
                 <span id="ad-env-badge" class="text-[10px] font-bold text-slate-500">광고 환경 확인 중…</span>
@@ -6942,6 +6942,31 @@
             try { if (typeof gtag === 'function') gtag('event', name, params || {}); } catch (e) {}
         }
 
+        // 광고 지면 표시/숨김 — 지면 제한·재고 없음이면 빈 영역을 남기지 않는다
+        let adsLimited = false;
+        function hideAdArea(id) {
+            try {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (el.classList) el.classList.add('hidden');
+                if (el.style) el.style.display = 'none';
+            } catch (e) {}
+        }
+        function hideAllAdAreas() {
+            hideAdArea('ad-reward-section');
+            hideAdArea('ad-top');
+            hideAdArea('ad-bottom');
+        }
+        function adErrorCode(err) {
+            if (!err) return 0;
+            let raw = err.code;
+            if (raw === undefined && err.errorCode !== undefined) raw = err.errorCode;
+            if (raw === undefined && err.payload && err.payload.error && err.payload.error.code !== undefined) raw = err.payload.error.code;
+            if (raw === undefined && err.error && err.error.code !== undefined) raw = err.error.code;
+            const n = Number(raw);
+            return isFinite(n) ? n : 0;
+        }
+
         // ---------- 환경 감지 + 광고 SDK 브리지 ----------
         const AdBridge = (function () {
             let envCache = null;
@@ -7269,13 +7294,22 @@
                 });
             }
 
-            return { init, showRewarded, env, preloadRewarded };
+            function markLimited() {
+                adsLimited = true;
+                hideAllAdAreas();
+                try { updateAdBar(); } catch (e) {}
+            }
+            function isLimited() { return adsLimited; }
+
+            return { init, showRewarded, env, preloadRewarded, isLimited, markLimited };
         })();
 
         // ---------- 리워드 지급 ----------
         function updateAdBar() {
             // 자정을 넘긴 채 탭을 열어둔 경우에도 일일 한도가 초기화되도록
             if (adUsage.date !== todayKey()) adUsage = loadAdUsage();
+            // 지면 제한(1005) 판정이 났으면 보상 바 자체를 숨긴다
+            if (adsLimited) { hideAdArea('ad-reward-section'); return; }
             const map = { exp: 'reward-exp', stamina: 'reward-stamina', money: 'reward-money' };
             Object.keys(map).forEach(type => {
                 const btn = document.getElementById(map[type]);
@@ -7345,6 +7379,7 @@
 
         async function openRewardCenter(type) {
             if (state.gameEnded) return;
+            if (adsLimited) { hideAdArea('ad-reward-section'); return; }
             const cfg = AD_CONFIG.rewards[type];
             if (cfg.kind === 'stamina' && state.stamina >= state.maxStamina) {
                 addLog(`💧 <b>[체력이 가득 찼습니다]</b> 지금은 체력 회복 보상이 필요하지 않습니다. (${state.stamina}/${state.maxStamina})`, "text-slate-400");

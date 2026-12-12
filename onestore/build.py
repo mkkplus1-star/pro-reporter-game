@@ -2,11 +2,14 @@
 # -*- coding: utf-8 -*-
 """원스토어(ONE store) Web 상품용 실행 페이지 생성.
 
-- 원본: toss/src/index.html (중립/순화 빌드 — 스토어 제출용과 동일한 문구 기준)
+- 원본: ../index.html (웹판 원문 — 대통령·국회의원 버전)
 - 하는 일:
   1. window.__ONESTORE_BUILD__ = true 를 head 초입에 넣어 광고 어댑터가 원스토어 분기를 타게 한다.
-  2. 앱인토스 브리지(ait-bridge.js) 태그를 원스토어 브리지(one-bridge.js)로 바꾼다.
-  3. assets/tailwind.js 를 함께 배치한다.
+  2. AD_CONFIG.mode 를 'onestore' 로 고정한다(웹·토스 분기 진입 차단).
+  3. 웹 외부 광고(구글 애드센스·카카오 애드핏) 설정·로더를 제거한다.
+     → 원스토어는 인앱 광고만 허용하고 외부 광고 SDK·스크립트를 금지한다.
+  4. 원스토어 브리지(one-bridge.js) 태그를 본문 끝에 넣는다.
+  5. canonical 을 실행 URL 로 바꾸고 assets/tailwind.js 를 함께 배치한다.
 - 실행 URL: https://mkkplus1-star.github.io/pro-reporter-game/onestore/
 """
 import os
@@ -14,14 +17,89 @@ import shutil
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, "..", "toss", "src", "index.html")
+SRC = os.path.join(HERE, "..", "index.html")          # 웹판 원문(대통령·국회의원 버전)
 OUT_DIR = HERE
 FLAG = "<script>\n        window.__ONESTORE_BUILD__ = true;\n    </script>\n"
+BRIDGE = (
+    "    <!-- 원스토어 Web 상품 전용 브리지 (원스토어 빌드에서만 로드) -->\n"
+    '    <script type="module" src="./one-bridge.js"></script>\n'
+)
+
+# 웹 외부 광고 설정 블록(원본 그대로) — 원스토어 빌드에서는 빈 객체로 대체한다.
+WEB_AD_BLOCK = """            web: {
+                adsenseClient: '',        // 애드센스 승인 후 'ca-pub-0000000000000000'
+                adsenseSlots: { top: '', bottom: '' },   // 광고 단위(슬롯) ID
+                adfitUnits: { top: '', bottom: '' },     // 카카오 애드핏 광고단위 ID (선택)
+                h5Rewarded: true          // AdSense H5 보상형(adBreak) 훅 사용
+            },"""
+WEB_AD_BLOCK_NEW = "            web: {},                  // 원스토어 빌드: 웹 외부 광고(애드센스·애드핏) 설정 제거"
+
+# 제거할 외부 광고 로더 함수 — 이름만 남기고 본문을 비운다(호출부는 그대로 둔다).
+EXTERNAL_AD_FUNCS = {
+    "loadAdSense": "원스토어 빌드: 구글 애드센스 스크립트 로드 제거",
+    "adfitLoader": "원스토어 빌드: 카카오 애드핏 스크립트 로드 제거",
+    "renderWebBanner": "원스토어 빌드: 웹 배너(애드센스·애드핏) 렌더 제거",
+}
+
+
+def strip_function_body(src, name, note):
+    """`function name(...) { ... }` 의 본문을 빈 스텁으로 바꾼다. 찾지 못하면 None."""
+    marker = "function %s(" % name
+    i = src.find(marker)
+    if i < 0:
+        return None
+    line_start = src.rfind("\n", 0, i) + 1
+    indent = src[line_start:i]
+    j = src.find("{", i)
+    depth = 0
+    k = j
+    quote = None
+    while k < len(src):
+        c = src[k]
+        if quote:
+            if c == "\\":
+                k += 2
+                continue
+            if c == quote:
+                quote = None
+            k += 1
+            continue
+        if c in "\"'`":
+            quote = c
+        elif c == "/" and src[k:k + 2] == "//":
+            nl = src.find("\n", k)
+            if nl < 0:
+                return None
+            k = nl + 1
+            continue
+        elif c == "/" and src[k:k + 2] == "/*":
+            endc = src.find("*/", k)
+            if endc < 0:
+                return None
+            k = endc + 2
+            continue
+        elif c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                break
+        k += 1
+    else:
+        return None
+    body_end = src.find("\n", k)
+    if body_end < 0:
+        body_end = len(src)
+    stub = "%sfunction %s() { /* %s */ }" % (indent, name, note)
+    return src[:line_start] + stub + src[body_end:]
+
 
 html = open(SRC, encoding="utf-8").read()
 
 if "window.__ONESTORE_BUILD__ = true" in html:
-    sys.exit("이미 생성된 파일입니다. toss/src/index.html(원본)에서 다시 생성하세요.")
+    sys.exit("이미 생성된 파일입니다. ../index.html(웹판 원문)에서 다시 생성하세요.")
+if "대통령" not in html:
+    sys.exit("원본이 웹판 원문(대통령 버전)이 아닙니다: %s" % SRC)
 
 # 1) 환경 플래그 — 게임 코드보다 먼저
 anchor = '    <script src="./assets/tailwind.js"></script>'
@@ -29,22 +107,36 @@ if html.count(anchor) != 1:
     sys.exit("tailwind 스크립트 앵커를 찾지 못했습니다")
 html = html.replace(anchor, FLAG + anchor, 1)
 
-# 2) 토스 브리지 → 원스토어 브리지
-ait_tag = '<script type="module" src="./ait-bridge.js"></script>'
-if html.count(ait_tag) != 1:
-    sys.exit("ait-bridge 태그를 찾지 못했습니다")
+# 2) 광고 모드 고정 — 웹/토스 분기로 새지 않게
+mode_old = "            mode: 'auto',                 // 'auto' | 'web' | 'toss' (강제 지정용)"
+if html.count(mode_old) != 1:
+    sys.exit("AD_CONFIG.mode 앵커를 찾지 못했습니다")
 html = html.replace(
-    "    <!-- 앱인토스 WebView 전용 어댑터 (토스 빌드에서만 로드). 웹 빌드에는 포함하지 않는다. -->\n",
-    '',
-)
-html = html.replace(
-    '    <script type="module" src="./ait-bridge.js"></script>',
-    "    <!-- 원스토어 Web 상품 전용 브리지 (원스토어 빌드에서만 로드) -->\n"
-    '    <script type="module" src="./one-bridge.js"></script>',
+    mode_old,
+    "            mode: 'onestore',             // 원스토어 빌드 고정 — 웹/토스 광고 분기 차단",
     1,
 )
 
-# 3) canonical 은 실행 URL 로
+# 3) 웹 외부 광고 설정 제거
+if html.count(WEB_AD_BLOCK) != 1:
+    sys.exit("AD_CONFIG.web 블록을 찾지 못했거나 형태가 다릅니다")
+html = html.replace(WEB_AD_BLOCK, WEB_AD_BLOCK_NEW, 1)
+
+# 4) 웹 외부 광고 로더 함수 본문 제거 (애드센스·애드핏 스크립트를 만들지 않는다)
+for name, note in EXTERNAL_AD_FUNCS.items():
+    out = strip_function_body(html, name, note)
+    if out is None:
+        sys.exit("%s 함수를 찾지 못했습니다" % name)
+    html = out
+
+# 5) 원스토어 브리지 태그 (본문 끝)
+if 'src="./one-bridge.js"' in html:
+    sys.exit("one-bridge 태그가 이미 있습니다")
+if html.count("</body>") != 1:
+    sys.exit("</body> 앵커를 찾지 못했습니다")
+html = html.replace("</body>", BRIDGE + "</body>", 1)
+
+# 6) canonical 은 실행 URL 로
 html = html.replace(
     '<link rel="canonical" href="https://mkkplus1-star.github.io/pro-reporter-game/">',
     '<link rel="canonical" href="https://mkkplus1-star.github.io/pro-reporter-game/onestore/">',
@@ -60,7 +152,13 @@ checks = [
     ("환경 플래그", "window.__ONESTORE_BUILD__ = true" in html),
     ("one-bridge 태그", 'src="./one-bridge.js"' in html),
     ("ait-bridge 제거", "ait-bridge.js" not in html),
+    ("광고 모드 고정", "mode: 'onestore'" in html),
     ("onestore 분기", "onestoreRewarded" in html),
+    ("원스토어 지면 배선", "onestorePlacement" in html),
+    ("보상 바 숨김 정책", "function markLimited()" in html and 'id="ad-reward-section"' in html),
+    ("애드센스 제거", "adsbygoogle" not in html and "pagead2.googlesyndication" not in html),
+    ("애드핏 제거", "daumcdn" not in html and "kakao_ad_area" not in html),
+    ("대통령 버전 원문", "대통령" in html),
 ]
 for name, ok in checks:
     print(("OK   " if ok else "FAIL ") + name)

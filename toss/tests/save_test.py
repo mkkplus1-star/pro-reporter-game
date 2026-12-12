@@ -386,6 +386,7 @@ def t8_mp_campaign_midway():
     c.eval(r"""
     window.onload();
     state.level = 12; state.fame = 6000; state.stamina = 100; state.maxStamina = 100;
+    state.money = 5000000;   // 2026-12-13: 출마 기탁금 2,000,000원
     state.mpTerms = 0; state.mpLastTermFailed = false; state.ageOffset = 4;   // 만 36세 (4년 주기)
     startMpElection();
     assert(!!state.election && state.election.kind === 'mpCampaign', 'flow stored in state');
@@ -414,7 +415,7 @@ def t8_mp_campaign_midway():
     c2.eval(r"""
     window.onload();
     var modal = document.getElementById('save-modal').innerHTML;
-    assert(modal.indexOf('유세 2/3단계 진행 중') >= 0, 'resume modal shows exact stage: ' + modal.slice(0, 240));
+    assert(modal.indexOf('유세 2/4단계 진행 중') >= 0, 'resume modal shows exact stage: ' + modal.slice(0, 240));
     resumeSavedGame();
     assert(!!state.election && state.election.step === 1, 'flow restored at stage 2');
     assert(state.election.vote === __keepVote, 'same accumulated score/share');
@@ -560,6 +561,7 @@ def t13_presidential_flows():
     c.eval(r"""
     window.onload();
     state.level = 15; state.fame = 50000; state.ageOffset = 8; state.stamina = 100; state.maxStamina = 100;
+    state.money = 5000000;   // 2026-12-13: 도전 기탁금 3,000,000원
     startPresidentialElection();
     assert(state.election.kind === 'presCampaign', 'director campaign flow stored');
     window.answerPresCampaign(3.2, false);
@@ -617,7 +619,7 @@ def t14_rest_during_campaign():
     c = new_ctx()
     c.eval(r"""
     window.onload();
-    state.level = 12; state.fame = 6000; state.stamina = 100; state.money = 500000;
+    state.level = 12; state.fame = 6000; state.stamina = 100; state.money = 5000000;
     state.ageOffset = 4;             // 만 36세 (4년 주기)
     startMpElection();
     window.answerMpCampaign(4.2, '');
@@ -636,7 +638,7 @@ def t14_rest_during_campaign():
     c2.eval('var __campStage = ' + json.dumps(kept) + ';')
     c2.eval(r"""
     window.onload();
-    assert(document.getElementById('save-modal').innerHTML.indexOf('유세 2/3단계 진행 중') >= 0, 'modal shows campaign progress');
+    assert(document.getElementById('save-modal').innerHTML.indexOf('유세 2/4단계 진행 중') >= 0, 'modal shows campaign progress');
     resumeSavedGame();
     assert(state.election.step === 1 && stage() === __campStage, 'campaign stage restored exactly');
     """)

@@ -72,6 +72,7 @@
                     <span id="hud-prof-badge" class="hidden bg-emerald-500/20 text-emerald-200 border border-emerald-500/40 text-[11px] font-black px-2 py-0.5 rounded-md">🎓 초빙교수</span>
                     <span id="hud-debt-badge" class="hidden bg-rose-600 text-white text-[11px] font-black px-2 py-0.5 rounded-md animate-pulse">연체 0/3일</span>
                     <span id="hud-fatigue-badge" class="hidden bg-orange-600 text-white text-[11px] font-black px-2 py-0.5 rounded-md">⚠️ 피로 디버프</span>
+                    <span id="hud-ai-ban-badge" class="hidden bg-rose-700 text-white text-[11px] font-black px-2 py-0.5 rounded-md animate-pulse">👓 자숙 D-0</span>
                 </div>
             </div>
 
@@ -226,7 +227,7 @@
         }
 
         // 선출 흐름 종류별 문항 수 (저장본 검증과 이어하기 표시에 함께 쓴다)
-        const FLOW_STAGES = { mpCampaign: 3, mpTerm: 4, presCampaign: 4, presTerm: 5, ministerHearing: 3, ministerTerm: 3, advisorReview: 3, advisorTerm: 3, mcAudition: 3, mcShow: 3, profAudition: 3, profLecture: 3 };
+        const FLOW_STAGES = { mpCampaign: 4, mpTerm: 4, presCampaign: 4, presTerm: 5, ministerHearing: 3, ministerTerm: 3, advisorReview: 3, advisorTerm: 3, mcAudition: 3, mcShow: 3, profAudition: 3, profLecture: 3 };
 
         function shuffleArray(arr) {
             const copy = [...arr];
@@ -296,6 +297,9 @@
                 agedYears: 0,       // 노화로 이미 깎은 햇수 (만 40세 이후)
                 hasAiGlasses: false,   // 👓 AI 스마트 안경 보유 여부 (800,000원 장비)
                 aiGlassesWorn: false,  // AI 안경 착용 여부 (구매하면 바로 착용)
+                aiBanDays: 0,          // 👓 AI 안경 적발 자숙(쿨다운) 남은 일수 (2026-12-13)
+                aiScandals: 0,         // 👓 AI 안경 부정행위 적발 누적 횟수
+                aiVotePenalty: 0,      // 👓 적발 후 다음 선출 초기 신뢰도 패널티(%p, 1회 적용)
                 ministerServed: false, // 🎖️ 총괄본부장 취임 이력 (재제안 차단·배지)
                 ministerDone: false,   // 🎖️ 총괄본부장 임기 완주 여부 (완주 보상 지급)
                 presMinisterBonus: 0,  // 🎖️ 전 총괄본부장 → 안전국장 선출 초기 신뢰도 보너스(%p)
@@ -390,7 +394,11 @@
         const MP_FAME_PENALTY = 500;       // 직전 임기 실패 패널티
         const PRES_FAME_BASE = 14000;      // 최종 단계 도전 기본 명성 (2026-12-11 10차: 11,000 → 14,000)
         const PRES_FAME_PENALTY = 1000;    // 직전 임기 실패 패널티
-        const PRES_MIN_LEVEL = 13;         // 최종 단계 도전 레벨 (2026-12-10 6차: Lv.15 → Lv.13)
+        const PRES_MIN_LEVEL = 16;         // 최종 단계 도전 레벨 (2026-12-13: Lv.13 → Lv.16)
+        const MP_MIN_LEVEL = 12;           // 명예 시민대표 도전 레벨 (2026-12-13: Lv.11 → Lv.12)
+        // ----- 2026-12-13 도전 기탁금 (선출 시 전액 환급 · 미선출/사퇴/중도 포기 시 미회수) -----
+        const MP_DEPOSIT = 2000000;        // 명예 시민대표 도전 기탁금 (2,000,000원)
+        const PRES_DEPOSIT = 3000000;      // 안전국장 도전 기탁금 (3,000,000원)
 
         // ----- 2026-12-11 시민대표 임기 보상·안전국장 경력 보너스 -----
         //  · 명예 시민대표 4년 활동 = 수명 8일. 그 8일을 방송·순찰로 파밍하면 명성 1,900~3,500을
@@ -398,6 +406,7 @@
         //    → 4년 완주 보상을 8일 파밍 상회 수준(명성 5,000)으로 올리고, 3/4도 통과(60%)로 인정한다.
         //  · 역임 선수에 따른 최종 단계 초기 신뢰도 보너스(+2.5%p/선, 상한 +7.5%p)를 신설.
         //    직전 활동 평가 미달 시 -3.5%p 패널티가 함께 붙어 1선 보너스(+2.5)는 순 -1.0%p가 된다.
+        const MP_TERM_TURN_FAME = 70;       // 임기 질문(턴) 1개당 명성 상승 (2026-12-13 신규)
         const MP_TERM_REWARD = { fame: 700, famePer: 100, money: 2500000, moneyPer: 600000, exp: 3200, expPer: 400, partialRate: 0.6 };  // 2026-12-12 신뢰도 하향: 5000/600 → 700/100
         const PRES_MP_TERM_BONUS = 2.5;      // 명예 시민대표 1선당 최종 단계 초기 신뢰도 보너스(%p)
         const PRES_MP_TERM_BONUS_CAP = 7.5;  // 상한 (3선)
@@ -407,10 +416,22 @@
         //   (-30%까지 전 노선 엔딩 도달 · -40%부터 테크 실패 · -50% 이하 파산)
         const PATROL_REWARD_MULT = 1.04;    // 순찰 1회 명성·EXP 배율 (2026-12-11 무광고 100% 만 65세 도달 목표: 0.16 → 1.04)
         const PATROL_MONEY_MULT = 0.56;    // 순찰/제보 포상금 기본값 배율 (이전 0.80 → 0.56, 30% 하향)
-        const LAWSUIT_PRINCIPAL = 1200000; // 공익소송 펀딩 원금 (승소 시 회수)
-        const LAWSUIT_AWARD = 600000;      // 승소 배상금
-        const LAWSUIT_WIN_FAME = 450;      // 승소 명성 (2026-12-12: +100 → +450 — 방송 208 < 탐사 다큐 293 < 공익소송)
-        const INVEST_STAMINA = { docu: 15, lawsuit: 20, biz: 15 };  // 투자 체력 소모
+        // ----- 2026-12-13 기부·투자·펀딩 금액 상향 (후반 고액 자산 사회환원 구간) -----
+        //  · 기부: 체력 5 소모 · EXP 없음(0) · 명성 +400 (300,000원/163 → 800,000원/400)
+        const DONATE_COST = 600000;        // 기부 금액 (300,000 → 600,000)
+        const DONATE_STAMINA = 5;          // 기부 체력 소모 (신규)
+        const DONATE_FAME = 320;           // 기부 명성 (163 → 320 · EXP 는 주지 않는다)
+        const DOCU_COST = 1200000;         // 탐사보도 다큐 제작비 (600,000 → 1,200,000)
+        const DOCU_RETURN = 1700000;       // 성공 시 회수 (850,000 → 1,700,000)
+        const DOCU_FAME = 400;             // 성공 명성 (293 → 400)
+        const DOCU_EXP = 320;              // 성공 EXP (140 → 320)
+        const DOCU_FAIL_FAME = 40;         // 실패 명성 손실 (30 → 40)
+        const LAWSUIT_PRINCIPAL = 1600000; // 공익소송 펀딩 원금 (1,200,000 → 1,600,000 · 승소 시 회수)
+        const LAWSUIT_AWARD = 800000;      // 승소 배상금 (600,000 → 800,000)
+        const LAWSUIT_LOSE_COST = 300000;  // 패소 시 추가 소송비
+        const LAWSUIT_WIN_FAME = 520;      // 승소 명성 (450 → 520 — 방송 208 < 다큐 400 < 소송 520)
+        const LAWSUIT_LOSE_FAME = 60;      // 패소 명성 손실 (50 → 60)
+        const INVEST_STAMINA = { donate: 5, docu: 15, lawsuit: 20, biz: 15 };  // 기부·투자 체력 소모
 
         // ----- 노화: 만 40세부터 1년마다 최대 체력이 줄어든다 -----
         const AGING_START_AGE = 40;
@@ -455,7 +476,14 @@
         const AI_RISK_BROADCAST = 0.30;   // 방송 출연 1회당 적발 확률
         const AI_RISK_ELECTION = 0.30;    // 선출 도전(유세) 1회당 적발 확률
         const AI_RISK_TERM = 0.20;        // 임기 활동 1회당 적발 확률
-        const AI_CAUGHT_FAME = { broadcast: 600, election: 800, term: 500 };
+        // 2026-12-13: 적발 시 명성을 '거의 나락'으로 삭감 — 고정 -500~-800 이 아니라 현재 명성의 55~85%
+        const AI_CAUGHT_FAME_RATE = { broadcast: 0.75, election: 0.85, term: 0.55 };
+        const AI_CAUGHT_FAME_MIN = { broadcast: 900, election: 1200, term: 700 };
+        const AI_BAN_DAYS = { broadcast: 12, election: 15, term: 8 };   // 공중파 출연·공직 활동 자숙(쿨다운) 일수
+        const AI_VOTE_PENALTY = 18;       // 적발 후 다음 선출 초기 신뢰도 패널티(%p)
+        const AI_APPROVAL_HIT = 30;       // 임기 중 적발 시 활동·시민 신뢰도 하락(%p)
+        const AI_CAUGHT_FAME = { broadcast: 600, election: 800, term: 500 };   // 옛 표기(호환용)
+        const AI_BAN_TARGET_TEXT = '공중파 출연·공개 강연과 공직 도전(시민대표·안전국장·총괄본부장 등)';
         const AI_RISK_TEXT = {
             broadcast: Math.round(AI_RISK_BROADCAST * 100) + '%',
             election: Math.round(AI_RISK_ELECTION * 100) + '%',
@@ -489,16 +517,42 @@
             return Math.random() < p ? 'caught' : 'safe';
         }
 
-        // 적발 처리: 명성 대폭 하락 + 안경 압수. (진행 중이던 흐름을 무산시킬지는 호출한 쪽이 정한다)
-        function aiGlassesConfiscate(fameLoss) {
-            const loss = Math.max(0, Math.round(numOr(fameLoss, 600)));
-            state.fame = Math.max(0, state.fame - loss);
+        // 적발 처리 (2026-12-13 대폭 강화): 명성 거의 나락 + 안경 압수 + 자숙 쿨다운 + 다음 선출 신뢰도 패널티 + 이력 누적.
+        //  진행 중인 흐름을 무산시킬지는 호출한 쪽이 정하고, 여기서는 상태만 바꾼다.
+        function aiGlassesCaught(kind) {
+            const k = (kind === 'broadcast' || kind === 'term') ? kind : 'election';
+            const before = Math.max(0, Math.round(numOr(state.fame, 0)));
+            const loss = Math.max(AI_CAUGHT_FAME_MIN[k], Math.round(before * AI_CAUGHT_FAME_RATE[k]));
+            state.fame = Math.max(0, before - loss);
             state.hasAiGlasses = false;
             state.aiGlassesWorn = false;
-            return loss;
+            state.aiScandals = Math.max(0, Math.floor(numOr(state.aiScandals, 0))) + 1;
+            state.aiBanDays = Math.max(Math.floor(numOr(state.aiBanDays, 0)), AI_BAN_DAYS[k]);
+            state.aiVotePenalty = Math.max(Math.floor(numOr(state.aiVotePenalty, 0)), AI_VOTE_PENALTY);
+            return { loss: loss, before: before, after: state.fame, ban: state.aiBanDays, count: state.aiScandals, kind: k };
+        }
+        // 적발 결과 한 줄 표기 (로그·화면 공용)
+        function aiCaughtNote(c) {
+            return `명성 ${c.before.toLocaleString()} → ${c.after.toLocaleString()} (-${c.loss.toLocaleString()}) · 자숙 ${c.ban}일 · 적발 ${c.count}회`;
+        }
+        function aiBanActive() { return Math.floor(numOr(state.aiBanDays, 0)) > 0; }
+        function aiBanBannerHtml() {
+            if (!aiBanActive()) return '';
+            const what = (typeof AI_BAN_TARGET_TEXT === 'string') ? AI_BAN_TARGET_TEXT : '공중파 출연과 공직 도전(시민대표·안전국장·총괄본부장 등)';
+            return `<div class="bg-rose-950/80 border border-rose-500/60 text-rose-100 text-[11px] font-bold p-2.5 rounded-xl text-left leading-relaxed">👓🚨 <b>AI 안경 부정행위 자숙 D-${state.aiBanDays}</b> — ${what} 신규 도전이 막혀 있습니다. 하루마감으로 자숙일이 줄어듭니다.</div>`;
+        }
+        function showAiBanNotice(what) {
+            if (state.gameEnded) return;
+            renderIdleScreen(`<div class="bg-rose-950/80 border border-rose-500/60 p-4 rounded-xl text-left text-xs space-y-1.5">
+                        <div class="font-black text-rose-300 text-sm">👓 AI 안경 부정행위 자숙 D-${state.aiBanDays}</div>
+                        <div class="text-rose-100">${what}은(는) 자숙 기간에는 할 수 없습니다. 하루마감으로 자숙일이 줄면 다시 도전할 수 있습니다.</div>
+                        <div class="text-slate-300">남은 자숙 ${state.aiBanDays}일 · 적발 이력 ${Math.floor(numOr(state.aiScandals, 0))}회</div>
+                    </div>`);
         }
 
-        function aiCaughtScreen(kind, loss) {
+        function aiCaughtScreen(kind, info) {
+            const c = (info && typeof info === 'object') ? info : null;
+            const loss = c ? c.loss : Math.max(0, Math.round(numOr(info, 0)));
             const lines = {
                 broadcast: ['생방송 카메라에 비친 렌즈 반사가 시청자 제보로 확인되며 인터뷰가 중단되었습니다.', 'AI 안경 부정행위 적발 — 출연 무산'],
                 election: ['유세 현장 사진에 스마트 안경이 잡히며 후보 등록이 무산되었습니다.', 'AI 안경 부정행위 적발 — 도전 무산'],
@@ -508,7 +562,8 @@
             return `<div class="bg-rose-950/80 border border-rose-500/60 p-4 rounded-xl text-left text-xs space-y-1.5">
                             <div class="font-black text-rose-300 text-sm">👓🚨 ${l[1]}!</div>
                             <div class="text-rose-100">${l[0]}</div>
-                            <div class="text-rose-300 font-bold">명성 -${loss} · AI 안경 압수 (다시 사려면 800,000원)</div>
+                            <div class="text-rose-300 font-bold">${c ? aiCaughtNote(c) : '명성 -' + loss} · AI 안경 압수 (다시 사려면 800,000원)</div>
+                            <div class="text-slate-300">공중파 출연·공직 활동 자숙 ${c ? c.ban : (AI_BAN_DAYS[kind] || 8)}일 · 다음 선출 초기 신뢰도 -${AI_VOTE_PENALTY}%p</div>
                         </div>`;
         }
 
@@ -543,7 +598,7 @@
         // 방송·선출 화면 상단 경고 배너
         function aiGlassesBanner() {
             if (!aiGlassesWorn()) return '';
-            return `<div class="bg-cyan-950/70 border border-cyan-500/50 text-cyan-200 text-[11px] p-2 rounded-lg text-left font-bold leading-relaxed">👓 <b>AI 안경 착용 중</b> — 모든 퀴즈에 <b>AI 정답</b> 표시. 방송 출연 적발 ${AI_RISK_TEXT.broadcast} · 선출 도전 ${AI_RISK_TEXT.election} · 임기 활동 ${AI_RISK_TEXT.term} → 걸리면 명성 대폭 하락 + 안경 압수!</div>`;
+            return `<div class="bg-cyan-950/70 border border-cyan-500/50 text-cyan-200 text-[11px] p-2 rounded-lg text-left font-bold leading-relaxed">👓 <b>AI 안경 착용 중</b> — 모든 퀴즈에 <b>AI 정답</b> 표시. 방송 출연 적발 ${AI_RISK_TEXT.broadcast} · 선출 도전 ${AI_RISK_TEXT.election} · 임기 활동 ${AI_RISK_TEXT.term} → 걸리면 <b>명성 최대 -85%(거의 나락) + 자숙 8~15일 + 다음 선출 신뢰도 -${AI_VOTE_PENALTY}%p</b> + 안경 압수!</div>`;
         }
 
         function getDailyLivingCost() {
@@ -772,6 +827,16 @@
             if (state.stamina <= 30) fatBadge.classList.remove('hidden');
             else fatBadge.classList.add('hidden');
 
+            const aiBanBadge = document.getElementById('hud-ai-ban-badge');
+            if (aiBanBadge) {
+                if (aiBanActive()) {
+                    aiBanBadge.textContent = `👓 자숙 D-${Math.floor(numOr(state.aiBanDays, 0))}`;
+                    aiBanBadge.classList.remove('hidden');
+                } else {
+                    aiBanBadge.classList.add('hidden');
+                }
+            }
+
             if (typeof updateAdBar === 'function') updateAdBar(state);
 
             const stageStam = document.getElementById('stage-stamina-text');
@@ -785,8 +850,10 @@
 
             if (!state.gameEnded && age >= 80) {
                 const vCount = Object.keys(state.villains).length;
-                // 우선순위: 전 총괄본부장 > 전 명예 시민대표 > 민간 치안 그룹 > 시사 앵커 > 골목 파수꾼
-                if (state.ministerServed || state.ministerDone) {
+                // 우선순위: AI 안경 부정행위 누적(2회 이상) > 전 총괄본부장 > 전 명예 시민대표 > 민간 치안 그룹 > 시사 앵커 > 골목 파수꾼
+                if (Math.floor(numOr(state.aiScandals, 0)) >= 2) {
+                    triggerEnding('bad_aiglass_disgrace');
+                } else if (state.ministerServed || state.ministerDone) {
                     triggerEnding('age80_minister');
                 } else if (state.mpTerms >= 1) {
                     triggerEnding('age80_mp');
@@ -843,6 +910,7 @@
                         ${agingLine}
                     </div>
                     ${state.stamina <= 30 ? `<div class="bg-orange-950/70 border border-orange-500/50 text-orange-200 text-xs p-2.5 rounded-xl">⚠️ <b>피로 누적(체력 30 이하):</b> 촬영 흔들림(반려율 35%) 및 오신고 페널티 1.5배가 적용됩니다!</div>` : ''}
+                    ${aiBanBannerHtml()}
                     ${extraHtml}
                     ${electionCalloutHtml()}
                     <button onclick="openBusinessScreen()" class="btn-game w-full bg-slate-900 hover:bg-slate-800 border border-indigo-700/60 p-2.5 rounded-xl text-left flex justify-between items-center gap-2">
@@ -1626,6 +1694,7 @@
                     </div>
 
                     ${electionMiniCtaHtml(false)}
+                    ${aiBanBannerHtml()}
 
                     <button onclick="buyUpgrade('camera', ${camCosts[camLv] || 0})" ${camLv >= 4 || state.money < camCosts[camLv] ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
@@ -1650,7 +1719,7 @@
                             <span class="text-[11px] font-black ${aiGlassesWorn() ? 'text-emerald-300' : 'text-slate-400'}">${aiGlassesWorn() ? 'ON' : 'OFF'}</span>
                         </div>
                         <button onclick="toggleAiGlasses('shop')" class="btn-game w-full ${aiGlassesWorn() ? 'bg-slate-700 hover:bg-slate-600' : 'bg-cyan-600 hover:bg-cyan-500'} text-white font-black py-2 rounded-lg text-[11px]">${aiGlassesWorn() ? '👓 벗기 (정답 표시·적발 리스크 없어짐)' : '👓 다시 쓰기 (정답 표시 · 적발 리스크)'}</button>
-                        <div class="text-[10px] text-slate-400 leading-relaxed">순찰: 정답 표시 / 방송 출연: 적발 ${AI_RISK_TEXT.broadcast} · 선출 도전: ${AI_RISK_TEXT.election} · 임기 활동: ${AI_RISK_TEXT.term} → 걸리면 명성 -${AI_CAUGHT_FAME.broadcast}~-${AI_CAUGHT_FAME.election} + 안경 압수(재구매 필요)</div>
+                        <div class="text-[10px] text-slate-400 leading-relaxed">순찰: 정답 표시 / 방송 출연: 적발 ${AI_RISK_TEXT.broadcast} · 선출 도전: ${AI_RISK_TEXT.election} · 임기 활동: ${AI_RISK_TEXT.term} → 걸리면 명성 55~85% 삭감 + 자숙 8~15일 + 다음 선출 신뢰도 -${AI_VOTE_PENALTY}%p + 안경 압수(재구매 필요)</div>
                     </div>` : `
                     <button onclick="buyAiGlasses()" ${state.money < AI_GLASSES_PRICE ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-cyan-700/70 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
@@ -1670,27 +1739,28 @@
 
                     <div class="border-t border-slate-800 pt-2 text-[11px] font-bold text-indigo-300">💎 고액 자산 사회환원 & 하이리스크 탐사 투자</div>
 
-                    <button onclick="doInvest('donate')" ${state.money < 300000 ? 'disabled' : ''} class="btn-game w-full bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2.5 rounded-xl text-left flex justify-between items-center">
-                        <div>
-                            <div class="text-xs font-black text-emerald-300">🤝 공익신고자 보호재단 확정 기부 (300,000원)</div>
-                            <div class="text-[11px] text-slate-400">100% 확정: 명성 +163, EXP +65 획득</div>
+                    <button onclick="doInvest('donate')" ${state.money < DONATE_COST || state.stamina < DONATE_STAMINA ? 'disabled' : ''} class="btn-game w-full bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2.5 rounded-xl text-left flex justify-between items-center gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-black text-emerald-300">🤝 공익신고자 보호재단 확정 기부 (${DONATE_COST.toLocaleString()}원)</div>
+                            <div class="text-[11px] text-slate-400">100% 확정: 명성 +${DONATE_FAME} 획득 · <b class="text-slate-300">EXP 없음</b></div>
+                            <div class="text-[11px] ${state.stamina < DONATE_STAMINA ? 'text-rose-400 font-black' : 'text-sky-300'}">체력 -${DONATE_STAMINA}${state.stamina < DONATE_STAMINA ? ` · 체력 부족 (지금 ${state.stamina})` : ''}</div>
                         </div>
                         <span class="text-xs font-black text-emerald-400 shrink-0 whitespace-nowrap">기부</span>
                     </button>
 
-                    <button onclick="doInvest('docu')" ${state.money < 600000 || state.stamina < INVEST_STAMINA.docu || state.docuDay === state.day ? 'disabled' : ''} class="btn-game w-full bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2.5 rounded-xl text-left flex justify-between items-center gap-2">
+                    <button onclick="doInvest('docu')" ${state.money < DOCU_COST || state.stamina < INVEST_STAMINA.docu || state.docuDay === state.day ? 'disabled' : ''} class="btn-game w-full bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2.5 rounded-xl text-left flex justify-between items-center gap-2">
                         <div class="min-w-0">
-                            <div class="text-xs font-black text-amber-300">🎬 탐사보도 다큐 제작 투자 (600,000원 / 성공 60%)</div>
-                            <div class="text-[11px] text-slate-400">성공 시 85만 원 회수+명성 293 / 실패 시 전액 손실+명성 -30</div>
+                            <div class="text-xs font-black text-amber-300">🎬 탐사보도 다큐 제작 투자 (${DOCU_COST.toLocaleString()}원 / 성공 60%)</div>
+                            <div class="text-[11px] text-slate-400">성공 시 ${(DOCU_RETURN / 10000).toLocaleString()}만 원 회수+명성 ${DOCU_FAME} / 실패 시 전액 손실+명성 -${DOCU_FAIL_FAME}</div>
                             <div class="text-[11px] ${state.stamina < INVEST_STAMINA.docu ? 'text-rose-400 font-black' : 'text-sky-300'}">체력 -${INVEST_STAMINA.docu}${state.stamina < INVEST_STAMINA.docu ? ` · 체력 부족 (지금 ${state.stamina}) — 광고·휴식으로 채우세요` : ''} · 하루 1회${state.docuDay === state.day ? ' · <b class="text-rose-300">오늘 완료 (내일 다시 가능)</b>' : ''}</div>
                         </div>
                         <span class="text-xs font-black text-amber-400 shrink-0 whitespace-nowrap">투자</span>
                     </button>
 
-                    <button onclick="doInvest('lawsuit')" ${state.money < 1200000 || state.stamina < INVEST_STAMINA.lawsuit || state.lawsuitDay === state.day ? 'disabled' : ''} class="btn-game w-full bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2.5 rounded-xl text-left flex justify-between items-center gap-2">
+                    <button onclick="doInvest('lawsuit')" ${state.money < LAWSUIT_PRINCIPAL || state.stamina < INVEST_STAMINA.lawsuit || state.lawsuitDay === state.day ? 'disabled' : ''} class="btn-game w-full bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2.5 rounded-xl text-left flex justify-between items-center gap-2">
                         <div class="min-w-0">
-                            <div class="text-xs font-black text-rose-300">⚖️ 거대 카르텔 공익소송 펀딩 (1,200,000원 / 승소 50%)</div>
-                            <div class="text-[11px] text-slate-400">승소 시 소송 비용 120만 원 회수 + 배상금 60만 원 · 명성 +${LAWSUIT_WIN_FAME} & 즉시 레벨업 / 패소 시 150만 원 손실+명성 -50</div>
+                            <div class="text-xs font-black text-rose-300">⚖️ 거대 카르텔 공익소송 펀딩 (${LAWSUIT_PRINCIPAL.toLocaleString()}원 / 승소 50%)</div>
+                            <div class="text-[11px] text-slate-400">승소 시 소송 비용 ${(LAWSUIT_PRINCIPAL / 10000).toLocaleString()}만 원 회수 + 배상금 ${(LAWSUIT_AWARD / 10000).toLocaleString()}만 원 · 명성 +${LAWSUIT_WIN_FAME} & 즉시 레벨업 / 패소 시 ${((LAWSUIT_PRINCIPAL + LAWSUIT_LOSE_COST) / 10000).toLocaleString()}만 원 손실+명성 -${LAWSUIT_LOSE_FAME}</div>
                             <div class="text-[11px] ${state.stamina < INVEST_STAMINA.lawsuit ? 'text-rose-400 font-black' : 'text-sky-300'}">체력 -${INVEST_STAMINA.lawsuit}${state.stamina < INVEST_STAMINA.lawsuit ? ` · 체력 부족 (지금 ${state.stamina}) — 광고·휴식으로 채우세요` : ''} · 하루 1회${state.lawsuitDay === state.day ? ' · <b class="text-rose-300">오늘 완료 (내일 다시 가능)</b>' : ''}</div>
                         </div>
                         <span class="text-xs font-black text-rose-400 shrink-0 whitespace-nowrap">펀딩</span>
@@ -1715,13 +1785,14 @@
                 const stamCost = INVEST_STAMINA[kind] || 0;      // 다큐·공익소송은 체력도 쓴다
                 if (stamCost > 0 && state.stamina < stamCost) { showInvestStaminaShortage(kind); return; }
                 let summary = '';
-                if (kind === 'donate' && state.money >= 300000) {
-                    state.money -= 300000;
-                    state.fame += 163;
+                if (kind === 'donate' && state.money >= DONATE_COST) {
+                    state.money -= DONATE_COST;
+                    state.stamina -= stamCost;
+                    state.fame += DONATE_FAME;
                     state.donations = Math.max(0, Math.floor(numOr(state.donations, 0))) + 1;   // 🏛️ 재단 노선 누적
-                    const exp = gainExp(65);
-                    addLog(`🤝 <b>[공익재단 기부!]</b> 300,000원 기부로 사회의 귀감이 되었습니다! (명성 +163, EXP +${exp})`, "text-emerald-300 font-bold");
-                } else if (kind === 'docu' && state.money >= 600000) {
+                    // 2026-12-13: 기부는 경험치를 주지 않는다 (EXP 0) — 명성만 오른다
+                    addLog(`🤝 <b>[공익재단 기부!]</b> ${DONATE_COST.toLocaleString()}원 기부로 사회의 귀감이 되었습니다! (명성 +${DONATE_FAME} · EXP 없음 · 체력 -${stamCost})`, "text-emerald-300 font-bold");
+                } else if (kind === 'docu' && state.money >= DOCU_COST) {
                     // 2026-12-12: 탐사보도 다큐도 하루 1회 제한 (공익소송과 같은 방식)
                     if (state.docuDay === state.day) {
                         updateHUD();
@@ -1730,17 +1801,17 @@
                     }
                     state.docuDay = state.day;
                     state.stamina -= stamCost;
-                    state.money -= 600000;
+                    state.money -= DOCU_COST;
                     if (Math.random() < 0.6) {
-                        state.money += 850000;
-                        state.fame += 293;
-                        const exp = gainExp(140);
-                        addLog(`🎬 <b>[탐사 다큐 대박!]</b> 넷플릭스 상위권 진입! 850,000원 정산 & 명성 +293, EXP +${exp} (체력 -${stamCost})`, "text-amber-300 font-bold");
+                        state.money += DOCU_RETURN;
+                        state.fame += DOCU_FAME;
+                        const exp = gainExp(DOCU_EXP);
+                        addLog(`🎬 <b>[탐사 다큐 대박!]</b> 넷플릭스 상위권 진입! ${DOCU_RETURN.toLocaleString()}원 정산 & 명성 +${DOCU_FAME}, EXP +${exp} (체력 -${stamCost})`, "text-amber-300 font-bold");
                     } else {
-                        state.fame = Math.max(0, state.fame - 30);
-                        addLog(`💸 <b>[다큐 흥행 참패!]</b> 투자금 600,000원을 전액 날리고 명성이 30 하락했습니다! (체력 -${stamCost})`, "text-rose-400 font-bold");
+                        state.fame = Math.max(0, state.fame - DOCU_FAIL_FAME);
+                        addLog(`💸 <b>[다큐 흥행 참패!]</b> 투자금 ${DOCU_COST.toLocaleString()}원을 전액 날리고 명성이 ${DOCU_FAIL_FAME} 하락했습니다! (체력 -${stamCost})`, "text-rose-400 font-bold");
                     }
-                } else if (kind === 'lawsuit' && state.money >= 1200000) {
+                } else if (kind === 'lawsuit' && state.money >= LAWSUIT_PRINCIPAL) {
                     // 2026-12-11 수정 4: 공익소송 하루 1회 제한 (같은 날 두 번은 진행 불가)
                     if (state.lawsuitDay === state.day) {
                         updateHUD();
@@ -1766,13 +1837,13 @@
                                 <div class="text-slate-300">명성 +${LAWSUIT_WIN_FAME} · 즉시 레벨업(+${exp} EXP) · 체력 -${stamCost}</div>
                             </div>`;
                     } else {
-                        state.money -= 300000;
-                        state.fame = Math.max(0, state.fame - 50);
-                        addLog(`💥 <b>[공익소송 패소!]</b> 소송비용 포함 ${(LAWSUIT_PRINCIPAL + 300000).toLocaleString()}원 손실 및 명성 -50 타격! (체력 -${stamCost})`, "text-rose-400 font-bold");
+                        state.money -= LAWSUIT_LOSE_COST;
+                        state.fame = Math.max(0, state.fame - LAWSUIT_LOSE_FAME);
+                        addLog(`💥 <b>[공익소송 패소!]</b> 소송비용 포함 ${(LAWSUIT_PRINCIPAL + LAWSUIT_LOSE_COST).toLocaleString()}원 손실 및 명성 -${LAWSUIT_LOSE_FAME} 타격! (체력 -${stamCost})`, "text-rose-400 font-bold");
                         summary = `
                             <div class="bg-rose-950/80 border border-rose-500/60 p-3.5 rounded-xl text-left text-xs space-y-1">
                                 <div class="font-black text-rose-300 text-sm">💥 공익소송 패소 — 비용 회수 없음</div>
-                                <div class="text-white font-bold">소송비용 포함 ${(LAWSUIT_PRINCIPAL + 300000).toLocaleString()}원 손실 · 명성 -50</div>
+                                <div class="text-white font-bold">소송비용 포함 ${(LAWSUIT_PRINCIPAL + LAWSUIT_LOSE_COST).toLocaleString()}원 손실 · 명성 -${LAWSUIT_LOSE_FAME}</div>
                             </div>`;
                     }
                 }
@@ -1865,6 +1936,14 @@
                         { text: "정차와 주차는 같은 뜻이라 어느 쪽으로 신고해도 처분 결과가 달라지지 않는다", ok: false },
                         { text: "5분을 초과해 정지하면 정차이고, 5분 이내면 주차로 분류한다", ok: false }
                     ])
+                },
+                {
+                    q: "[블박 제보 채널] 생방송 대기 중, 옆 출연자가 AI 스마트 안경으로 제작진의 예상 질문지를 훔쳐보는 장면을 목격했습니다. 어떻게 할까요?",
+                    opts: shuffleArray([
+                        { text: "제작진에 즉시 알리고 안경 착용 사실을 확인해 달라고 요청한다 — 부정행위는 방송의 신뢰를 무너뜨린다", ok: true },
+                        { text: "나도 안경을 빌려 예상 질문을 미리 보고 매끄럽게 답변해 방송을 성공시킨다", ok: false },
+                        { text: "모른 척하고 방송이 끝난 뒤 그 출연자의 안경을 개인적으로 빌려 쓰려 한다", ok: false }
+                    ])
                 }
             ],
             lecture: [
@@ -1947,6 +2026,14 @@
                         { text: "공공기관이 만든 영상이면 홍보에 쓰더라도 개인정보 침해 문제가 생기지 않는다", ok: false },
                         { text: "얼굴을 흐리게 처리하지 않아도 공익 목적이면 언제나 자유롭게 사용할 수 있다", ok: false }
                     ])
+                },
+                {
+                    q: "[일타강사 특강] 강의 중 수강생이 AI 스마트 안경으로 강의 내용을 실시간 검색·요약해 시험 답안을 만드는 정황을 발견했습니다. 강사로서 조치는?",
+                    opts: shuffleArray([
+                        { text: "강의 윤리 안내를 다시 하고, 평가·시험에서는 전자기기 착용 금지와 적발 시 실격 규정을 명확히 공지한다", ok: true },
+                        { text: "수강생의 점수가 높아야 강의 만족도가 오르므로 AI 안경 사용을 묵인하고 홍보에 쓴다", ok: false },
+                        { text: "적발된 수강생에게만 조용히 안경을 팔아 강의료 외 수입을 챙긴다", ok: false }
+                    ])
                 }
             ],
             tv: [
@@ -2028,6 +2115,14 @@
                         { text: "공적 인물의 공적 활동은 비판·보도의 범위에서 초상 이용이 정당화될 여지가 크지만, 일반 시민의 사생활 촬영·공개는 동의가 필요하다", ok: true },
                         { text: "공적 인물이든 일반 시민이든 방송에 나온 순간부터 초상권을 전혀 주장할 수 없다", ok: false },
                         { text: "일반 시민의 사생활도 공익에 관련되면 동의 없이 얼굴을 클로즈업해 공개해도 된다", ok: false }
+                    ])
+                },
+                {
+                    q: "[공중파 시사토론] 토론 도중 상대 패널의 AI 스마트 안경 렌즈에 실시간 팩트체크 문구가 비치는 것을 발견했습니다. 진행자에게 어떻게 알릴까요?",
+                    opts: shuffleArray([
+                        { text: "촬영 화면과 함께 진행자에게 즉시 알리고, 전자기기 반입 제한 등 공정한 토론 규칙을 확인해 달라고 요청한다", ok: true },
+                        { text: "나도 몰래 정답을 받아 우위를 점하려고 보좌진에게 검색을 요청한다", ok: false },
+                        { text: "방송이 끝날 때까지 조용히 두고 나중에 개인적인 협박 자료로 쓴다", ok: false }
                     ])
                 }
             ]
@@ -2688,7 +2783,7 @@
         function electionRunInfo(kind) {
             const isPres = kind === 'pres';
             const age = getCurrentAge();
-            const requiredLevel = isPres ? PRES_MIN_LEVEL : 11;
+            const requiredLevel = isPres ? PRES_MIN_LEVEL : MP_MIN_LEVEL;
             const requiredFame = isPres
                 ? PRES_FAME_BASE + (state.mpLastTermFailed ? PRES_FAME_PENALTY : 0)
                 : MP_FAME_BASE + state.mpTerms * MP_FAME_PER_TERM + (state.mpLastTermFailed ? MP_FAME_PENALTY : 0);
@@ -2702,11 +2797,13 @@
                 requiredFame: requiredFame,
                 fameBonus: fameVoteBonus(isPres ? 'pres' : 'mp', requiredFame),
                 staminaCost: staminaCost,
+                deposit: isPres ? PRES_DEPOSIT : MP_DEPOSIT,
                 ageOk: ageOk,
                 levelOk: state.level >= requiredLevel,
                 fameOk: state.fame >= requiredFame,
                 staminaOk: state.stamina >= staminaCost,
-                // ready = 레벨·명성·선출 주기 충족 (체력은 staminaOk 로 따로 본다)
+                moneyOk: state.money >= (isPres ? PRES_DEPOSIT : MP_DEPOSIT),
+                // ready = 레벨·명성·선출 주기 충족 (체력·기탁금은 staminaOk / moneyOk 로 따로 본다)
                 ready: ageOk && state.level >= requiredLevel && state.fame >= requiredFame,
                 nextAge: isPres ? nextElectionAge(age, PRES_MIN_AGE, PRES_CYCLE) : nextElectionAge(age, MP_MIN_AGE, MP_CYCLE)
             };
@@ -2721,7 +2818,7 @@
             const flow = state.election;
             if (!flow || flow.kind !== 'mpTerm') return false;
             const startAge = Math.floor(numOr(flow.startAge, -1));
-            return startAge > 0 && getCurrentAge() > startAge;
+            return startAge > 0 && getCurrentAge() - startAge >= MP_CYCLE;
         }
 
         // 지금 화면에서 바로 띄울 후보. 유세·안전국장 임기 중에는 새 도전을 띄우지 않고,
@@ -2729,6 +2826,7 @@
         // 2026-12-12 수정 3: 총괄본부장 임기 중에도 안전국장(·명예 시민대표) 도전 가능 — 사퇴 확인을 거친다.
         function electionRunTargets() {
             if (state.gameEnded) return [];
+            if (aiBanActive()) return [];      // 👓 AI 안경 자숙 기간: 공직 신규 도전 불가
             const kind = state.election && state.election.kind;
             if (kind === 'mpCampaign' || kind === 'presCampaign' || kind === 'presTerm' || kind === 'ministerHearing') return [];
             const mpOpen = (kind !== 'mpTerm') || mpTermCycleOpened();
@@ -2736,6 +2834,15 @@
             if (mpOpen && canRunMpNow()) list.push(electionRunInfo('mp'));
             if (canRunPresNow()) list.push(electionRunInfo('pres'));
             return list;
+        }
+
+        // 🏛️💰 기탁금 안내 (2026-12-13 신규)
+        function electionDepositNote(info) {
+            const d = numOr(info.deposit, 0);
+            if (d <= 0) return '';
+            if (info.moneyOk) return `기탁금 ${d.toLocaleString()}원 (선출 시 전액 환급)`;
+            const lack = Math.max(0, d - state.money);
+            return `기탁금 ${d.toLocaleString()}원 필요 · 지금 ${state.money.toLocaleString()}원 (부족 ${lack.toLocaleString()}원)`;
         }
 
         function electionStaminaNote(info) {
@@ -2747,12 +2854,14 @@
 
         // 상단 상태창(HUD) 상시 배너 — 어느 화면에서든 보인다
         function electionHudCtaHtml() {
-            if (state.screen === 'election' && state.election) return '';
+            const running = state.election && state.election.kind;
+            // 유세·청문회 중에는 숨기고, 임기 중에는 '임기 중에도 바로 도전' 배너를 띄운다
+            if (state.screen === 'election' && state.election && running !== 'mpTerm' && running !== 'ministerTerm') return '';
             return electionRunTargets().map((info) => `
                     <div class="flex items-center justify-between gap-2 bg-amber-500/15 border border-amber-400/70 rounded-xl px-2.5 py-1.5 text-left">
                         <div class="min-w-0">
                             <div class="text-[11px] font-black text-amber-200">${info.ui.banner}</div>
-                            <div class="text-[10px] text-slate-300 truncate">Lv.${info.requiredLevel} · 명성 ${info.requiredFame.toLocaleString()} · ${info.ui.cycle} 주기 충족 · ${electionStaminaNote(info)}</div>
+                            <div class="text-[10px] text-slate-300 truncate">Lv.${info.requiredLevel} · 명성 ${info.requiredFame.toLocaleString()} · ${info.ui.cycle} 주기 충족 · ${electionDepositNote(info)} · ${electionStaminaNote(info)}</div>
                         </div>
                         <button onclick="electionRunClick('${info.kind}')" class="btn-game shrink-0 ${info.staminaOk ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-slate-800 hover:bg-slate-700 text-white'} font-black text-[11px] px-2.5 py-1.5 rounded-lg whitespace-nowrap">${info.ui.emoji} ${info.ui.word} ➔</button>
                     </div>`).join('');
@@ -2765,7 +2874,7 @@
             return `<div class="space-y-2 w-full">` + list.map((info) => `
                     <div class="bg-amber-500/10 border-2 border-amber-400/70 rounded-xl p-3 text-left space-y-1.5">
                         <div class="text-xs sm:text-sm font-black text-amber-200">${info.ui.banner}</div>
-                        <div class="text-[11px] text-slate-300">조건: Lv.${info.requiredLevel} · 명성 ${info.requiredFame.toLocaleString()} · ${info.ui.cycle} 주기 — <b class="text-emerald-300">모두 충족</b><br>${electionStaminaNote(info)}</div>
+                        <div class="text-[11px] text-slate-300">조건: Lv.${info.requiredLevel} · 명성 ${info.requiredFame.toLocaleString()} · ${info.ui.cycle} 주기 — <b class="text-emerald-300">모두 충족</b><br>${electionDepositNote(info)}<br>${electionStaminaNote(info)}</div>
                         <button onclick="electionRunClick('${info.kind}')" class="btn-game w-full ${info.staminaOk ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-slate-800 hover:bg-slate-700 text-white'} font-black py-2.5 rounded-xl text-xs">${info.staminaOk ? `${info.ui.button} ➔` : `${info.ui.button} — 체력 채우고 바로`}</button>
                     </div>`).join('') + `</div>`;
         }
@@ -2783,12 +2892,32 @@
         function electionRunClick(kind) {
             const info = electionRunInfo(kind);
             if (!info.ready) return;                       // 조건(레벨·명성·주기) 미달이면 아무 일도 하지 않는다
+            if (aiBanActive()) { showAiBanNotice(info.ui.runPhrase); return; }   // 👓 자숙 기간
             if (kind === 'mp' && state.election && state.election.kind === 'mpTerm' && !mpTermCycleOpened()) return;
             if (state.election && state.election.kind === 'mpTerm') { openMpTermRunConfirm(kind); return; }
             if (state.election && state.election.kind === 'ministerTerm') { openMinisterTermRunConfirm(kind); return; }
+            if (!info.moneyOk) { openDepositHelp(kind); return; }
             if (!info.staminaOk) { openElectionStaminaHelp(kind); return; }
             if (kind === 'pres') startPresidentialElection();
             else startMpElection();
+        }
+
+        // 🏛️💰 기탁금만 모자를 때: 조건은 충족됐고, 기탁금이 얼마 부족한지 보여 준다
+        function openDepositHelp(kind) {
+            const info = electionRunInfo(kind);
+            const ui = info.ui;
+            document.getElementById('game-stage').innerHTML = `
+                <div class="w-full max-w-md space-y-3 text-center">
+                    <span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-black px-3 py-1 rounded-full">${ui.banner}</span>
+                    <p class="text-xs text-slate-300 bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left leading-relaxed">
+                        ${ui.runPhrase} ${ui.word} 조건(레벨 ${info.requiredLevel}·명성 ${info.requiredFame.toLocaleString()}·${ui.cycle} 주기)은 <b class="text-emerald-300">모두 충족</b>했습니다.<br>
+                        도전 기탁금 <b>${info.deposit.toLocaleString()}원</b>이 필요한데 지금 보유 자산은 <b class="text-rose-300">${state.money.toLocaleString()}원</b>입니다. (부족 ${Math.max(0, info.deposit - state.money).toLocaleString()}원)<br>
+                        기탁금은 <b class="text-emerald-300">선출되면 전액 환급</b>되고, 미선출·사퇴·중도 포기 시에는 돌려받지 못합니다.
+                    </p>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button onclick="electionCloseGate()" class="btn-game bg-slate-700 hover:bg-slate-600 text-white font-black py-2.5 rounded-xl text-xs">✕ 돌아가기 (자산을 더 모은 뒤 도전)</button>
+                    </div>
+                </div>`;
         }
 
         // 체력만 모자를 때: 조건은 충족됐다는 사실과 채우는 동선을 보여 준다
@@ -2840,10 +2969,11 @@
                     <p class="text-xs text-slate-300 bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left leading-relaxed">
                         지금 ${ui.word}하면 <b class="text-amber-300">${term}선 ${ELECTION_UI.mp.name} 임기를 사퇴</b>하고 ${ui.runPhrase}로 넘어갑니다.<br>
                         남은 임기 활동과 정산금은 받지 못하고, ${ui.runPhrase}에서 이기지 못하면 의석도 돌아오지 않습니다.<br>
-                        <span class="text-slate-400">${electionStaminaNote(info)}</span>
+                        <span class="text-slate-400">${electionDepositNote(info)} · ${electionStaminaNote(info)}</span>
                     </p>
                     <div class="grid grid-cols-1 gap-2">
-                        <button onclick="abandonMpTermAndRun('${kind}')" ${info.staminaOk ? '' : 'disabled'} class="btn-game ${info.staminaOk ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-500'} font-black py-3 rounded-xl text-sm">${info.staminaOk ? `${ui.emoji} 사퇴하고 지금 ${ui.word}` : `체력 ${info.staminaCost} 필요 (현재 ${state.stamina})`}</button>
+                        <button onclick="abandonMpTermAndRun('${kind}')" ${info.staminaOk && info.moneyOk ? '' : 'disabled'} class="btn-game ${info.staminaOk && info.moneyOk ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-500'} font-black py-3 rounded-xl text-sm">${!info.moneyOk ? `기탁금 ${info.deposit.toLocaleString()}원 필요 (현재 ${state.money.toLocaleString()}원)` : (info.staminaOk ? `${ui.emoji} 사퇴하고 지금 ${ui.word}` : `체력 ${info.staminaCost} 필요 (현재 ${state.stamina})`)}</button>
+                        ${!info.moneyOk ? `<button onclick="openDepositHelp('${kind}')" class="btn-game bg-amber-600 hover:bg-amber-500 text-white font-black py-2.5 rounded-xl text-xs">🏛️💰 기탁금 안내</button>` : ''}
                         ${info.staminaOk ? '' : `<button onclick="openElectionStaminaHelp('${kind}')" class="btn-game bg-amber-600 hover:bg-amber-500 text-white font-black py-2.5 rounded-xl text-xs">🥤 체력 채우고 ${ui.word}</button>`}
                         <button onclick="electionCloseGate()" class="btn-game bg-slate-700 hover:bg-slate-600 text-white font-black py-2.5 rounded-xl text-xs">🏛️ 임기 계속</button>
                     </div>
@@ -2940,6 +3070,7 @@
                         <div class="text-[10px] text-slate-400 leading-relaxed">방송 출연 적발 ${AI_RISK_TEXT.broadcast} · 선출 도전 ${AI_RISK_TEXT.election} · 임기 활동 ${AI_RISK_TEXT.term} — 걸리면 명성 대폭 하락 + 안경 압수</div>
                     </div>` : ''}
 
+                    ${aiBanBannerHtml()}
                     <button onclick="startBroadcast('youtube', 45, 70000, 78, 55)" ${!canYt || state.stamina < 45 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📺 <블박 제보 채널> 블랙박스 제보 출연</div>
@@ -2948,7 +3079,7 @@
                         <span class="text-xs font-black text-emerald-400">${canYt ? '출연 ➔' : '조건 미달'}</span>
                     </button>
 
-                    <button onclick="startBroadcast('lecture', 55, 150000, 130, 85)" ${!canLec || state.stamina < 55 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
+                    <button onclick="startBroadcast('lecture', 55, 150000, 130, 85)" ${!canLec || state.stamina < 55 || aiBanActive() ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">🎓 동네 공익신고 일타강사 특강</div>
                             <div class="text-[11px] text-slate-400">조건: Lv.7 · 명성 1,800 · 도감 13종 (${vCount}/13) | 체력 -55 · 성공 시 명성 +130</div>
@@ -2956,7 +3087,7 @@
                         <span class="text-xs font-black text-emerald-400">${canLec ? '강연 ➔' : '조건 미달'}</span>
                     </button>
 
-                    <button onclick="startBroadcast('tv', 70, 270000, 208, 120)" ${!canTv || state.stamina < 70 ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
+                    <button onclick="startBroadcast('tv', 70, 270000, 208, 120)" ${!canTv || state.stamina < 70 || aiBanActive() ? 'disabled' : ''} class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-white">📡 공중파 시민토론 <현장 리포트 24></div>
                             <div class="text-[11px] text-slate-400">조건: Lv.9 · 명성 3,500 · 도감 15종 (${vCount}/15) | 체력 -70 · 성공 시 명성 +208</div>
@@ -2964,22 +3095,24 @@
                         <span class="text-xs font-black text-emerald-400">${canTv ? '출연 ➔' : '조건 미달'}</span>
                     </button>
 
-                    <button onclick="startMpElection()" ${!canMp ? 'disabled' : ''} class="btn-game w-full bg-indigo-950 hover:bg-indigo-900 border ${state.mpLastTermFailed ? 'border-rose-500' : 'border-indigo-600'} p-3 rounded-xl text-left flex justify-between items-center">
+                    <button onclick="startMpElection()" ${!canMp || aiBanActive() ? 'disabled' : ''} class="btn-game w-full bg-indigo-950 hover:bg-indigo-900 border ${state.mpLastTermFailed ? 'border-rose-500' : 'border-indigo-600'} p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-indigo-200">🏛️ 명예 시민대표 선출 도전 (${nextMpTerm}선 · 4년 임기)</div>
-                            <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-indigo-300'}">조건: Lv.11 · 명성 ${requiredMpFame.toLocaleString()} 이상 · 만 36세 이상 4년 주기(36·40·44…) ${state.mpLastTermFailed ? '(⚠️ 직전 활동 평가 미달 패널티: 명성+500 & 초기 득표율 -3.5%)' : ''} | 체력 소모 없음</div>
+                            <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-indigo-300'}">조건: Lv.${MP_MIN_LEVEL} · 명성 ${requiredMpFame.toLocaleString()} 이상 · 만 36세 이상 4년 주기(36·40·44…) ${state.mpLastTermFailed ? '(⚠️ 직전 활동 평가 미달 패널티: 명성+500 & 초기 득표율 -3.5%)' : ''} | 체력 소모 없음</div>
                             ${mpWaitHtml}
                             ${mpFameBonus > 0 ? `<div class="text-[10px] font-bold text-emerald-300">${famePremiumLine('mp', mpFameBonus)}</div>` : ''}
-                            <div class="text-[10px] font-bold text-amber-200">🏛️ 4년 임기 완주 보상: 명성 +${mpTermPay.fame.toLocaleString()} · 활동 정산금 +${mpTermPay.money.toLocaleString()}원 · EXP +${mpTermPay.exp.toLocaleString()} (3/4 통과 시 60%)</div>
+                            <div class="text-[10px] font-bold ${state.money >= MP_DEPOSIT ? 'text-emerald-300' : 'text-rose-400'}">🏛️💰 도전 기탁금 ${MP_DEPOSIT.toLocaleString()}원 ${state.money >= MP_DEPOSIT ? '(선출 시 전액 환급)' : `— 자금 부족 (지금 ${state.money.toLocaleString()}원)`}</div>
+                            <div class="text-[10px] font-bold text-amber-200">🏛️ 4년 활동 완주 보상: 명성 +${mpTermPay.fame.toLocaleString()} · 활동 정산금 +${mpTermPay.money.toLocaleString()}원 · EXP +${mpTermPay.exp.toLocaleString()} (3/4 통과 시 60%)</div>
                         </div>
                         <span class="text-xs font-black text-amber-300 whitespace-nowrap">${canMp ? '선출 도전 ➔' : (mpTermLocked ? '임기 중 — 다음 선출 주기 대기' : (mpAgeOk ? '조건 미달' : `만 ${nextMpAge}세 시민대표 선출 대기`))}</span>
                     </button>
 
-                    <button onclick="startPresidentialElection()" ${!canPres || state.stamina < 85 ? 'disabled' : ''} class="btn-game w-full bg-amber-950 hover:bg-amber-900 border ${state.mpLastTermFailed ? 'border-rose-500' : 'border-amber-500'} p-3 rounded-xl text-left flex justify-between items-center">
+                    <button onclick="startPresidentialElection()" ${!canPres || state.stamina < 85 || aiBanActive() ? 'disabled' : ''} class="btn-game w-full bg-amber-950 hover:bg-amber-900 border ${state.mpLastTermFailed ? 'border-rose-500' : 'border-amber-500'} p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-amber-300">🛡️ 안전국장 선출 도전 (후보 검증·시민투표 + 5년 임기)</div>
                             <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-amber-200'}">조건: Lv.${PRES_MIN_LEVEL} · 명성 ${requiredPresFame.toLocaleString()} 이상 · 만 40세 이상 5년 주기(40·45·50…) ${state.mpLastTermFailed ? '(⚠️ 직전 시민대표 활동 평가 미달 패널티: 명성+1,000 & 초기 신뢰도 -3.5%)' : ''} | 체력 -85</div>
                             ${presWaitHtml}
+                            <div class="text-[10px] font-bold ${state.money >= PRES_DEPOSIT ? 'text-emerald-300' : 'text-rose-400'}">👑💰 도전 기탁금 ${PRES_DEPOSIT.toLocaleString()}원 ${state.money >= PRES_DEPOSIT ? '(선출 시 전액 환급)' : `— 자금 부족 (지금 ${state.money.toLocaleString()}원)`}</div>
                             ${presFameBonus > 0 ? `<div class="text-[10px] font-bold text-emerald-300">${famePremiumLine('pres', presFameBonus)}</div>` : ''}
                             ${mpTermBonus > 0 ? `<div class="text-[10px] font-bold text-indigo-300">🏛️ 명예 시민대표 ${state.mpTerms}선 경력 보너스: 안전국장 선출 도전 시 초기 신뢰도 +${mpTermBonus.toFixed(1)}%p</div>` : ''}
                             ${state.presMinisterBonus > 0 ? `<div class="text-[10px] font-bold text-amber-300">🎖️ 전 안전혁신 총괄 보너스: 안전국장 선출 도전 시 초기 신뢰도 +${state.presMinisterBonus}%p</div>` : ''}
@@ -2991,15 +3124,16 @@
         }
 
         function startBroadcast(type, stamCost, pay, fameGain, expGain) {
+            if (aiBanActive() && type !== 'youtube') { showAiBanNotice('공중파 출연·공개 강연'); return; }   // 👓 AI 안경 자숙 기간
             if (state.stamina < stamCost) return;
             state.stamina -= stamCost;
             updateHUD();
 
             // 👓 AI 안경을 쓴 채 방송에 나가면 부정행위 적발 리스크 (적발되면 출연 무산)
             if (aiGlassesRisk('broadcast') === 'caught') {
-                const loss = aiGlassesConfiscate(AI_CAUGHT_FAME.broadcast);
-                addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 생방송 중 스마트 안경이 포착되어 출연이 중단되었습니다! (명성 -${loss}, 안경 압수)`, "text-rose-400 font-bold");
-                renderIdleScreen(aiCaughtScreen('broadcast', loss));
+                const c = aiGlassesCaught('broadcast');
+                addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 생방송 중 스마트 안경이 포착되어 출연이 중단되었습니다! (${aiCaughtNote(c)} · 안경 압수)`, "text-rose-400 font-bold");
+                renderIdleScreen(aiCaughtScreen('broadcast', c));
                 return;
             }
 
@@ -3045,6 +3179,21 @@
         // 선출 유세 문항은 연임 횟수(초선/재선/3선/4선 이상)마다 다른 상황으로 구성한다.
         // 선택지 순서는 호출한 쪽(withFlowSeed)의 시드로 섞여 저장·이어하기에서도 그대로 재현된다.
         function buildMpCampaignStages(term, hadFailPenalty) {
+            // 2026-12-13: 모든 선수 공통 4단계 — AI 스마트 안경 부정행위 의혹 검증
+            const stages = buildMpCampaignStagesCore(term, hadFailPenalty);
+            stages.push({
+                phase: "4단계: AI 스마트 안경 부정행위 의혹 검증",
+                q: `[${term}선 도전 최종 검증] 상대 진영이 '당신의 캠프가 AI 스마트 안경으로 예상 질문을 미리 뽑아 썼다'는 의혹을 제기하며 사진을 공개했습니다. 위원회 검증 요청이 들어옵니다.`,
+                opts: shuffleArray([
+                    { text: "캠프의 전자기기 반입 규정과 착용 기록을 위원회에 모두 제출하고, 자체 조사 결과와 재발 방지 대책까지 공개한다", delta: +3.2 },
+                    { text: "의혹을 '편 가르기 공세'라며 일축하고, 사진이 짜깁기라고만 주장하며 자료 제출을 미룬다", delta: -4.5 },
+                    { text: "부정행위가 드러나지 않도록 보좌진에게 안경과 기록을 폐기하라고 지시한다", delta: -99.0, dq: "증거 인멸 지시가 드러나 후보 등록이 무효가 되고 위원회 고발로 이어졌습니다!" }
+                ])
+            });
+            return stages;
+        }
+
+        function buildMpCampaignStagesCore(term, hadFailPenalty) {
             const prev = term - 1;
             if (term === 1) {
                 return [
@@ -3191,17 +3340,22 @@
                     if (mpTermCycleOpened()) openMpTermRunConfirm('mp');
                     return;                        // 임기를 시작한 해와 같은 주기 나이에서는 다음 선출에 다시 나설 수 없다
                 }
+                if (aiBanActive()) { showAiBanNotice('시민대표 도전'); return; }
                 // 2026-12-12: 시민대표 도전은 체력 요구·차감 없음
                 if (!mpElectionAgeOk(getCurrentAge())) return;   // 4년 주기(만 36·40·44…)에만 선출 도전
+                // 2026-12-13: 도전 기탁금 — 선출 시 전액 환급, 미선출·사퇴 시 미회수
+                if (state.money < MP_DEPOSIT) { openDepositHelp('mp'); return; }
+                state.money -= MP_DEPOSIT;
+                addLog(`🏛️💰 <b>[명예 시민대표 도전 기탁금 납부]</b> ${MP_DEPOSIT.toLocaleString()}원을 납부하고 후보 등록을 마쳤습니다. (선출 시 전액 환급 · 미선출·사퇴 시 미회수)`, "text-amber-300 font-bold");
                 updateHUD();
 
                 // 👓 AI 안경을 쓴 채 선출 도전에 나서면 부정행위 적발 리스크 (적발되면 도전 무산)
                 if (aiGlassesRisk('election') === 'caught') {
-                    const loss = aiGlassesConfiscate(AI_CAUGHT_FAME.election);
+                    const c = aiGlassesCaught('election');
                     state.ageOffset += 1;
                     applyAging();
-                    addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 유세 현장에서 스마트 안경이 포착되어 후보 등록이 무산되었습니다! (명성 -${loss}, 안경 압수)`, "text-rose-400 font-bold");
-                    renderIdleScreen(aiCaughtScreen('election', loss));
+                    addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 유세 현장에서 스마트 안경이 포착되어 후보 등록이 무산되었습니다! (${aiCaughtNote(c)} · 안경 압수 · 기탁금 ${MP_DEPOSIT.toLocaleString()}원 미회수)`, "text-rose-400 font-bold");
+                    renderIdleScreen(aiCaughtScreen('election', c));
                     return;
                 }
                 const firstTerm = state.mpTerms + 1;
@@ -3211,12 +3365,18 @@
                 const baseVote0 = campaignBaseVote(mpStagesPreview);
                 const mpFameBase = MP_FAME_BASE + state.mpTerms * MP_FAME_PER_TERM + (state.mpLastTermFailed ? MP_FAME_PENALTY : 0);
                 const mpFameBonus = fameVoteBonus('mp', mpFameBase);
+                const mpAiPenalty = Math.floor(numOr(state.aiVotePenalty, 0));
                 flow = {
                     kind: 'mpCampaign', term: firstTerm, hadFailPenalty: state.mpLastTermFailed,
-                    vote: Math.min(100, (state.mpLastTermFailed ? baseVote0 - 3.5 : baseVote0) + mpFameBonus),
+                    vote: Math.max(5, Math.min(100, (state.mpLastTermFailed ? baseVote0 - 3.5 : baseVote0) + mpFameBonus - mpAiPenalty)),
                     fameBonus: mpFameBonus, fameBonusBase: mpFameBase,
+                    aiPenalty: mpAiPenalty, deposit: MP_DEPOSIT,
                     step: 0, seed: mpSeed
                 };
+                if (mpAiPenalty > 0) {
+                    state.aiVotePenalty = 0;
+                    addLog(`👓🚨 <b>[AI 안경 파문 여파]</b> 부정행위 적발 이력으로 이번 선출 초기 득표율이 -${mpAiPenalty}%p 깎인 채 시작합니다. (초기 ${flow.vote.toFixed(1)}%)`, "text-rose-400 font-bold");
+                }
                 state.election = flow;
                 state.screen = 'election';
                 scheduleSave();
@@ -3249,6 +3409,8 @@
                         </div>
                         ${hadFailPenalty ? `<div class="bg-rose-950/80 border border-rose-500/50 text-rose-200 text-[11px] px-3 py-1.5 rounded-lg font-bold">⚠️ 직전 ${state.mpTerms}선 활동 평가 미달 패널티 적용 중 (초기 득표율 -3.5%)</div>` : ''}
                         ${famePremiumBadgeHtml(flow.fameBonus, flow.fameBonusBase, 'mp')}
+                        <div class="bg-amber-950/60 border border-amber-600/50 text-amber-200 text-[11px] font-bold px-3 py-1.5 rounded-lg">🏛️💰 도전 기탁금 ${numOr(flow.deposit, MP_DEPOSIT).toLocaleString()}원 납부 완료 — <b>선출 시 전액 환급</b>, 미선출 시 미회수</div>
+                        ${numOr(flow.aiPenalty, 0) > 0 ? `<div class="bg-rose-950/80 border border-rose-500/50 text-rose-200 text-[11px] font-bold px-3 py-1.5 rounded-lg">👓🚨 AI 안경 적발 여파 — 초기 득표율 -${numOr(flow.aiPenalty, 0)}%p</div>` : ''}
                         <div class="text-xs font-black text-sky-300">${cur.phase}</div>
                         ${aiGlassesBanner()}
                         <p class="text-xs sm:text-sm font-bold text-white bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left">${cur.q}</p>
@@ -3265,7 +3427,8 @@
                     state.ageOffset += 1;
                     applyAging();
                     const pen = applyMistakePenalty(180, 120);
-                    addLog(`🚨 <b>[명예 시민대표 후보직 박탈!]</b> ${dqReason} (명성 -${pen.finalFameLoss})`, "text-rose-400 font-bold");
+                    const depDq = Math.max(0, Math.round(numOr(flow.deposit, 0)));
+                    addLog(`🚨 <b>[명예 시민대표 후보직 박탈!]</b> ${dqReason} (명성 -${pen.finalFameLoss}${depDq > 0 ? ` · 기탁금 ${depDq.toLocaleString()}원 미회수` : ''})`, "text-rose-400 font-bold");
                     renderIdleScreen(`
                         <div class="bg-rose-950/80 border border-rose-500/60 p-4 rounded-xl text-left text-xs space-y-1.5">
                             <div class="font-black text-rose-300 text-sm">🚨 선출 규정 위반으로 후보직 박탈!</div>
@@ -3289,6 +3452,11 @@
                     if (voteShare >= winThreshold) {
                         state.mpTerms++;
                         state.mpLastTermFailed = false;
+                        const dep = Math.max(0, Math.round(numOr(flow.deposit, 0)));
+                        if (dep > 0) {
+                            state.money += dep;
+                            addLog(`🏛️💰 <b>[기탁금 전액 환급]</b> 선출로 도전 기탁금 ${dep.toLocaleString()}원을 돌려받았습니다.`, "text-emerald-300 font-bold");
+                        }
                         updateHUD();
                         addLog(`🎊 <b>[제${20 + state.mpTerms}회 명예 시민대표 선출 확정!]</b> 최종 득표율 <b>${voteShare.toFixed(1)}%</b>로 <b>${state.mpTerms}선 명예 시민대표</b>로 선출되었습니다! 이제 4년 활동에 돌입합니다.`, "text-emerald-300 font-bold");
                         startMpTerm(state.mpTerms, voteShare);
@@ -3297,6 +3465,8 @@
                         applyAging();
                         const pen = applyMistakePenalty(110, 70);
                         addLog(`🗳️ <b>[시민대표 선출 실패!]</b> 최종 득표율 ${voteShare.toFixed(1)}% (선출 기준 ${winThreshold.toFixed(1)}% 미달)로 ${nextTerm}선 도전에 실패했습니다. (명성 -${pen.finalFameLoss})`, "text-rose-400 font-bold");
+                        const depLost = Math.max(0, Math.round(numOr(flow.deposit, 0)));
+                        if (depLost > 0) addLog(`🏛️💰 <b>[기탁금 미회수]</b> 미선출로 도전 기탁금 ${depLost.toLocaleString()}원은 돌려받지 못합니다.`, "text-rose-300 font-bold");
                         renderIdleScreen(`
                             <div class="bg-slate-900 border border-rose-500/50 p-4 rounded-xl text-left text-xs space-y-1.5">
                                 <div class="font-black text-rose-300 text-sm">🗳️ 개표 결과: 아쉽게 선출되지 못했습니다 (${voteShare.toFixed(1)}%)</div>
@@ -3323,8 +3493,10 @@
             // 👓 AI 안경을 쓴 채 임기에 들어가면 부정행위 적발 리스크 (임기는 계속되지만 명성 타격 + 안경 압수)
             let termCaughtLoss = 0;
             if (!resumeFlow && aiGlassesRisk('term') === 'caught') {
-                termCaughtLoss = aiGlassesConfiscate(AI_CAUGHT_FAME.term);
-                addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 임기 활동 중 스마트 안경이 포착되었습니다! (명성 -${termCaughtLoss}, 안경 압수 · 임기는 계속)`, "text-rose-400 font-bold");
+                const c = aiGlassesCaught('term');
+                termCaughtLoss = c.loss;
+                flow.approval = Math.max(0, Math.floor(numOr(flow.approval, flow.vote)) - AI_APPROVAL_HIT);
+                addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 임기 활동 중 스마트 안경이 포착되었습니다! (${aiCaughtNote(c)} · 활동 신뢰도 -${AI_APPROVAL_HIT}%p · 임기는 계속)`, "text-rose-400 font-bold");
             }
             let issues = [];
             withFlowSeed(flowSeed, function () {
@@ -3447,7 +3619,88 @@
                         ])
                     }
                 ];
+            } else if (currentTerm === 4) {
+                // 4선: 대표단장급 — 분과 협의·전체회의 일정·공동 방침 조율
+                issues = [
+                    {
+                        year: "1년 차 (대표단 예산 협의)",
+                        q: "[4선 1년 차] 대표단장을 맡은 첫해, 내년도 예산 심사에서 '안전 예산 증액'과 '감면 기조 유지'가 정면 충돌해 협의가 결렬 직전입니다.",
+                        opts: shuffleArray([
+                            { text: "재정 원칙 범위 안에서 안전 예산은 단계 증액하고 감면 항목은 시행 시기를 조정하는 수정안을 양측에 제시해 협의를 마무리한다", ok: true },
+                            { text: "예산안 통과를 볼모로 동네 현안 예산을 끼워 넣어 협의를 결렬시킨다", ok: false },
+                            { text: "공동 방침으로 예산안 전액 삭감을 밀어붙여 예산 집행 공백을 만든다", ok: false }
+                        ])
+                    },
+                    {
+                        year: "2년 차 (전체회의 일정과 심사 보류)",
+                        q: "[4선 2년 차] 공익신고자 보호 강화 조례 처리를 두고 다른 분과가 심사 보류를 예고했고, 언론은 '대표단장의 협상력 시험대'라 부릅니다.",
+                        opts: shuffleArray([
+                            { text: "상대 분과 간사와 조문 단위로 협의해 보호 조항은 강화하고 부담 조항은 단계 적용하는 합의안을 도출한다", ok: true },
+                            { text: "협의 없이 전체회의 직상정으로 밀어붙여 조례가 폐기되고 분과 신뢰만 잃는다", ok: false },
+                            { text: "상대 분과의 사업 예산을 미끼로 의결을 요구해 '예산 거래' 논란을 자초한다", ok: false }
+                        ])
+                    },
+                    {
+                        year: "3년 차 (대표단 회의와 소신)",
+                        q: "[4선 3년 차] 대표단 회의에서 지도부가 다음 선출 공약으로 '공익신고 감독관 축소'를 밀어붙입니다. 대표단장으로서 어떻게 설득할까요?",
+                        opts: shuffleArray([
+                            { text: "축소 개편의 위험을 수치로 제시하는 공개 토론회를 열어 현행 유지안을 공동 안으로 채택시키는 표를 모은다", ok: true },
+                            { text: "지도부 눈치를 보며 침묵하고 동네 사업비만 챙겨 조용히 의결에 참여한다", ok: false },
+                            { text: "지도부에 반발해 탈퇴를 시사하며 분과를 보이콧해 조례 심사를 마비시킨다", ok: false }
+                        ])
+                    },
+                    {
+                        year: "4년 차 (동료 대표의 AI 안경 부정행위 의혹)",
+                        q: "[4선 4년 차] 전체회의 자료 검토 중, 동료 대표가 AI 스마트 안경으로 비공개 자료를 촬영해 보좌진과 공유한 정황이 포착되었습니다. AI 안경 부정행위 의혹입니다.",
+                        opts: shuffleArray([
+                            { text: "윤리위원회에 사실관계 확인을 요청하고, 전체회의장 전자기기 규정과 촬영 금지 안내를 강화하는 안을 발의한다", ok: true },
+                            { text: "나도 안경을 빌려 예상 질의를 미리 확보하고, 의혹은 '편 가르기 공세'라며 덮는다", ok: false },
+                            { text: "정황을 언론에 먼저 흘려 상대를 매장하고, 규정 강화는 다음 회기로 미룬다", ok: false }
+                        ])
+                    }
+                ];
+            } else if (currentTerm === 5) {
+                // 5선: 부대표급 — 전체회의 주재·운영 규정·분과 독립·대외 대표단
+                issues = [
+                    {
+                        year: "1년 차 (전체회의 주재와 질서유지)",
+                        q: "[5선 1년 차] 부대표로서 전체회의를 주재하던 중 각 분과 대표들이 단상 점거로 대치해 의결이 중단되었습니다.",
+                        opts: shuffleArray([
+                            { text: "운영 규정 절차에 따라 정회를 선언하고 각 분과 간사에게 협의를 요구한 뒤, 합의된 순서대로 회의를 재개한다", ok: true },
+                            { text: "다수 분과 힘으로 밀어붙이기 위해 질서유지 권한을 즉시 발동해 소수 분과 대표를 전원 퇴장시킨다", ok: false },
+                            { text: "의결을 강행한 뒤 회의록에서 점거 정황을 삭제한다", ok: false }
+                        ])
+                    },
+                    {
+                        year: "2년 차 (분과 심사 기일과 공청회)",
+                        q: "[5선 2년 차] 운영위원회에서 '공익제보자 보호' 조례의 심사 기일을 두고 분과 간 대립이 이어집니다.",
+                        opts: shuffleArray([
+                            { text: "심사 기일과 공청회 일정을 문서로 공개하고, 회부·기일·공청회 등 절차 요건을 지켜 심사를 진행한다", ok: true },
+                            { text: "기일을 통보 없이 앞당겨 소수 분과의 심사 기회를 빼앗는다", ok: false },
+                            { text: "공청회를 생략하고 비공개 서면 심사로 조용히 통과시킨다", ok: false }
+                        ])
+                    },
+                    {
+                        year: "3년 차 (사무국 예산과 분과 독립)",
+                        q: "[5선 3년 차] 위원회 사무국 예산 편성권을 두고 행정당국이 '총액 한도'를 요구해 왔습니다.",
+                        opts: shuffleArray([
+                            { text: "위원회 독립성을 근거로 자율 편성 범위를 명시하고, 집행 내역은 시민에게 공개한다", ok: true },
+                            { text: "총액 한도를 수용하는 대신 사무국 인력을 감축해 심사 역량을 줄인다", ok: false },
+                            { text: "예산 협의를 무기한 미뤄 사무국 인력의 임금 체불을 만든다", ok: false }
+                        ])
+                    },
+                    {
+                        year: "4년 차 (대외 대표단)",
+                        q: "[5선 4년 차] 위원회 대표단 단장으로 해외 시민위원회 연맹 총회에 참석해 '공익신고 보호 국제 규범' 결의안을 발의합니다.",
+                        opts: shuffleArray([
+                            { text: "각국 위원회 사례를 근거로 한 공동 결의안을 준비하고, 통역·의전 절차와 발언 시간을 사전에 합의한다", ok: true },
+                            { text: "발언 시간을 독점해 다른 나라 대표단의 반발을 사고 결의안 채택을 무산시킨다", ok: false },
+                            { text: "공식 일정을 빼먹고 관광 일정을 잡아 대표단의 신뢰를 잃는다", ok: false }
+                        ])
+                    }
+                ];
             } else {
+                // 6선 이상: 원로 고문급 — 위원회 수호·특별감사·대표 특권 개혁
                 issues = [
                     {
                         year: "1년 차 (한밤중 긴급 재난대응령과 긴급권한 규정)",
@@ -3500,10 +3753,10 @@
                 document.getElementById('game-stage').innerHTML = `
                     <div class="w-full max-w-md space-y-3 text-center">
                         <div class="flex justify-between items-center bg-indigo-950/90 border border-indigo-500/40 px-3 py-1.5 rounded-full text-xs">
-                            <span class="font-black text-indigo-300">🏛️ ${currentTerm}선 명예 시민대표 (${cur.year})</span>
+                            <span class="font-black text-indigo-300">🏛️ ${currentTerm}선 명예 시민대표 (${cur.year} · 만 ${getCurrentAge()}세)</span>
                             <span class="font-black ${approval < 40 ? 'text-rose-400 animate-pulse' : 'text-amber-300'}">시민 신뢰도: ${approval}% · 통과 점수: ${score}/${step} (4/4 만점 · 3/4 통과)</span>
                         </div>
-                        <div class="text-[10px] font-bold text-amber-200/90 bg-amber-950/40 border border-amber-700/40 rounded-lg px-2 py-1 text-center">🏛️ 4년 활동 완주 보상: 명성 +${termPay.fame.toLocaleString()} · 활동 정산금 +${termPay.money.toLocaleString()}원 · EXP +${termPay.exp.toLocaleString()} <span class="text-slate-400">(3/4 통과 시 60%)</span></div>
+                        <div class="text-[10px] font-bold text-amber-200/90 bg-amber-950/40 border border-amber-700/40 rounded-lg px-2 py-1 text-center">🏛️ 4년 활동 완주 보상: 명성 +${termPay.fame.toLocaleString()} · 활동 정산금 +${termPay.money.toLocaleString()}원 · EXP +${termPay.exp.toLocaleString()} <span class="text-slate-400">(3/4 통과 시 60%)</span><br><span class="text-slate-400">· 질문마다 만 나이 +1세 · 명성 +${MP_TERM_TURN_FAME}</span></div>
                         ${electionMiniCtaHtml(true)}
                         ${termCaughtLoss > 0 ? `<div class="bg-rose-950/80 border border-rose-500/60 text-rose-200 text-[11px] font-bold p-2 rounded-lg text-left">👓🚨 임기 중 AI 안경 적발 — 명성 -${termCaughtLoss} · 안경 압수 (이후 정답 표시 없음)</div>` : ''}
                         ${aiGlassesBanner()}
@@ -3516,6 +3769,10 @@
             }
 
             window.answerMp = (ok) => {
+                // 2026-12-13: 임기 질문(턴) 1개 = 만 나이 1살 · 명성 +70 (턴마다 상승)
+                state.ageOffset += 1;
+                applyAging();
+                state.fame += MP_TERM_TURN_FAME;
                 if (ok) score++;
                 else {
                     // 활동 중 실수는 시민 신뢰도에 바로 반영한다 (한 번의 실수 = -8%p, 명성 -40)
@@ -3525,6 +3782,7 @@
                 }
                 step++;
                 flow.approval = approval;
+                addLog(`🏛️ <b>[${currentTerm}선 활동 ${step}/4]</b> 만 ${getCurrentAge()}세 · 명성 +${MP_TERM_TURN_FAME} (현재 ${state.fame.toLocaleString()})`, "text-indigo-300 font-bold");
                 if (step < issues.length) {
                     flow.step = step;
                     flow.score = score;
@@ -3536,8 +3794,7 @@
 
             function finishMpTerm(sc) {
                 clearFlow();
-                state.ageOffset += 4;
-                applyAging();
+                // 2026-12-13: 임기 4년은 질문마다 1살씩 이미 반영했다 (여기서 +4 하지 않는다)
                 if (sc >= 3) {
                     state.mpLastTermFailed = false;
                     const perfect = sc === 4;
@@ -3586,17 +3843,21 @@
                 // 임기 중에 다른 화면에서 곧바로 불려도 임기를 말없이 버리지 않는다 → 사퇴 확인을 거친다
                 if (state.election && state.election.kind === 'mpTerm') { openMpTermRunConfirm('pres'); return; }
                 if (state.election && state.election.kind === 'ministerTerm') { openMinisterTermRunConfirm('pres'); return; }
+                if (aiBanActive()) { showAiBanNotice('안전국장 도전'); return; }
                 if (state.stamina < 85 || !presElectionAgeOk(getCurrentAge())) return;   // 5년 주기(만 40·45·50…)에만 선출 도전
+                if (state.money < PRES_DEPOSIT) { openDepositHelp('pres'); return; }
                 state.stamina -= 85;
+                state.money -= PRES_DEPOSIT;
+                addLog(`👑💰 <b>[안전국장 도전 기탁금 납부]</b> ${PRES_DEPOSIT.toLocaleString()}원을 납부하고 후보 등록을 마쳤습니다. (선출 시 전액 환급 · 미선출·중도 포기 시 미회수)`, "text-amber-300 font-bold");
                 updateHUD();
 
                 // 👓 AI 안경을 쓴 채 최종 단계 선출에 나서면 부정행위 적발 리스크 (적발되면 도전 무산)
                 if (aiGlassesRisk('election') === 'caught') {
-                    const loss = aiGlassesConfiscate(AI_CAUGHT_FAME.election);
+                    const c = aiGlassesCaught('election');
                     state.ageOffset += 1;
                     applyAging();
-                    addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 후보 검증 과정에서 스마트 안경이 포착되어 도전이 무산되었습니다! (명성 -${loss}, 안경 압수)`, "text-rose-400 font-bold");
-                    renderIdleScreen(aiCaughtScreen('election', loss));
+                    addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 후보 검증 과정에서 스마트 안경이 포착되어 도전이 무산되었습니다! (${aiCaughtNote(c)} · 안경 압수 · 기탁금 ${PRES_DEPOSIT.toLocaleString()}원 미회수)`, "text-rose-400 font-bold");
+                    renderIdleScreen(aiCaughtScreen('election', c));
                     return;
                 }
                 const presSeed = newFlowSeed();
@@ -3605,14 +3866,20 @@
                 const presFameBase = PRES_FAME_BASE + (state.mpLastTermFailed ? PRES_FAME_PENALTY : 0);
                 const presFameBonus = fameVoteBonus('pres', presFameBase);
                 const mpTermBonus = presMpTermBonus();
+                const presAiPenalty = Math.floor(numOr(state.aiVotePenalty, 0));
                 flow = {
                     kind: 'presCampaign', hadFailPenalty: state.mpLastTermFailed,
-                    vote: Math.min(100, (state.mpLastTermFailed ? baseVote0 - 3.5 : baseVote0)
-                        + Math.max(0, numOr(state.presMinisterBonus, 0)) + presFameBonus + mpTermBonus),
+                    vote: Math.max(5, Math.min(100, (state.mpLastTermFailed ? baseVote0 - 3.5 : baseVote0)
+                        + Math.max(0, numOr(state.presMinisterBonus, 0)) + presFameBonus + mpTermBonus - presAiPenalty)),
                     fameBonus: presFameBonus, fameBonusBase: presFameBase,
                     mpTermBonus: mpTermBonus, mpTermTerms: state.mpTerms,
+                    aiPenalty: presAiPenalty, deposit: PRES_DEPOSIT,
                     step: 0, seed: presSeed
                 };
+                if (presAiPenalty > 0) {
+                    state.aiVotePenalty = 0;
+                    addLog(`👓🚨 <b>[AI 안경 파문 여파]</b> 부정행위 적발 이력으로 최종 단계 초기 신뢰도가 -${presAiPenalty}%p 깎인 채 시작합니다. (초기 ${flow.vote.toFixed(1)}%)`, "text-rose-400 font-bold");
+                }
                 state.election = flow;
                 state.screen = 'election';
                 const ministerBonus = Math.max(0, numOr(state.presMinisterBonus, 0));
@@ -3695,6 +3962,8 @@
                         </div>
                         ${hadFailPenalty ? `<div class="bg-rose-950/80 border border-rose-500/50 text-rose-200 text-[11px] px-3 py-1.5 rounded-lg font-bold">⚠️ 직전 ${state.mpTerms}선 활동 평가 미달 패널티 적용 중 (초기 신뢰도 -3.5%)</div>` : ''}
                         ${famePremiumBadgeHtml(flow.fameBonus, flow.fameBonusBase, 'pres')}
+                        <div class="bg-amber-950/60 border border-amber-600/50 text-amber-200 text-[11px] font-bold px-3 py-1.5 rounded-lg">👑💰 도전 기탁금 ${numOr(flow.deposit, PRES_DEPOSIT).toLocaleString()}원 납부 완료 — <b>선출 시 전액 환급</b>, 미선출·중도 포기 시 미회수</div>
+                        ${numOr(flow.aiPenalty, 0) > 0 ? `<div class="bg-rose-950/80 border border-rose-500/50 text-rose-200 text-[11px] font-bold px-3 py-1.5 rounded-lg">👓🚨 AI 안경 적발 여파 — 초기 신뢰도 -${numOr(flow.aiPenalty, 0)}%p</div>` : ''}
                         ${numOr(flow.mpTermBonus, 0) > 0 ? `<div class="bg-indigo-950/70 border border-indigo-500/50 text-indigo-200 text-[11px] font-bold px-3 py-1.5 rounded-lg">🏛️ 명예 시민대표 ${flow.mpTermTerms}선 경력 보너스 <b>+${numOr(flow.mpTermBonus, 0).toFixed(1)}%p</b> (1선당 +2.5%p · 상한 +7.5%p)</div>` : ''}
                         <div class="text-xs font-black text-amber-200">${cur.phase}</div>
                         ${aiGlassesBanner()}
@@ -3724,9 +3993,16 @@
                     clearFlow();
                     if (presVote >= 50.0) {
                         state.mpLastTermFailed = false;
+                        const depWin = Math.max(0, Math.round(numOr(flow.deposit, 0)));
+                        if (depWin > 0) {
+                            state.money += depWin;
+                            addLog(`👑💰 <b>[기탁금 전액 환급]</b> 선출로 도전 기탁금 ${depWin.toLocaleString()}원을 돌려받았습니다.`, "text-emerald-300 font-bold");
+                        }
                         addLog(`🛡️ <b>[안전국장 선출!]</b> 최종 득표율 <b>${presVote.toFixed(1)}%</b>로 도시안전위원회 본부에 입성합니다!`, "text-amber-300 font-bold");
                         startPresidentialTerm(presVote);
                     } else {
+                        const depLose = Math.max(0, Math.round(numOr(flow.deposit, 0)));
+                        if (depLose > 0) addLog(`👑💰 <b>[기탁금 미회수]</b> 미선출로 도전 기탁금 ${depLose.toLocaleString()}원은 돌려받지 못합니다.`, "text-rose-300 font-bold");
                         triggerEnding('normal_runnerup', presVote);
                     }
                 }
@@ -3745,8 +4021,10 @@
             // 👓 AI 안경을 쓴 채 임기에 들어가면 부정행위 적발 리스크 (임기는 계속되지만 명성 타격 + 안경 압수)
             let termCaughtLoss = 0;
             if (!resumeFlow && aiGlassesRisk('term') === 'caught') {
-                termCaughtLoss = aiGlassesConfiscate(AI_CAUGHT_FAME.term);
-                addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 임기 활동 중 스마트 안경이 포착되었습니다! (명성 -${termCaughtLoss}, 안경 압수 · 임기는 계속)`, "text-rose-400 font-bold");
+                const c = aiGlassesCaught('term');
+                termCaughtLoss = c.loss;
+                flow.approval = Math.max(0, Math.floor(numOr(flow.approval, flow.vote)) - AI_APPROVAL_HIT);
+                addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 임기 활동 중 스마트 안경이 포착되었습니다! (${aiCaughtNote(c)} · 시민 신뢰도 -${AI_APPROVAL_HIT}%p · 임기는 계속)`, "text-rose-400 font-bold");
             }
             let approval = flow.approval;
             let yearIdx = flow.step;
@@ -3952,6 +4230,7 @@
 
         function acceptMinisterOffer() {
             closeMinisterOfferModal();
+            if (aiBanActive()) { showAiBanNotice('총괄본부장 인사청문회'); return; }   // 👓 AI 안경 자숙 기간
             startMinisterHearing();
         }
 
@@ -4125,7 +4404,7 @@
             } else {
                 // 👓 AI 안경을 쓴 채 적격 심사에 들어가면 도덕성 검증에서 적발될 수 있다
                 if (aiGlassesRisk('election') === 'caught') {
-                    const loss = aiGlassesConfiscate(AI_CAUGHT_FAME.election);
+                    const loss = aiGlassesCaught('election').loss;
                     state.fame = Math.max(0, state.fame - MINISTER.hearingFailFame);
                     addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 적격 심사 도덕성 검증에서 스마트 안경이 포착되어 내정이 철회되었습니다! (명성 -${loss + MINISTER.hearingFailFame}, 안경 압수)`, "text-rose-400 font-bold");
                     renderIdleScreen(aiCaughtScreen('election', loss) + `
@@ -4333,7 +4612,7 @@
             // 👓 AI 안경을 쓴 채 임기 결재를 하면 적발 리스크 (임기는 계속되지만 명성 타격 + 안경 압수)
             let termCaughtLoss = 0;
             if (!resumeFlow && aiGlassesRisk('term') === 'caught') {
-                termCaughtLoss = aiGlassesConfiscate(AI_CAUGHT_FAME.term);
+                termCaughtLoss = aiGlassesCaught('term').loss;
                 addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 임기 결재 중 스마트 안경이 포착되었습니다! (명성 -${termCaughtLoss}, 안경 압수 · 임기는 계속)`, "text-rose-400 font-bold");
             }
             const issues = withFlowSeed(flow.seed, ministerTermIssues);
@@ -4696,7 +4975,7 @@
             } else {
                 // 👓 AI 안경을 쓴 채 위촉 심사에 들어가면 기술윤리 검증에서 적발될 수 있다
                 if (aiGlassesRisk('election') === 'caught') {
-                    const loss = aiGlassesConfiscate(AI_CAUGHT_FAME.election);
+                    const loss = aiGlassesCaught('election').loss;
                     state.fame = Math.max(0, state.fame - ADVISOR.reviewFailFame);
                     addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 위촉 심사 기술윤리 검증에서 스마트 안경이 포착되어 위촉이 철회되었습니다! (명성 -${loss + ADVISOR.reviewFailFame}, 안경 압수)`, "text-rose-400 font-bold");
                     renderIdleScreen(aiCaughtScreen('election', loss) + `
@@ -4904,7 +5183,7 @@
             // 👓 AI 안경을 쓴 채 심의를 하면 적발 리스크 (위촉은 유지되지만 명성 타격 + 안경 압수)
             let termCaughtLoss = 0;
             if (!resumeFlow && aiGlassesRisk('term') === 'caught') {
-                termCaughtLoss = aiGlassesConfiscate(AI_CAUGHT_FAME.term);
+                termCaughtLoss = aiGlassesCaught('term').loss;
                 addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 핵심 심의 중 스마트 안경이 포착되었습니다! (명성 -${termCaughtLoss}, 안경 압수 · 심의는 계속)`, "text-rose-400 font-bold");
             }
             const issues = withFlowSeed(flow.seed, advisorTermIssues);
@@ -5184,7 +5463,7 @@
                 flow = resumeFlow;
             } else {
                 if (aiGlassesRisk('election') === 'caught') {
-                    const loss = aiGlassesConfiscate(AI_CAUGHT_FAME.election);
+                    const loss = aiGlassesCaught('election').loss;
                     state.fame = Math.max(0, state.fame - MC.auditFailFame);
                     addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 오디션 검증에서 스마트 안경이 포착되어 캐스팅이 취소되었습니다! (명성 -${loss + MC.auditFailFame}, 안경 압수)`, "text-rose-400 font-bold");
                     renderIdleScreen(aiCaughtScreen('election', loss) + `
@@ -5389,7 +5668,7 @@
             if (!resumeFlow) { state.election = flow; state.screen = 'election'; scheduleSave(); }
             let showCaughtLoss = 0;
             if (!resumeFlow && aiGlassesRisk('term') === 'caught') {
-                showCaughtLoss = aiGlassesConfiscate(AI_CAUGHT_FAME.term);
+                showCaughtLoss = aiGlassesCaught('term').loss;
                 addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 생방송 준비 중 스마트 안경이 포착되었습니다! (명성 -${showCaughtLoss}, 안경 압수 · 방송은 계속)`, "text-rose-400 font-bold");
             }
             const issues = withFlowSeed(flow.seed, mcShowIssues);
@@ -5677,7 +5956,7 @@
                 flow = resumeFlow;
             } else {
                 if (aiGlassesRisk('election') === 'caught') {
-                    const loss = aiGlassesConfiscate(AI_CAUGHT_FAME.election);
+                    const loss = aiGlassesCaught('election').loss;
                     state.fame = Math.max(0, state.fame - PROF.demoFailFame);
                     addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 시범 강연 심사에서 스마트 안경이 포착되어 초빙이 취소되었습니다! (명성 -${loss + PROF.demoFailFame}, 안경 압수)`, "text-rose-400 font-bold");
                     renderIdleScreen(aiCaughtScreen('election', loss) + `
@@ -5882,7 +6161,7 @@
             if (!resumeFlow) { state.election = flow; state.screen = 'election'; scheduleSave(); }
             let lectureCaughtLoss = 0;
             if (!resumeFlow && aiGlassesRisk('term') === 'caught') {
-                lectureCaughtLoss = aiGlassesConfiscate(AI_CAUGHT_FAME.term);
+                lectureCaughtLoss = aiGlassesCaught('term').loss;
                 addLog(`👓🚨 <b>[AI 안경 부정행위 적발!]</b> 특강 중 스마트 안경이 포착되었습니다! (명성 -${lectureCaughtLoss}, 안경 압수 · 특강은 계속)`, "text-rose-400 font-bold");
             }
             const issues = withFlowSeed(flow.seed, profLectureIssues);
@@ -6008,6 +6287,8 @@
             }
 
             state.day++;
+            // 👓 AI 안경 적발 자숙(쿨다운)은 하루마감마다 하루씩 줄어든다 (2026-12-13)
+            if (Math.floor(numOr(state.aiBanDays, 0)) > 0) state.aiBanDays = Math.floor(numOr(state.aiBanDays, 0)) - 1;
             applyAging();      // 만 40세 이상이면 새 나이만큼 최대 체력이 줄어든다
             state.stamina = state.maxStamina;
             updateHUD();
@@ -6342,6 +6623,11 @@
                     title: jointRetire ? `🎓 ${jointRetire.text} 명예 은퇴` : "🎓 전 공익아카데미 초빙교수의 명예 은퇴",
                     desc: `공익소송과 시민 활동에서 얻은 사례를 강의실로 옮겨, 시민아카데미와 대학 평생교육원의 초빙교수로 섰습니다. 익명성과 출처를 지키는 강의 원칙으로 수강생의 신뢰를 얻었고, 특강을 마친 뒤에도 골목의 안전을 지키는 일을 놓지 않았습니다.${jointRetire ? ` 여기에 ${jointRetire.business.join(' · ')} 경영까지 이어 가며 강연과 사업을 함께 이룬 겸직 이력을 남겼습니다.` : ''} 만 ${age}세 — '전 공익아카데미 초빙교수'라는 마지막 자리까지 명예롭게 마쳤습니다.`
                 },
+                bad_aiglass_disgrace: {
+                    badge: "👓 BAD ENDING · 불명예",
+                    title: "AI 안경 부정행위 적발 누적 · 공직 불명예 퇴장",
+                    desc: "공중파 출연과 공직 활동에서 AI 스마트 안경 부정행위가 두 번 적발되었습니다. 명성은 나락으로 떨어지고 공직 자숙 처분이 이어지면서, '정의구현'을 외치던 이름은 부정행위의 대명사로 남았습니다. 어떤 직함도 돌려받지 못한 채 불명예 퇴장합니다."
+                },
                 bad_bankrupt: {
                     badge: "🏚️ BAD ENDING 4",
                     title: `생활비 3일 연속 연체 · ${getRankTitle()}에서 원룸 강제퇴거`,
@@ -6367,6 +6653,7 @@
                     ${getEndingSvg(type)}
                     <h2 class="text-base sm:text-lg font-black text-white">${e.title}</h2>
                     <p class="text-xs text-slate-300 leading-relaxed text-left bg-slate-900 p-3 rounded-xl border border-slate-800">${e.desc}</p>
+                    ${Math.floor(numOr(state.aiScandals, 0)) > 0 ? `<div class="bg-rose-950/80 border border-rose-500/60 rounded-xl p-2.5 text-left text-[11px] font-bold text-rose-200">👓🚨 AI 안경 부정행위 적발 ${Math.floor(numOr(state.aiScandals, 0))}회 이력 — 명성 삭감·자숙 처분을 받은 기록이 남았습니다.</div>` : ''}
                     <div class="grid grid-cols-3 gap-2 text-xs bg-slate-900 p-2.5 rounded-xl border border-slate-800">
                         <div><div class="text-slate-400 text-[10px]">최종 나이</div><div class="font-black text-sky-300">만 ${age}세</div></div>
                         <div><div class="text-slate-400 text-[10px]">최종 명성</div><div class="font-black text-amber-300">${state.fame.toLocaleString()}</div></div>
@@ -6443,6 +6730,9 @@
                 // 🏛️ 역임 경력 보너스 (옛 저장본에는 없다 → 0)
                 flow.mpTermBonus = Math.max(0, Math.min(PRES_MP_TERM_BONUS_CAP, Math.round(numOr(raw.mpTermBonus, 0) * 10) / 10));
                 flow.mpTermTerms = Math.max(0, Math.min(9, Math.floor(numOr(raw.mpTermTerms, 0))));
+                // 2026-12-13: 도전 기탁금·AI 안경 신뢰도 페널티 (옛 저장본에는 없다 → 0)
+                flow.deposit = Math.max(0, Math.round(numOr(raw.deposit, 0)));
+                flow.aiPenalty = Math.max(0, Math.min(60, Math.floor(numOr(raw.aiPenalty, 0))));
             }
             if (kind === 'mpTerm' || kind === 'ministerTerm' || kind === 'ministerHearing'
                 || kind === 'advisorReview' || kind === 'advisorTerm'
@@ -6514,6 +6804,9 @@
                 agedYears: Math.max(0, Math.floor(numOr(raw.agedYears, 0))),
                 hasAiGlasses: raw.hasAiGlasses === true,
                 aiGlassesWorn: raw.hasAiGlasses === true && raw.aiGlassesWorn === true,
+                aiBanDays: Math.max(0, Math.min(60, Math.floor(numOr(raw.aiBanDays, 0)))),
+                aiScandals: Math.max(0, Math.min(99, Math.floor(numOr(raw.aiScandals, 0)))),
+                aiVotePenalty: Math.max(0, Math.min(50, Math.floor(numOr(raw.aiVotePenalty, 0)))),
                 // 사업 단계 — 옛 저장본에는 없으므로 0 으로 시작한다
                 bizTechLevel: Math.max(0, Math.min(3, Math.floor(numOr(raw.bizTechLevel, 0)))),
                 bizMediaLevel: Math.max(0, Math.min(2, Math.floor(numOr(raw.bizMediaLevel, 0)))),
@@ -7490,7 +7783,7 @@
         function showInvestStaminaShortage(kind) {
             if (state.gameEnded) return;
             const cost = INVEST_STAMINA[kind] || 0;
-            const label = kind === 'docu' ? '탐사 다큐 제작' : kind === 'lawsuit' ? '공익소송 펀딩' : '사업 투자';
+            const label = kind === 'donate' ? '공익재단 기부' : kind === 'docu' ? '탐사 다큐 제작' : kind === 'lawsuit' ? '공익소송 펀딩' : '사업 투자';
             document.getElementById('game-stage').innerHTML = `
                 <div class="w-full max-w-md space-y-3 text-center">
                     <span class="bg-rose-500/20 text-rose-300 border border-rose-500/40 text-xs font-black px-3 py-1 rounded-full">🥤 체력 부족</span>

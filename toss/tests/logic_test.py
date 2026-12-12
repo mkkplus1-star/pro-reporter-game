@@ -208,7 +208,8 @@ assert(stage().indexOf('만 40세 시민대표 선출 대기') >= 0, 'next cycle
 state.day = 1;
 
 // ---- 명예 시민대표 1선 ----
-state.gameEnded = false; state.level = 12; state.fame = 5000; state.stamina = 200; state.maxStamina = 200;
+state.gameEnded = false; state.level = 12; state.fame = 6000; state.stamina = 200; state.maxStamina = 200;
+state.money = 5000000;   // 2026-12-13: 출마 기탁금 2,000,000원
 state.mpTerms = 0; state.mpLastTermFailed = false; state.ageOffset = 4;   // 만 36세 (4년 주기)
 startMpElection();
 assert(stage().indexOf('명예 시민대표 선출') >= 0, 'mp campaign screen');

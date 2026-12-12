@@ -1675,8 +1675,8 @@
                     <button onclick="doInvest('docu')" ${state.money < 600000 || state.stamina < INVEST_STAMINA.docu || state.docuDay === state.day ? 'disabled' : ''} class="btn-game w-full bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2.5 rounded-xl text-left flex justify-between items-center gap-2">
                         <div class="min-w-0">
                             <div class="text-xs font-black text-amber-300">🎬 탐사보도 다큐 제작 투자 (600,000원 / 성공 60%)</div>
-                            <div class="text-[11px] text-slate-400">성공 시 85만 원 회수+명성 293 / 실패 시 전액 손실+명성 -30 · 하루 1회${state.docuDay === state.day ? ' · <b class="text-rose-300">오늘 완료 (내일 다시 가능)</b>' : ''}</div>
-                            <div class="text-[11px] ${state.stamina < INVEST_STAMINA.docu ? 'text-rose-400 font-black' : 'text-sky-300'}">체력 -${INVEST_STAMINA.docu}${state.stamina < INVEST_STAMINA.docu ? ` · 체력 부족 (지금 ${state.stamina}) — 광고·휴식으로 채우세요` : ''}</div>
+                            <div class="text-[11px] text-slate-400">성공 시 85만 원 회수+명성 293 / 실패 시 전액 손실+명성 -30</div>
+                            <div class="text-[11px] ${state.stamina < INVEST_STAMINA.docu ? 'text-rose-400 font-black' : 'text-sky-300'}">체력 -${INVEST_STAMINA.docu}${state.stamina < INVEST_STAMINA.docu ? ` · 체력 부족 (지금 ${state.stamina}) — 광고·휴식으로 채우세요` : ''} · 하루 1회${state.docuDay === state.day ? ' · <b class="text-rose-300">오늘 완료 (내일 다시 가능)</b>' : ''}</div>
                         </div>
                         <span class="text-xs font-black text-amber-400 shrink-0 whitespace-nowrap">투자</span>
                     </button>
@@ -1684,8 +1684,8 @@
                     <button onclick="doInvest('lawsuit')" ${state.money < 1200000 || state.stamina < INVEST_STAMINA.lawsuit || state.lawsuitDay === state.day ? 'disabled' : ''} class="btn-game w-full bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2.5 rounded-xl text-left flex justify-between items-center gap-2">
                         <div class="min-w-0">
                             <div class="text-xs font-black text-rose-300">⚖️ 거대 카르텔 공익소송 펀딩 (1,200,000원 / 승소 50%)</div>
-                            <div class="text-[11px] text-slate-400">승소 시 소송 비용 120만 원 회수 + 배상금 60만 원 · 명성 +${LAWSUIT_WIN_FAME} & 즉시 레벨업 / 패소 시 150만 원 손실+명성 -50 · 하루 1회${state.lawsuitDay === state.day ? ' · <b class="text-rose-300">오늘 완료 (내일 다시 가능)</b>' : ''}</div>
-                            <div class="text-[11px] ${state.stamina < INVEST_STAMINA.lawsuit ? 'text-rose-400 font-black' : 'text-sky-300'}">체력 -${INVEST_STAMINA.lawsuit}${state.stamina < INVEST_STAMINA.lawsuit ? ` · 체력 부족 (지금 ${state.stamina}) — 광고·휴식으로 채우세요` : ''}</div>
+                            <div class="text-[11px] text-slate-400">승소 시 소송 비용 120만 원 회수 + 배상금 60만 원 · 명성 +${LAWSUIT_WIN_FAME} & 즉시 레벨업 / 패소 시 150만 원 손실+명성 -50</div>
+                            <div class="text-[11px] ${state.stamina < INVEST_STAMINA.lawsuit ? 'text-rose-400 font-black' : 'text-sky-300'}">체력 -${INVEST_STAMINA.lawsuit}${state.stamina < INVEST_STAMINA.lawsuit ? ` · 체력 부족 (지금 ${state.stamina}) — 광고·휴식으로 채우세요` : ''} · 하루 1회${state.lawsuitDay === state.day ? ' · <b class="text-rose-300">오늘 완료 (내일 다시 가능)</b>' : ''}</div>
                         </div>
                         <span class="text-xs font-black text-rose-400 shrink-0 whitespace-nowrap">펀딩</span>
                     </button>

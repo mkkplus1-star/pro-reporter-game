@@ -62,9 +62,15 @@ assert(document.getElementById('reward-exp-count').textContent.indexOf('남음')
 assert(AdBridge.env() === 'web', 'web env');
 
 // ---- 순찰 18종(생활 단속 17 + 긴급특보 1) 전부 렌더 ----
+// 2026-12-13: 체력 -35는 '순찰 진입'이 아니라 '보기를 골라 답할 때' 차감한다 (답 클릭은 맨 끝에서 확인)
+function clickPatrolOption(){
+  var html = stage(), re = /<button[^>]*onclick="(resolve[A-Za-z0-9_]*\([^"]*\))"/g, m;
+  if ((m = re.exec(html))) { eval(m[1]); return m[1]; }
+  return null;
+}
 state.stamina = 100;
 startPatrol();
-assert(state.stamina === 65, 'patrol stamina -35');
+assert(state.stamina === 100, 'patrol entry keeps stamina: ' + state.stamina);
 var scen = [scenarioDisabledParking, scenarioForgedDisabledTag, scenarioSmoker, scenarioRecklessDriving, scenarioSchoolZone,
             scenarioFireHydrant, scenarioTrashDump, scenarioIllegalBanner, scenarioOriginFake, scenarioValleyOccupy, scenarioWastewater,
             scenarioPmScooter, scenarioCorridorClutter, scenarioFoodHygiene, scenarioTicketScalping, scenarioWaterOccupy, scenarioSecretLodging,
@@ -286,6 +292,14 @@ assert(stage().indexOf('생활비 부족') >= 0, 'cost modal');
 state.stamina = 5;
 showStaminaShortage();
 assert(stage().indexOf('체력 부족') >= 0, 'stamina modal');
+
+// ---- 순찰 체력 차감 시점: 진입 무차감 → 보기 선택 -35 ----
+state.gameEnded = false; state.stamina = 100; state.maxStamina = 100; state.patrolsSinceHist = 0;
+startPatrol();
+assert(state.stamina === 100, 'patrol entry keeps stamina (end): ' + state.stamina);
+var __onc = clickPatrolOption();
+assert(!!__onc, 'patrol option clickable: ' + __onc);
+assert(state.stamina === 65, 'patrol answer costs 35 (end): ' + state.stamina);
 __log.push('done');
 """
 

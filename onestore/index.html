@@ -305,6 +305,7 @@
                 civicLevel: 0,         // 🏛️ 시민·공익 노선(상담소→지원센터→재단) 단계 (0~3)
                 lawsuitWins: 0,        // ⚖️ 공익소송 승소 누적
                 lawsuitDay: -1,         // ⚖️ 공익소송 마지막 진행 DAY (하루 1회 제한 · 2026-12-11)
+                docuDay: -1,            // 🎬 탐사보도 다큐 마지막 진행 DAY (하루 1회 제한 · 2026-12-12)
                 donations: 0,          // 🤝 공익재단 기부 누적
                 civicActivism: 0,      // 📣 시민 연대 활동 누적
                 bizEvent: null,        // 💼 진행 중인 사업 돌발 이벤트 ({ id, day })
@@ -402,6 +403,7 @@
         const PATROL_MONEY_MULT = 0.56;    // 순찰/제보 포상금 기본값 배율 (이전 0.80 → 0.56, 30% 하향)
         const LAWSUIT_PRINCIPAL = 1200000; // 공익소송 펀딩 원금 (승소 시 회수)
         const LAWSUIT_AWARD = 600000;      // 승소 배상금
+        const LAWSUIT_WIN_FAME = 450;      // 승소 명성 (2026-12-12: +100 → +450 — 방송 208 < 탐사 다큐 293 < 공익소송)
         const INVEST_STAMINA = { docu: 15, lawsuit: 20, biz: 15 };  // 투자 체력 소모
 
         // ----- 노화: 만 40세부터 1년마다 최대 체력이 줄어든다 -----
@@ -1670,10 +1672,10 @@
                         <span class="text-xs font-black text-emerald-400">기부</span>
                     </button>
 
-                    <button onclick="doInvest('docu')" ${state.money < 600000 || state.stamina < INVEST_STAMINA.docu ? 'disabled' : ''} class="btn-game w-full bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2.5 rounded-xl text-left flex justify-between items-center">
+                    <button onclick="doInvest('docu')" ${state.money < 600000 || state.stamina < INVEST_STAMINA.docu || state.docuDay === state.day ? 'disabled' : ''} class="btn-game w-full bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2.5 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-xs font-black text-amber-300">🎬 탐사보도 다큐 제작 투자 (600,000원 / 성공 60%)</div>
-                            <div class="text-[11px] text-slate-400">성공 시 85만 원 회수+명성 293 / 실패 시 전액 손실+명성 -30</div>
+                            <div class="text-[11px] text-slate-400">성공 시 85만 원 회수+명성 293 / 실패 시 전액 손실+명성 -30 · 하루 1회${state.docuDay === state.day ? ' · <b class="text-rose-300">오늘 완료 (내일 다시 가능)</b>' : ''}</div>
                             <div class="text-[11px] ${state.stamina < INVEST_STAMINA.docu ? 'text-rose-400 font-black' : 'text-sky-300'}">체력 -${INVEST_STAMINA.docu}${state.stamina < INVEST_STAMINA.docu ? ` · 체력 부족 (지금 ${state.stamina}) — 광고·휴식으로 채우세요` : ''}</div>
                         </div>
                         <span class="text-xs font-black text-amber-400">투자</span>
@@ -1682,7 +1684,7 @@
                     <button onclick="doInvest('lawsuit')" ${state.money < 1200000 || state.stamina < INVEST_STAMINA.lawsuit || state.lawsuitDay === state.day ? 'disabled' : ''} class="btn-game w-full bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2.5 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-xs font-black text-rose-300">⚖️ 거대 카르텔 공익소송 펀딩 (1,200,000원 / 승소 50%)</div>
-                            <div class="text-[11px] text-slate-400">승소 시 소송 비용 120만 원 회수 + 배상금 60만 원 · 명성 +100 & 즉시 레벨업 / 패소 시 150만 원 손실+명성 -50 · 하루 1회${state.lawsuitDay === state.day ? ' · <b class="text-rose-300">오늘 완료 (내일 다시 가능)</b>' : ''}</div>
+                            <div class="text-[11px] text-slate-400">승소 시 소송 비용 120만 원 회수 + 배상금 60만 원 · 명성 +${LAWSUIT_WIN_FAME} & 즉시 레벨업 / 패소 시 150만 원 손실+명성 -50 · 하루 1회${state.lawsuitDay === state.day ? ' · <b class="text-rose-300">오늘 완료 (내일 다시 가능)</b>' : ''}</div>
                             <div class="text-[11px] ${state.stamina < INVEST_STAMINA.lawsuit ? 'text-rose-400 font-black' : 'text-sky-300'}">체력 -${INVEST_STAMINA.lawsuit}${state.stamina < INVEST_STAMINA.lawsuit ? ` · 체력 부족 (지금 ${state.stamina}) — 광고·휴식으로 채우세요` : ''}</div>
                         </div>
                         <span class="text-xs font-black text-rose-400">펀딩</span>
@@ -1714,6 +1716,13 @@
                     const exp = gainExp(65);
                     addLog(`🤝 <b>[공익재단 기부!]</b> 300,000원 기부로 사회의 귀감이 되었습니다! (명성 +163, EXP +${exp})`, "text-emerald-300 font-bold");
                 } else if (kind === 'docu' && state.money >= 600000) {
+                    // 2026-12-12: 탐사보도 다큐도 하루 1회 제한 (공익소송과 같은 방식)
+                    if (state.docuDay === state.day) {
+                        updateHUD();
+                        renderIdleScreen(`<div class="bg-rose-950/70 border border-rose-500/50 p-3.5 rounded-xl text-left text-xs space-y-1"><div class="font-black text-rose-300 text-sm">🎬 탐사보도 다큐는 하루 1회만 진행할 수 있습니다.</div><div class="text-slate-300">오늘은 이미 다큐를 제작했습니다. 내일 다시 시도하세요.</div></div>`);
+                        return;
+                    }
+                    state.docuDay = state.day;
                     state.stamina -= stamCost;
                     state.money -= 600000;
                     if (Math.random() < 0.6) {
@@ -1740,15 +1749,15 @@
                         const recovered = LAWSUIT_PRINCIPAL;
                         const award = LAWSUIT_AWARD;
                         state.money += recovered + award;
-                        state.fame += 100;
+                        state.fame += LAWSUIT_WIN_FAME;
                         state.lawsuitWins = Math.max(0, Math.floor(numOr(state.lawsuitWins, 0))) + 1;   // 🏛️ 재단 노선 누적
                         const exp = gainExp(state.maxExp);
-                        addLog(`⚖️ <b>[공익소송 대승!]</b> 거대 카르텔 패소 판결! 소송 비용 ${recovered.toLocaleString()}원 회수 + 승소 배상금 ${award.toLocaleString()}원 & 명성 +100, 즉시 레벨업(+${exp} EXP)! (체력 -${stamCost})`, "text-amber-300 font-bold");
+                        addLog(`⚖️ <b>[공익소송 대승!]</b> 거대 카르텔 패소 판결! 소송 비용 ${recovered.toLocaleString()}원 회수 + 승소 배상금 ${award.toLocaleString()}원 & 명성 +${LAWSUIT_WIN_FAME}, 즉시 레벨업(+${exp} EXP)! (체력 -${stamCost})`, "text-amber-300 font-bold");
                         summary = `
                             <div class="bg-amber-950/80 border border-amber-500/60 p-3.5 rounded-xl text-left text-xs space-y-1">
                                 <div class="font-black text-amber-300 text-sm">⚖️ 공익소송 대승!</div>
                                 <div class="text-white font-bold">소송 비용 ${recovered.toLocaleString()}원 회수 + 승소 배상금 ${award.toLocaleString()}원 = ${(recovered + award).toLocaleString()}원 입금</div>
-                                <div class="text-slate-300">명성 +100 · 즉시 레벨업(+${exp} EXP) · 체력 -${stamCost}</div>
+                                <div class="text-slate-300">명성 +${LAWSUIT_WIN_FAME} · 즉시 레벨업(+${exp} EXP) · 체력 -${stamCost}</div>
                             </div>`;
                     } else {
                         state.money -= 300000;
@@ -2677,7 +2686,7 @@
             const requiredFame = isPres
                 ? PRES_FAME_BASE + (state.mpLastTermFailed ? PRES_FAME_PENALTY : 0)
                 : MP_FAME_BASE + state.mpTerms * MP_FAME_PER_TERM + (state.mpLastTermFailed ? MP_FAME_PENALTY : 0);
-            const staminaCost = isPres ? 85 : 60;
+            const staminaCost = isPres ? 85 : 0;   // 2026-12-12: 국회의원 출마는 체력 소모 없음 (대통령만 85)
             const ageOk = isPres ? presElectionAgeOk(age) : mpElectionAgeOk(age);
             return {
                 kind: isPres ? 'pres' : 'mp',
@@ -2724,6 +2733,7 @@
         }
 
         function electionStaminaNote(info) {
+            if (!(numOr(info.staminaCost, 0) > 0)) return `체력 소모 없음${famePremiumNote(info)}`;
             return info.staminaOk
                 ? `체력 ${info.staminaCost} 사용 (현재 ${state.stamina})${famePremiumNote(info)}`
                 : `체력 ${info.staminaCost} 필요 · 지금 ${state.stamina} — 채우면 바로 ${info.ui.word} 가능${famePremiumNote(info)}`;
@@ -2948,10 +2958,10 @@
                         <span class="text-xs font-black text-emerald-400">${canTv ? '출연 ➔' : '조건 미달'}</span>
                     </button>
 
-                    <button onclick="startMpElection()" ${!canMp || state.stamina < 60 ? 'disabled' : ''} class="btn-game w-full bg-indigo-950 hover:bg-indigo-900 border ${state.mpLastTermFailed ? 'border-rose-500' : 'border-indigo-600'} p-3 rounded-xl text-left flex justify-between items-center">
+                    <button onclick="startMpElection()" ${!canMp ? 'disabled' : ''} class="btn-game w-full bg-indigo-950 hover:bg-indigo-900 border ${state.mpLastTermFailed ? 'border-rose-500' : 'border-indigo-600'} p-3 rounded-xl text-left flex justify-between items-center">
                         <div>
                             <div class="text-sm font-black text-indigo-200">🏛️ 국회의원 선거 출마 (${nextMpTerm}선 도전 · 4년 임기)</div>
-                            <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-indigo-300'}">조건: Lv.11 · 명성 ${requiredMpFame.toLocaleString()} 이상 · 만 36세 이상 4년 주기(36·40·44…) ${state.mpLastTermFailed ? '(⚠️ 직전 임기 실패 패널티: 명성+500 & 초기지지율 -3.5%)' : ''} | 체력 -60</div>
+                            <div class="text-[11px] ${state.mpLastTermFailed ? 'text-rose-300' : 'text-indigo-300'}">조건: Lv.11 · 명성 ${requiredMpFame.toLocaleString()} 이상 · 만 36세 이상 4년 주기(36·40·44…) ${state.mpLastTermFailed ? '(⚠️ 직전 임기 실패 패널티: 명성+500 & 초기지지율 -3.5%)' : ''} | 체력 소모 없음</div>
                             ${mpWaitHtml}
                             ${mpFameBonus > 0 ? `<div class="text-[10px] font-bold text-emerald-300">${famePremiumLine('mp', mpFameBonus)}</div>` : ''}
                             <div class="text-[10px] font-bold text-amber-200">🏛️ 4년 임기 완주 보상: 명성 +${mpTermPay.fame.toLocaleString()} · 의정 정산금 +${mpTermPay.money.toLocaleString()}원 · EXP +${mpTermPay.exp.toLocaleString()} (3/4 통과 시 60%)</div>
@@ -3175,9 +3185,8 @@
                     if (mpTermCycleOpened()) openMpTermRunConfirm('mp');
                     return;                        // 임기를 시작한 해와 같은 주기 나이에서는 다음 총선에 다시 나설 수 없다
                 }
-                if (state.stamina < 60) return;
+                // 2026-12-12: 국회의원 출마는 체력 요구·차감 없음
                 if (!mpElectionAgeOk(getCurrentAge())) return;   // 4년 주기(만 36·40·44…)에만 출마
-                state.stamina -= 60;
                 updateHUD();
 
                 // 👓 AI 안경을 쓴 채 선출 도전에 나서면 부정행위 적발 리스크 (적발되면 도전 무산)
@@ -6506,6 +6515,7 @@
                 civicLevel: Math.max(0, Math.min(3, Math.floor(numOr(raw.civicLevel, 0)))),
                 lawsuitWins: Math.max(0, Math.floor(numOr(raw.lawsuitWins, 0))),
                 lawsuitDay: Math.max(-1, Math.floor(numOr(raw.lawsuitDay, -1))),
+                docuDay: Math.max(-1, Math.floor(numOr(raw.docuDay, -1))),
                 donations: Math.max(0, Math.floor(numOr(raw.donations, 0))),
                 civicActivism: Math.max(0, Math.floor(numOr(raw.civicActivism, 0))),
                 mcServed: raw.mcServed === true,

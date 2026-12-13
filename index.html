@@ -622,6 +622,8 @@
 
         // 직업/칭호: 레벨만으로는 바뀌지 않는다. 해당 방송 출연·당선을 실제로 성공해야 승급한다.
         function getRankTitle() {
+            // ⚖️ 국민권익위원장 엔딩에서는 마지막 직위를 위원장으로 표기한다
+            if (state.gameEnded && state.endingType === 'civic_acrc') return `⚖️ ${CIVIC_TOP_ENDING_TITLE} · ${CIVIC_TOP.sub}`;
             if (state.mpTerms >= 6) return `Lv.${state.level} ${state.mpTerms}선 국회의원 (국회의장급 원로)`;
             if (state.mpTerms === 5) return `Lv.${state.level} 5선 국회의원 (국회부의장)`;
             if (state.mpTerms === 4) return `Lv.${state.level} 4선 국회의원 (원내대표)`;
@@ -841,9 +843,12 @@
 
             if (!state.gameEnded && age >= 80) {
                 const vCount = Object.keys(state.villains).length;
-                // 우선순위: AI 안경 부정행위 누적(2회 이상) > 전 장관 > 전 국회의원 > 민간 치안 그룹 > 시사 앵커 > 골목 파수꾼
+                // 우선순위: AI 안경 부정행위 누적(2회 이상) > 국민권익위원장(요건 충족) > 전 장관 > 전 국회의원 > 재단 > 민간 치안 그룹 > 시사 앵커 > 골목 파수꾼
                 if (Math.floor(numOr(state.aiScandals, 0)) >= 2) {
                     triggerEnding('bad_aiglass_disgrace');
+                } else if (civicTopCheck().ok) {
+                    // ⚖️ 시민·공익 최고위(국민권익위원장) 요건을 다 채웠다면 공직 이력보다 위로 본다
+                    triggerEnding('civic_acrc', state.fame);
                 } else if (state.ministerServed || state.ministerDone) {
                     triggerEnding('age80_minister');
                 } else if (state.mpTerms >= 1) {
@@ -2377,6 +2382,22 @@
         const CIVIC_ENDING = { fame: 6000, money: 2000000 };          // 재단 엔딩 최종 조건 (2026-12-10 6차: 300만 → 200만)
         const CIVIC_ENDING_TITLE = '시민공익재단 이사장';
 
+        // ----- 2026-12-13: 시민·공익 노선 상위 엔딩 — 국민권익위원장 -----
+        //   재단(3단계) 엔딩은 그 자리에서 그대로 볼 수 있고, 재단 뒤에도 공익 실적·명성·레벨을
+        //   더 쌓으면 '국민권익위원장' 임명 제안이 열린다. 선거·정당이 아니라 공익신고·반부패
+        //   최고위 자리라서 시민·공익 노선의 마지막 목표가 된다.
+        const CIVIC_TOP = {
+            title: '국민권익위원장',
+            sub: '반부패·권익구제 최고위',
+            fame: 12000,          // 정의 명성
+            level: 14,            // Lv.14 이상
+            money: 3000000,       // 기구 운영·보증 자금(보유)
+            lawsuitWins: 3,       // 공익소송 승소 누적
+            donations: 7,         // 공익재단 기부 누적
+            civicActivism: 12     // 시민 연대 활동 누적
+        };
+        const CIVIC_TOP_ENDING_TITLE = '국민권익위원장';
+
         function civicLevel() {
             return Math.max(0, Math.min(CIVIC_STAGES.length, Math.floor(numOr(state.civicLevel, 0))));
         }
@@ -2469,10 +2490,36 @@
             triggerEnding('civic_foundation', state.money);
         }
 
+        // ⚖️ 국민권익위원장 조건 — 화면 표시와 판정이 같은 목록을 쓴다
+        function civicTopRequirementList() {
+            return [
+                { label: '시민공익재단 설립 (3단계)', met: civicLevel() >= 3 },
+                { label: `정의 명성 ${CIVIC_TOP.fame.toLocaleString()} 이상`, met: state.fame >= CIVIC_TOP.fame },
+                { label: `레벨 Lv.${CIVIC_TOP.level} 이상`, met: state.level >= CIVIC_TOP.level },
+                { label: `공익소송 승소 ${CIVIC_TOP.lawsuitWins}회 이상`, met: civicCount('lawsuitWins') >= CIVIC_TOP.lawsuitWins },
+                { label: `공익재단 기부 ${CIVIC_TOP.donations}회 이상`, met: civicCount('donations') >= CIVIC_TOP.donations },
+                { label: `시민 연대 활동 ${CIVIC_TOP.civicActivism}회 이상`, met: civicCount('civicActivism') >= CIVIC_TOP.civicActivism },
+                { label: `보유 자금 ${CIVIC_TOP.money.toLocaleString()}원 이상`, met: state.money >= CIVIC_TOP.money }
+            ];
+        }
+
+        function civicTopCheck() {
+            const reqs = civicTopRequirementList();
+            return { ok: reqs.every(function (r) { return r.met; }), reqs: reqs };
+        }
+
+        // 재단 위 상위 엔딩 도전 — 임명 요건을 모두 갖췄을 때만 열린다
+        function challengeCivicTop() {
+            if (state.gameEnded) return;
+            if (!civicTopCheck().ok) return;
+            triggerEnding('civic_acrc', state.fame);
+        }
+
         function civicSectionHtml() {
             const lv = civicLevel();
             const next = civicNextStage();
             const check = civicEndingCheck();
+            const topCheck = civicTopCheck();
             const pips = CIVIC_STAGES.map(function (s) {
                 return `<div class="flex-1 h-1.5 rounded-full ${lv >= s.level ? 'bg-emerald-400' : 'bg-slate-700'}"></div>`;
             }).join('');
@@ -2485,6 +2532,9 @@
                 : `<div class="text-[11px] font-black text-emerald-300">✅ 재단 설립 완료 · ${CIVIC_ENDING_TITLE}</div>`;
             const reqHtml = check.reqs.map(function (r) {
                 return `<div class="text-[10px] ${r.met ? 'text-emerald-300 font-bold' : 'text-slate-500'}">${r.met ? '✅' : '⬜'} ${r.label}</div>`;
+            }).join('');
+            const topReqHtml = topCheck.reqs.map(function (r) {
+                return `<div class="text-[10px] ${r.met ? 'text-amber-300 font-bold' : 'text-slate-500'}">${r.met ? '✅' : '⬜'} ${r.label}</div>`;
             }).join('');
             return `
                 <div class="bg-slate-950 border ${lv >= 3 ? 'border-emerald-500/50' : 'border-slate-800'} p-3 rounded-xl space-y-2 text-left">
@@ -2506,6 +2556,15 @@
                         <div class="text-[10px] font-black text-slate-400">🏁 재단 엔딩 조건</div>
                         ${reqHtml}
                         <button onclick="achieveCivicEnding()" ${check.ok ? '' : 'disabled'} class="btn-game w-full ${check.ok ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950' : 'bg-slate-800 text-slate-500'} font-black py-2 rounded-lg text-[11px]">${check.ok ? '🏁 재단 엔딩 도전!' : '조건 미달'}</button>
+                    </div>
+                    <div class="border-t border-amber-500/40 pt-2 space-y-1">
+                        <div class="flex justify-between items-center gap-2">
+                            <div class="text-[10px] font-black text-amber-300">⚖️ 상위 엔딩 — ${CIVIC_TOP.title}</div>
+                            <div class="text-[9px] font-black ${topCheck.ok ? 'text-amber-300' : 'text-slate-500'}">${topCheck.ok ? '임명 제안' : '재단 이후'}</div>
+                        </div>
+                        <div class="text-[10px] text-slate-400 leading-relaxed">재단을 세운 뒤 공익 실적을 더 쌓으면 <b class="text-amber-200">국가 반부패·권익구제 기구</b>의 위원장 자리로 시민 출신 임명 제안이 옵니다. 재단 엔딩은 그대로 두고 그 위를 노리는 상위 엔딩입니다.</div>
+                        ${topReqHtml}
+                        <button onclick="challengeCivicTop()" ${topCheck.ok ? '' : 'disabled'} class="btn-game w-full ${topCheck.ok ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-500'} font-black py-2 rounded-lg text-[11px]">${topCheck.ok ? '⚖️ 국민권익위원장 임명 도전!' : '조건 미달'}</button>
                     </div>
                 </div>`;
         }
@@ -6532,6 +6591,22 @@
                     <text x="200" y="158" text-anchor="middle" font-size="11" fill="#fed7aa" font-weight="bold">만 80세 전설의 시민 영웅 은퇴</text>
                 </svg>`;
             }
+            if (type === 'civic_acrc') {
+                return `
+                <svg viewBox="0 0 400 170" class="w-full h-36 sm:h-44 rounded-xl border border-amber-400/60 bg-gradient-to-b from-amber-950 via-slate-900 to-slate-950">
+                    <path d="M200 20 L206 32 L218 34 L209 43 L211 55 L200 49 L189 55 L191 43 L182 34 L194 32 Z" fill="#fbbf24" opacity="0.9"/>
+                    <line x1="200" y1="60" x2="200" y2="118" stroke="#fbbf24" stroke-width="3"/>
+                    <line x1="128" y1="66" x2="272" y2="66" stroke="#fbbf24" stroke-width="2.5"/>
+                    <circle cx="200" cy="64" r="5" fill="#fde68a"/>
+                    <line x1="128" y1="66" x2="128" y2="84" stroke="#fbbf24" stroke-width="1.5"/>
+                    <path d="M108 84 A20 20 0 0 0 148 84 Z" fill="#1f2937" stroke="#fbbf24" stroke-width="1.5"/>
+                    <line x1="272" y1="66" x2="272" y2="84" stroke="#fbbf24" stroke-width="1.5"/>
+                    <path d="M252 84 A20 20 0 0 0 292 84 Z" fill="#1f2937" stroke="#fbbf24" stroke-width="1.5"/>
+                    <rect x="150" y="118" width="100" height="10" rx="3" fill="#78350f" stroke="#fbbf24" stroke-width="1.5"/>
+                    <text x="200" y="146" text-anchor="middle" font-size="11" fill="#fde68a" font-weight="bold">${CIVIC_TOP_ENDING_TITLE} · ${CIVIC_TOP.sub}</text>
+                    <text x="200" y="161" text-anchor="middle" font-size="10" fill="#fbbf24">시민의 채증과 승소로 세운 국가 공익 기준</text>
+                </svg>`;
+            }
             if (type === 'civic_foundation') {
                 return `
                 <svg viewBox="0 0 400 170" class="w-full h-36 sm:h-44 rounded-xl border border-emerald-400/50 bg-gradient-to-b from-emerald-950 via-slate-900 to-slate-950">
@@ -6669,6 +6744,11 @@
                                 ? `방송과 강연으로 이름을 날렸지만, 출연이 끊기자 수입도 함께 끊겼습니다. `
                                 : `치솟는 월세와 생활비를 감당하지 못했습니다. `}3일 연속 연체 끝에 원룸에서 쫓겨났습니다. 마지막 직위는 '${getRankTitle()}' — 정의 구현도 우선 내 한 몸 건사해야 가능하다는 뼈아픈 교훈을 남겼습니다.`
                 },
+                civic_acrc: {
+                    badge: "⚖️ CIVIC TOP ENDING",
+                    title: `⚖️ ${CIVIC_TOP_ENDING_TITLE} · ${CIVIC_TOP.sub} (최종 명성 ${finalVal.toLocaleString()})`,
+                    desc: `시민법률상담소의 무료 상담과 공익소송 지원, 시민 연대의 채증 기록을 국가 제도로 옮겼습니다. 공익신고자 보호와 부패 신고 처리 기준을 현장 사례에서 다시 세운 공로를 인정받아, 거리의 신고러 출신으로 국민권익위원회의 위원장 자리에 임명되었습니다.${jointRetire ? ` ${jointRetire.text} 이력도 함께 남아, 시민·공직·사업을 잇는 마지막 자리가 되었습니다.` : ''} 재단의 문을 연 자리에서 한 단계 더 올라, 시민의 이름으로 공익신고가 통하는 나라의 기준을 세운 마지막 자리 — 만 ${age}세, 위원장 배지를 반납하고 현장으로 돌아갑니다.`
+                },
                 civic_foundation: {
                     badge: "🏛️ CIVIC ENDING",
                     title: jointRetire ? `🏛️ ${jointRetire.text}` : `🏛️ ${CIVIC_ENDING_TITLE} · 공익소송의 손 (최종 자산 ${finalVal.toLocaleString()}원)`,
@@ -6689,7 +6769,7 @@
                         <div><div class="text-slate-400 text-[10px]">최종 명성</div><div class="font-black text-amber-300">${state.fame.toLocaleString()}</div></div>
                         <div><div class="text-slate-400 text-[10px]">빌런 도감</div><div class="font-black text-purple-300">${Object.keys(state.villains).length}/${VILLAIN_MASTER.length}종</div></div>
                     </div>
-                    ${(type === 'bad_bankrupt' || type === 'age80_minister' || type === 'age80_mp' || type === 'age80_advisor' || type === 'age80_mc' || type === 'age80_prof' || type === 'civic_foundation') ? `<div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-left space-y-1">
+                    ${(type === 'bad_bankrupt' || type === 'age80_minister' || type === 'age80_mp' || type === 'age80_advisor' || type === 'age80_mc' || type === 'age80_prof' || type === 'civic_foundation' || type === 'civic_acrc') ? `<div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-left space-y-1">
                         <div class="text-[10px] text-slate-400">마지막 직위 · 활동 이력</div>
                         <div class="text-xs font-black text-amber-200">${getRankTitle()}</div>
                         ${jointRetire ? `<div class="text-[11px] font-black text-amber-300">🎖️ 겸직 이력: ${jointRetire.text}</div>` : ''}

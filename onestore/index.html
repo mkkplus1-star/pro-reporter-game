@@ -172,8 +172,12 @@
         </details>
         <div class="flex items-center justify-between gap-2 pt-0.5">
             <span id="save-state" class="text-[10px] text-slate-500">💾 진행 상황은 이 기기에 자동 저장됩니다</span>
-            <button onclick="openResetConfirm()" class="btn-game text-[10px] font-bold text-slate-400 border border-slate-700 rounded-lg px-2 py-1 hover:text-rose-300 hover:border-rose-500/50">🗑 기록 삭제</button>
+            <span class="flex items-center gap-1.5 shrink-0">
+                <button onclick="openAchievements()" class="btn-game text-[10px] font-bold text-slate-400 border border-slate-700 rounded-lg px-2 py-1 hover:text-amber-300 hover:border-amber-500/50">🏆 업적</button>
+                <button onclick="openResetConfirm()" class="btn-game text-[10px] font-bold text-slate-400 border border-slate-700 rounded-lg px-2 py-1 hover:text-rose-300 hover:border-rose-500/50">🗑 기록 삭제</button>
+            </span>
         </div>
+        <p class="text-[10px] text-slate-500 pt-0.5">다른 게임 · <a href="https://mkkplus1-star.github.io/hazmat-expert-game/" target="_blank" rel="noopener" class="text-slate-400 underline">위험물 전문가 키우기</a> · <a href="https://mkkplus1-star.github.io/human-or-ai-game/" target="_blank" rel="noopener" class="text-slate-400 underline">인간인가 AI인가</a> · <a href="https://mkkplus1-star.github.io/chem-career-game/" target="_blank" rel="noopener" class="text-slate-400 underline">화학 전공 커리어 키우기</a></p>
     </footer>
 
     <!-- Tailwind Play 는 DOM 변경 시점에 클래스를 생성하므로, 동적 오버레이 클래스를 미리 등록해 둔다 -->
@@ -187,6 +191,8 @@
     <div id="advisor-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto"></div>
     <div id="minister-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto"></div>
     <div id="story-modal" class="hidden fixed inset-0 z-[70] bg-slate-950/90 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto"></div>
+    <div id="daily-modal" class="hidden fixed inset-0 z-[80] bg-slate-950/90 backdrop-blur-sm items-center justify-center p-4"></div>
+    <div id="ach-modal" class="hidden fixed inset-0 z-[80] bg-slate-950/90 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto"></div>
 
     <script>
         // ==========================================
@@ -874,6 +880,7 @@
                     triggerEnding('age80');
                 }
             }
+            checkAchievements();
             checkStoryMilestones();
             scheduleSave();
         }
@@ -6936,6 +6943,7 @@
             };
 
             const e = endings[type];
+            lastEndingTitle = e ? e.title : '';
             document.getElementById('game-stage').innerHTML = `
                 <div class="w-full max-w-md bg-slate-950 border-2 border-amber-500/60 p-4 rounded-2xl text-center space-y-3 shadow-2xl">
                     <span class="bg-amber-500/20 text-amber-300 text-xs font-black px-3 py-1 rounded-full">${e.badge}</span>
@@ -6954,12 +6962,209 @@
                         ${jointRetire ? `<div class="text-[11px] font-black text-amber-300">🎖️ 겸직 이력: ${jointRetire.text}</div>` : ''}
                         <div class="text-[11px] text-slate-300 leading-relaxed">${lastCareerSummary()}</div>
                     </div>` : ''}
+                    <button id="btn-share-ending" onclick="shareEndingResult()" class="btn-game w-full bg-sky-600 hover:bg-sky-500 text-white font-black py-2.5 rounded-xl text-sm shadow-lg">📤 결과 공유하기</button>
                     <button onclick="startNewGame()" class="btn-game w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg">🔄 새 게임 시작하기</button>
                 </div>
             `;
             queueEndingStory(type, e);
         }
 
+
+
+        // ==========================================
+        // 8-0. 일일 보상 · 업적 · 결과 공유
+        //   - 진행 저장본(state)과 분리된 별도 키에 기록한다 → 구 저장본 그대로 호환,
+        //     새 게임을 시작해도 연속 접속·업적·엔딩 수집은 유지된다.
+        // ==========================================
+        const DAILY_KEY = 'proReporterDaily.v1';
+        const ACH_KEY = 'proReporterAch.v1';
+        const GAME_URL = 'https://mkkplus1-star.github.io/pro-reporter-game/';
+        let lastEndingTitle = '';
+        let dailyStoreCache = null;
+        let achStoreCache = null;
+        let achBaselineDone = false;   // 첫 체크는 기존 기록 소급 인정(토스트 없이)
+        let dailyShownThisSession = false;
+
+        function loadDailyStore() {
+            if (dailyStoreCache) return dailyStoreCache;
+            let d = { lastDate: '', streak: 0 };
+            try {
+                const raw = JSON.parse(localStorage.getItem(DAILY_KEY) || 'null');
+                if (raw && typeof raw.lastDate === 'string') d = { lastDate: raw.lastDate, streak: Math.max(0, Math.floor(numOr(raw.streak, 0))) };
+            } catch (e) {}
+            dailyStoreCache = d;
+            return d;
+        }
+        function saveDailyStore() {
+            try { localStorage.setItem(DAILY_KEY, JSON.stringify(dailyStoreCache)); } catch (e) {}
+        }
+        function loadAchStore() {
+            if (achStoreCache) return achStoreCache;
+            let a = { unlocked: {}, endings: [] };
+            try {
+                const raw = JSON.parse(localStorage.getItem(ACH_KEY) || 'null');
+                if (raw && typeof raw === 'object') {
+                    if (raw.unlocked && typeof raw.unlocked === 'object') a.unlocked = raw.unlocked;
+                    if (Array.isArray(raw.endings)) a.endings = raw.endings.filter(function (x) { return typeof x === 'string'; });
+                }
+            } catch (e) {}
+            achStoreCache = a;
+            return a;
+        }
+        function saveAchStore() {
+            try { localStorage.setItem(ACH_KEY, JSON.stringify(achStoreCache)); } catch (e) {}
+        }
+
+        function showMiniToast(title, body) {
+            try {
+                const old = document.getElementById('mini-toast');
+                if (old) old.remove();
+                const box = document.createElement('div');
+                box.id = 'mini-toast';
+                box.className = 'fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 pointer-events-none';
+                box.innerHTML = '<div class="max-w-xs w-full bg-slate-900/95 border border-amber-500/60 rounded-2xl px-4 py-3 text-center shadow-2xl">'
+                    + '<div class="text-xs font-black text-amber-300">' + title + '</div>'
+                    + (body ? '<div class="text-[11px] text-slate-300 mt-0.5">' + body + '</div>' : '') + '</div>';
+                document.body.appendChild(box);
+                setTimeout(function () { box.remove(); }, 2600);
+            } catch (e) {}
+        }
+
+        // 매일 첫 접속 1회만: 소액(기본 5,000원 + 연속 보너스 최대 5,000원)과 체력 +10
+        function maybeDailyReward() {
+            if (dailyShownThisSession || !state || state.gameEnded) return false;
+            if (typeof pendingSave !== 'undefined' && pendingSave) return false;
+            const today = todayKey();
+            const d = loadDailyStore();
+            if (d.lastDate === today) { dailyShownThisSession = true; return false; }
+            const y = new Date(); y.setDate(y.getDate() - 1);
+            const yesterday = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
+            d.streak = (d.lastDate === yesterday) ? d.streak + 1 : 1;
+            d.lastDate = today;
+            dailyShownThisSession = true;
+            saveDailyStore();   // 지급 전에 먼저 기록해 새로고침 중복 지급을 막는다
+            const money = 5000 + Math.min(5, d.streak - 1) * 1000;
+            const before = state.stamina;
+            state.money += money;
+            state.stamina = Math.min(state.maxStamina, state.stamina + 10);
+            const stamGain = state.stamina - before;
+            addLog('🎁 <b>[일일 보상]</b> 연속 접속 ' + d.streak + '일째 · ' + money.toLocaleString() + '원' + (stamGain > 0 ? ' · 체력 +' + stamGain : '') + ' 지급', "text-amber-300 font-bold");
+            updateHUD();
+            saveGame(true);
+            const el = document.getElementById('daily-modal');
+            if (el) {
+                el.innerHTML = '<div class="w-full max-w-sm bg-slate-900 border border-amber-500/50 rounded-2xl p-5 shadow-2xl space-y-3.5 text-center">'
+                    + '<div class="text-4xl">🎁</div>'
+                    + '<div><div class="text-[11px] font-black tracking-[0.18em] text-amber-300">일일 보상 · 연속 접속 ' + d.streak + '일째</div>'
+                    + '<h2 class="text-lg font-black text-white mt-1">오늘도 순찰하러 오셨네요</h2></div>'
+                    + '<div class="bg-slate-950 border border-slate-800 rounded-xl py-3 text-sm font-black text-emerald-400">+' + money.toLocaleString() + '원'
+                    + (stamGain > 0 ? ' <span class="text-sky-400">· 체력 +' + stamGain + '</span>' : '') + '</div>'
+                    + '<p class="text-[11px] text-slate-500">내일 다시 접속하면 연속 접속 보너스가 조금 더 붙습니다.</p>'
+                    + '<button onclick="closeDailyReward()" class="btn-game w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg">받기</button></div>';
+                overlayShow(el);
+            }
+            checkAchievements();
+            return true;
+        }
+        function closeDailyReward() { overlayHide(document.getElementById('daily-modal')); }
+
+        const ACH_DEFS = [
+            { id: 'report1', icon: '📸', name: '첫 신고 수용', desc: '공익신고 1건 수용', cur: function () { return state.reportsSuccess; }, target: 1 },
+            { id: 'report30', icon: '🗂️', name: '신고 베테랑', desc: '공익신고 30건 수용', cur: function () { return state.reportsSuccess; }, target: 30 },
+            { id: 'fame500', icon: '⭐', name: '동네 유명인', desc: '정의 명성 500 도달', cur: function () { return state.fame; }, target: 500 },
+            { id: 'fame5000', icon: '🌟', name: '국민적 명성', desc: '정의 명성 5,000 도달', cur: function () { return state.fame; }, target: 5000 },
+            { id: 'villain8', icon: '👹', name: '빌런 도감 수집가', desc: '빌런 도감 8종 등록', cur: function () { return Object.keys(state.villains || {}).length; }, target: 8 },
+            { id: 'villain18', icon: '🏅', name: '전설의 빌런 헌터', desc: '빌런 도감 18종 완성', cur: function () { return Object.keys(state.villains || {}).length; }, target: 18 },
+            { id: 'level10', icon: '📈', name: '숙련 신고러', desc: '레벨 10 도달', cur: function () { return state.level; }, target: 10 },
+            { id: 'mp1', icon: '🏛️', name: '국회 입성', desc: '국회의원 당선', cur: function () { return state.mpTerms; }, target: 1 },
+            { id: 'career1', icon: '🎖️', name: '분야의 얼굴', desc: '장관·MC·초빙교수·자문위원 중 하나 달성', cur: function () { return (state.ministerServed || state.mcServed || state.profServed || state.advisorServed) ? 1 : 0; }, target: 1 },
+            { id: 'bizcivic', icon: '🏢', name: '조직을 세우다', desc: '사업 3단계 또는 시민재단 설립', cur: function () { return Math.max(state.bizTechLevel || 0, state.bizMediaLevel || 0, state.bizDetectiveLevel || 0, state.civicLevel || 0); }, target: 3 },
+            { id: 'streak3', icon: '📅', name: '꾸준한 순찰', desc: '연속 접속 3일', cur: function () { return loadDailyStore().streak; }, target: 3 },
+            { id: 'ending1', icon: '🏁', name: '첫 엔딩', desc: '엔딩 1종 수집', cur: function () { return loadAchStore().endings.length; }, target: 1 },
+            { id: 'ending3', icon: '👑', name: '엔딩 수집가', desc: '엔딩 3종 수집', cur: function () { return loadAchStore().endings.length; }, target: 3 }
+        ];
+
+        function checkAchievements() {
+            if (!state) return;
+            const store = loadAchStore();
+            let changed = false;
+            if (state.gameEnded && state.endingType && store.endings.indexOf(state.endingType) < 0) {
+                store.endings.push(state.endingType);
+                changed = true;
+            }
+            const newly = [];
+            ACH_DEFS.forEach(function (a) {
+                if (store.unlocked[a.id]) return;
+                let cur = 0;
+                try { cur = Math.floor(numOr(a.cur(), 0)); } catch (e) {}
+                if (cur >= a.target) {
+                    store.unlocked[a.id] = todayKey();
+                    changed = true;
+                    newly.push(a);
+                }
+            });
+            if (changed) saveAchStore();
+            if (!achBaselineDone) { achBaselineDone = true; return; }   // 기존 기록 소급분은 조용히 인정
+            if (newly.length) {
+                const a = newly[0];
+                showMiniToast('🏆 업적 달성 · ' + a.name, newly.length > 1 ? '외 ' + (newly.length - 1) + '개 · 하단 업적에서 확인' : a.desc);
+            }
+        }
+
+        function openAchievements() {
+            checkAchievements();
+            const store = loadAchStore();
+            const done = ACH_DEFS.filter(function (a) { return !!store.unlocked[a.id]; }).length;
+            const rows = ACH_DEFS.map(function (a) {
+                const ok = !!store.unlocked[a.id];
+                let cur = 0;
+                try { cur = Math.min(a.target, Math.floor(numOr(a.cur(), 0))); } catch (e) {}
+                return '<div class="flex items-center gap-2.5 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-left ' + (ok ? '' : 'opacity-60') + '">'
+                    + '<span class="text-lg">' + (ok ? a.icon : '🔒') + '</span>'
+                    + '<span class="flex-1 min-w-0"><span class="block text-xs font-black ' + (ok ? 'text-amber-300' : 'text-slate-300') + '">' + a.name + '</span>'
+                    + '<span class="block text-[11px] text-slate-400">' + a.desc + '</span></span>'
+                    + '<span class="text-[11px] font-black ' + (ok ? 'text-emerald-400' : 'text-slate-500') + '">' + (ok ? '달성' : cur.toLocaleString() + '/' + a.target.toLocaleString()) + '</span></div>';
+            }).join('');
+            const el = document.getElementById('ach-modal');
+            if (!el) return;
+            el.innerHTML = '<div class="w-full max-w-sm bg-slate-900 border border-amber-500/50 rounded-2xl p-5 shadow-2xl space-y-3">'
+                + '<div class="text-center"><div class="text-[11px] font-black tracking-[0.18em] text-amber-300">🏆 업적 ' + done + '/' + ACH_DEFS.length + '</div>'
+                + '<p class="text-[11px] text-slate-500 mt-1">연속 접속 ' + loadDailyStore().streak + '일째 · 엔딩 수집 ' + store.endings.length + '종</p></div>'
+                + '<div class="space-y-1.5 max-h-[55vh] overflow-y-auto custom-scroll pr-0.5">' + rows + '</div>'
+                + '<button onclick="closeAchievements()" class="btn-game w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-black py-2.5 rounded-xl text-sm">닫기</button></div>';
+            overlayShow(el);
+        }
+        function closeAchievements() { overlayHide(document.getElementById('ach-modal')); }
+
+        async function shareEndingResult() {
+            const title = lastEndingTitle || '엔딩';
+            const text = '프로신고러 키우기에서 「' + title + '」 엔딩을 달성했어요! (만 ' + getCurrentAge() + '세 · 명성 ' + state.fame.toLocaleString() + ' · 신고 ' + state.reportsSuccess + '건)';
+            try {
+                if (navigator.share) {
+                    await navigator.share({ title: '프로신고러 키우기', text: text, url: GAME_URL });
+                    return;
+                }
+            } catch (e) {
+                if (e && e.name === 'AbortError') return;   // 사용자가 공유를 취소한 경우
+            }
+            const full = text + '\n' + GAME_URL;
+            let copied = false;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(full); copied = true; }
+            } catch (e) {}
+            if (!copied) {
+                try {
+                    const ta = document.createElement('textarea');
+                    ta.value = full;
+                    ta.style.position = 'fixed'; ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    copied = document.execCommand('copy');
+                    ta.remove();
+                } catch (e) {}
+            }
+            showMiniToast(copied ? '📤 결과가 복사됐어요' : '📤 공유 문구', copied ? '원하는 곳에 붙여넣어 공유하세요' : full);
+        }
 
         // ==========================================
         // 8-1. 저장·이어하기 (자동 저장 / 기록 삭제)
@@ -7349,6 +7554,7 @@
                 return;
             }
             addLog(`💾 <b>[이어서 하기]</b> DAY ${state.day} 기록을 불러왔습니다. (${getRankTitle()})`, "text-emerald-300 font-bold");
+            maybeDailyReward();
             if (resumeInProgress()) return;
             if (state.bizEvent) { renderBizEvent(); return; }   // 💼 선택 대기 중이던 돌발 이벤트
             renderIdleScreen(`
@@ -7431,6 +7637,7 @@
             addLog("📱 <b><프로신고러 키우기: 정의구현 백수생활></b> 시작! 통장 잔고 30,000원으로 살아남으세요.", "text-amber-300 font-bold");
             renderIdleScreen();
             queuePrologueStory();
+            maybeDailyReward();
         }
 
         // 앱 시작 시: 저장본이 있으면 선택 화면, 없으면 바로 새 게임

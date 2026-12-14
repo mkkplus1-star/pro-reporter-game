@@ -102,6 +102,17 @@ with sync_playwright() as p:
     # 게임 진입
     played = {}
     try:
+        # 스토리 팝업(프롤로그·마일스톤)이 떠 있으면 모두 닫는다
+        pg.evaluate("""() => {
+            for (let i = 0; i < 12; i++) {
+                const el = document.getElementById('story-modal') || document.getElementById('story-popup-overlay');
+                if (!el) break;
+                const btn = [...el.querySelectorAll('button')].find(b => /closeStoryPopup/.test(b.getAttribute('onclick') || ''));
+                if (!btn) break;
+                btn.click();
+            }
+        }""")
+        pg.wait_for_timeout(300)
         pg.evaluate("nextDay()")
         pg.wait_for_timeout(500)
         boot = pg.evaluate("({day: state.day, stamina: state.stamina, level: state.level})")

@@ -1,0 +1,156 @@
+{
+  "url": "http://127.0.0.1:8771/onestore/",
+  "info": {
+    "buildFlag": true,
+    "bridge": true,
+    "placements": {
+      "exp": "xSSHU-YLPC-CA3B-26FL",
+      "stamina": "xSSHU-YLPC-CA3B-26FL",
+      "money": "xSSHU-YLPC-CA3B-26FL",
+      "interstitial": "xARTL-6PYZ-4XEC-NPL7"
+    },
+    "methods": [
+      "isSupported",
+      "showRewarded",
+      "showInterstitial",
+      "getRewardStatus"
+    ],
+    "mode": "onestore",
+    "rewardSection": true,
+    "rewardBtns": [
+      true,
+      true,
+      true
+    ],
+    "limited": false,
+    "badge": "원스토어 · 리워드 광고",
+    "adsenseStrings": 0,
+    "canonical": "https://mkkplus1-star.github.io/pro-reporter-game/onestore/"
+  },
+  "flow": {
+    "rewarded": {
+      "ok": true,
+      "reason": "rewarded"
+    },
+    "dismissed": {
+      "ok": false,
+      "reason": "dismissed"
+    }
+  },
+  "played": {
+    "stage": "🏕️ 계곡·하천 불법 점용 단속\n\n여름철 계곡 불법 평상 영업 단속 시 정확한 신고 대상은?\n\n🏠 적법하게 건축허가를 받은 사유지 펜션 내부",
+    "buttons": 3,
+    "before": {
+      "day": 1,
+      "stamina": 100,
+      "level": 1
+    }
+  },
+  "results": [
+    {
+      "name": "원스토어 빌드 플래그",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "name": "one-bridge 로드",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "name": "광고 모드 onestore",
+      "ok": true,
+      "detail": "onestore"
+    },
+    {
+      "name": "브리지 메서드 4종",
+      "ok": true,
+      "detail": [
+        "isSupported",
+        "showRewarded",
+        "showInterstitial",
+        "getRewardStatus"
+      ]
+    },
+    {
+      "name": "지면 ID 4종 주입",
+      "ok": true,
+      "detail": {
+        "exp": "xSSHU-YLPC-CA3B-26FL",
+        "stamina": "xSSHU-YLPC-CA3B-26FL",
+        "money": "xSSHU-YLPC-CA3B-26FL",
+        "interstitial": "xARTL-6PYZ-4XEC-NPL7"
+      }
+    },
+    {
+      "name": "지면 제한 해제(markLimited 미적용)",
+      "ok": true,
+      "detail": false
+    },
+    {
+      "name": "보상 바 노출",
+      "ok": true,
+      "detail": true
+    },
+    {
+      "name": "보상 버튼 3종 노출",
+      "ok": true,
+      "detail": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "name": "배지 문구 = 원스토어 리워드 광고",
+      "ok": true,
+      "detail": "원스토어 · 리워드 광고"
+    },
+    {
+      "name": "외부 광고 문자열 0건",
+      "ok": true,
+      "detail": 0
+    },
+    {
+      "name": "canonical = /onestore/",
+      "ok": true,
+      "detail": "https://mkkplus1-star.github.io/pro-reporter-game/onestore/"
+    },
+    {
+      "name": "가짜 브리지: 시청 완료 → 보상 지급(ok)",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "reason": "rewarded"
+      }
+    },
+    {
+      "name": "가짜 브리지: 중도 이탈 → 보상 거부",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "dismissed"
+      }
+    },
+    {
+      "name": "게임 진행(순찰 진입)",
+      "ok": true,
+      "detail": "🏕️ 계곡·하천 불법 점용 단속\n\n여름철 계곡 불법 평상 영업 단속 시 정확한 신고 대상은?\n\n🏠 적법하게 건축허가를 받은 사유지 펜션 내부"
+    },
+    {
+      "name": "외부 광고 요청 0건",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "콘솔 에러 0건",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "페이지 예외 0건",
+      "ok": true,
+      "detail": []
+    }
+  ]
+}

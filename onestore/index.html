@@ -186,6 +186,7 @@
     <div id="prof-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto"></div>
     <div id="advisor-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto"></div>
     <div id="minister-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto"></div>
+    <div id="story-modal" class="hidden fixed inset-0 z-[70] bg-slate-950/90 backdrop-blur-sm items-center justify-center p-4 overflow-y-auto"></div>
 
     <script>
         // ==========================================
@@ -314,7 +315,8 @@
                 civicActivism: 0,      // 📣 시민 연대 활동 누적
                 bizEvent: null,        // 💼 진행 중인 사업 돌발 이벤트 ({ id, day })
                 election: null,     // 진행 중인 선출·임기 흐름 (없으면 null)
-                screen: null        // 마지막으로 보던 화면 (진행 중 흐름이 있으면 'election')
+                screen: null,       // 마지막으로 보던 화면 (진행 중 흐름이 있으면 'election')
+                storySeen: []       // 이미 본 스토리 팝업 id (프롤로그·마일스톤·엔딩)
             };
         }
 
@@ -872,6 +874,7 @@
                     triggerEnding('age80');
                 }
             }
+            checkStoryMilestones();
             scheduleSave();
         }
 
@@ -4552,6 +4555,7 @@
                 if (sc >= MINISTER.hearingPass) {
                     state.ministerServed = true;
                     addLog(`🎖️ <b>[인사청문회 통과 · 행정안전부 장관 취임!]</b> 3문항 중 ${sc}문항 통과로 임명동의안이 가결되었습니다. 이제 임기 결재 3회를 수행합니다.`, "text-amber-300 font-bold");
+                    checkStoryMilestones();
                     startMinisterTerm();
                 } else {
                     state.fame = Math.max(0, state.fame - MINISTER.hearingFailFame);
@@ -6633,6 +6637,176 @@
             </svg>`;
         }
 
+
+        // ==========================================
+        // 7-1. 스토리 팝업 (프롤로그 · 마일스톤 · 엔딩 서사)
+        //   - 기존 오버레이 패턴(overlayShow/overlayHide)을 재활용하고 버튼은 하나로 정리한다
+        //   - 여러 개가 동시에 걸리면 큐에 쌓아 순서대로 보여준다
+        //   - 본 팝업 id는 state.storySeen에 저장해 이어하기에서 다시 뜨지 않는다
+        //   - 밸런스·수치·문항·광고 코드는 건드리지 않는다
+        // ==========================================
+        var storyQueue = [];
+        var storyShowing = false;
+
+        var STORY_PROLOGUE = {
+            id: 'prologue',
+            kicker: '📱 프롤로그',
+            title: '통장 잔고 3만 원, 스마트폰 하나',
+            body: '만 32세, 통장 잔고 3만 원. 월세 고지서는 냉장고 문에 붙어 있고, 냉장고 안에는 계란 두 알과 유통기한이 지난 우유가 전부다. 그런데 창밖 골목은 오늘도 바쁘다. 장애인 주차구역에 멀쩡히 선 외제차, 꽁초를 튕기며 사라지는 손, 원산지 스티커를 슬쩍 갈아붙이는 손길까지.\n\n남들은 그냥 지나치지만, 당신은 스마트폰을 꺼냈다. 안전신문고 앱을 열고, 각도를 잡고, 셔터를 눌렀다. 이 작은 사진 한 장이 포상금이 되고, 명성이 되고, 언젠가 방송국과 국회, 어쩌면 그보다 더 높은 자리까지 이어질 줄은 아직 아무도 모른다. 동네 백수의 정의구현 생활, 지금 시작한다.',
+            button: '📸 순찰 시작하기'
+        };
+
+        var STORY_MILESTONES = [
+            {
+                id: 'first_report',
+                kicker: '🌱 첫걸음',
+                title: '첫 포상금, 첫 각성',
+                test: function (s) { return (s.reportsSuccess || 0) >= 1; },
+                body: '신고가 수용됐다는 알림과 함께 포상금이 입금됐다. 큰돈은 아니지만, 통장에 찍힌 숫자는 분명히 말했다. "네가 본 게 맞았다"고. 그동안 골목에서 눈을 찌푸리며 지나치던 일들이, 증거와 법령 앞에서는 실제로 바로잡힌다는 걸 처음 확인한 순간이다.\n\n이제 순찰은 심심풀이 산책이 아니다. 번호판을 읽는 눈, 각도를 잡는 손, 조항을 떠올리는 머리가 당신의 무기다. 빌런 도감의 첫 페이지가 채워졌고, 동네는 조금씩 당신을 알아보기 시작한다.'
+            },
+            {
+                id: 'rank_youtube',
+                kicker: '🎖️ 직업 승급',
+                title: '블박 참교육 유튜버',
+                test: function (s) { return s.level >= 5 && ((s.broadcastDone || {}).youtube || 0) > 0; },
+                body: '제보 영상이 알고리즘을 탔다. 불법 주정차 차량이 견인되는 장면에 댓글창이 환호했고, 방송국에서 출연 섭외 전화가 왔다. 카메라 앞의 당신은 더 이상 동네 백수가 아니다. 법령을 줄줄 읊으며 빌런의 변명을 조목조목 반박하는 "블박 참교육 유튜버"로 불리기 시작했다.\n\n구독자가 늘수록 제보도 늘어난다. 전국에서 사진과 영상이 쏟아지고, 당신의 순찰 범위는 골목을 넘어 나라 전체로 넓어진다. 다만 유명세는 양날의 검이다. 한 번의 오신고면 댓글창은 그만큼 차갑게 돌아선다.'
+            },
+            {
+                id: 'first_org',
+                kicker: '🏢 단계 전환',
+                title: '혼자에서 조직으로',
+                test: function (s) { return ((s.bizTechLevel || 0) + (s.bizMediaLevel || 0) + (s.bizDetectiveLevel || 0) + (s.civicLevel || 0)) > 0; },
+                body: '혼자 스마트폰 하나로 버티던 시절이 끝났다. 사업이든 시민 활동이든, 이제 당신의 이름으로 굴러가는 조직이 생겼다. 사무실이 생기고, 매일 들어오는 수입과 함께 책임도 따라왔다. 신고 한 건의 포상금으로 월세를 걱정하던 사람이, 이제는 조직의 다음 달을 걱정하는 자리에 섰다.\n\n조직은 힘이지만 동시에 족쇄다. 당신이 현장에서 한 번 삐끗하면 조직 전체가 흔들린다. 그래도 분명한 건, 정의구현이 개인의 취미에서 사회적 영향력으로 바뀌기 시작했다는 사실이다.'
+            },
+            {
+                id: 'rank_watchman',
+                kicker: '🎖️ 직업 승급',
+                title: '국민 공익감시관',
+                test: function (s) { var b = s.broadcastDone || {}; return s.level >= 11 && b.youtube > 0 && b.lecture > 0 && b.tv > 0; },
+                body: '블박 채널, 일타강사 특강, 공중파 시사토론까지. 방송 3종을 모두 섭렵한 당신에게 "국민 공익감시관"이라는 칭호가 붙었다. 이제 지자체 공무원도, 대기업 법무팀도 당신의 방송을 챙겨 본다. 당신이 카메라를 들면 현장이 긴장하고, 당신이 조항을 읊으면 변명이 멈춘다.\n\n하지만 감시관의 눈은 이제 당신 자신을 향하기도 한다. 유명해질수록 과거의 신고 기록 하나하나가 검증 대상이 된다. 원칙을 지키는 한, 이 칭호는 방패이자 무기가 될 것이다.'
+            },
+            {
+                id: 'mp_first',
+                kicker: '🏛️ 당선',
+                title: '초선 국회의원',
+                test: function (s) { return (s.mpTerms || 0) >= 1; },
+                body: '개표 방송 자막에 당신의 이름 옆으로 "당선 확정"이 떴다. 골목에서 번호판을 찍던 사람이 국회 본회의장에 앉게 된 것이다. 당선증을 받는 손이 떨렸지만, 지역구 주민들의 민원 뭉치를 받아 드는 순간 정신이 번쩍 들었다. 이제 신고는 앱이 아니라 법안으로 해야 한다.\n\n초선 의원의 4년은 짧고, 유혹은 길다. 거대 정당의 압박, 로비스트의 식사 초대, 지지율의 롤러코스터. 그래도 출발점은 분명하다. 기초질서가 법치의 시작이라는, 그 골목에서 배운 한 문장이다.'
+            },
+            {
+                id: 'minister',
+                kicker: '🎖️ 취임',
+                title: '행정안전부 장관 취임',
+                test: function (s) { return s.ministerServed === true || s.ministerDone === true; },
+                body: '인사청문회를 통과하고 장관실 문을 열었다. 책상 위에는 전국 안전 단속 현황과 공익신고 포상 제도 개선안이 산처럼 쌓여 있다. 현장에서 "왜 이 제도는 이렇게 불편한가"라고 투덜대던 사람이, 이제 그 제도를 고칠 권한을 손에 쥔 것이다.\n\n장관의 결재 도장 하나가 전국 지자체의 단속 방식을 바꾼다. 다만 권한이 커질수록 검증도 거세진다. 임기 1년 반, 짧지만 길게 남을 시간이다. 현장 출신 장관이라는 이름값을 해낼 차례다.'
+            }
+        ];
+
+        function storySeenIds() {
+            if (!Array.isArray(state.storySeen)) state.storySeen = [];
+            return state.storySeen;
+        }
+
+        function storyAchievedIds(s) {
+            return STORY_MILESTONES.filter(function (m) {
+                try { return !!m.test(s); } catch (e) { return false; }
+            }).map(function (m) { return m.id; });
+        }
+
+        function storyEsc(t) {
+            return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        // 큐에 넣고 순서대로 하나씩 보여준다. 이미 본 id는 다시 넣지 않는다.
+        function queueStory(id, kicker, title, body, button) {
+            if (storySeenIds().indexOf(id) >= 0) return false;
+            state.storySeen.push(id);
+            storyQueue.push({ id: id, kicker: kicker, title: title, body: body, button: button || '계속하기' });
+            try { scheduleSave(); } catch (e) {}
+            showNextStory();
+            return true;
+        }
+
+        function showNextStory() {
+            if (storyShowing || storyQueue.length === 0) return;
+            const el = document.getElementById('story-modal');
+            if (!el) return;
+            const item = storyQueue.shift();
+            storyShowing = true;
+            const paras = String(item.body || '').split('\n\n').map(function (p) {
+                return '<p>' + storyEsc(p) + '</p>';
+            }).join('');
+            el.innerHTML = `
+                <div class="w-full max-w-sm max-h-[85vh] overflow-y-auto bg-slate-900 border-2 border-amber-500/60 rounded-2xl p-5 shadow-2xl space-y-3.5">
+                    <div class="text-center space-y-1">
+                        <div class="text-[11px] font-black tracking-[0.18em] text-amber-300">${storyEsc(item.kicker)}</div>
+                        <h2 class="text-base sm:text-lg font-black text-white leading-snug">${storyEsc(item.title)}</h2>
+                    </div>
+                    <div class="text-sm text-slate-200 leading-relaxed text-left bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">${paras}</div>
+                    <button onclick="closeStoryPopup()" class="btn-game w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg">${storyEsc(item.button)}</button>
+                </div>
+            `;
+            overlayShow(el);
+        }
+
+        function closeStoryPopup() {
+            overlayHide(document.getElementById('story-modal'));
+            storyShowing = false;
+            showNextStory();
+        }
+
+        function resetStoryQueue() {
+            storyQueue = [];
+            storyShowing = false;
+            overlayHide(document.getElementById('story-modal'));
+        }
+
+        // 새 게임 시작 시에만 프롤로그를 띄운다 (이어하기에서는 호출하지 않는다)
+        function queuePrologueStory() {
+            if (state.gameEnded) return;
+            queueStory(STORY_PROLOGUE.id, STORY_PROLOGUE.kicker, STORY_PROLOGUE.title, STORY_PROLOGUE.body, STORY_PROLOGUE.button);
+        }
+
+        function checkStoryMilestones() {
+            if (!state || state.gameEnded) return;
+            if (typeof pendingSave !== 'undefined' && pendingSave) return;   // 이어하기 선택 화면 위에서는 띄우지 않는다
+            STORY_MILESTONES.forEach(function (m) {
+                let ok = false;
+                try { ok = !!m.test(state); } catch (e) {}
+                if (ok) queueStory(m.id, m.kicker, m.title, m.body, '계속하기');
+            });
+        }
+
+        function storyEndingText(type) {
+            const age = getCurrentAge();
+            const vCount = Object.keys(state.villains || {}).length;
+            const record = `만 ${age}세, 공익신고 ${state.reportsSuccess}건 수용, 빌런 도감 ${vCount}/${VILLAIN_MASTER.length}종. 통장 잔고 3만 원과 스마트폰 하나로 시작한 기록치고는 제법 묵직하다.`;
+            if (type === 'true_president_legend' || type === 'true_president') {
+                return `퇴임식 날, 당신은 관저를 나와 예전 그 골목을 천천히 걸었다. 장애인 주차구역은 비어 있었고, 꽁초 하나 없는 보도 위로 후배 신고러 한 명이 스마트폰을 들고 순찰 중이었다. 당신이 만든 제도가, 이제 당신 없이도 굴러가고 있었다.\n\n${record} 골목의 백수가 나라의 기초질서를 바꾼 이야기, 후배들의 순찰이 그 다음 장을 이어 쓸 것이다.`;
+            }
+            if (type.indexOf('biz_') === 0) {
+                return `당신의 조직은 이제 전국의 지자체와 기업이 먼저 찾아오는 이름이 됐다. 회의실 벽에는 빌런 도감 첫 페이지가 액자로 걸려 있고, 신입 사원들은 입사 첫날 그 사진을 본다. 현장에서 찍은 증거가 회사의 출발점이었다는 이야기와 함께.\n\n${record} 돈이 목적이었다면 진작 그만뒀을 길이다. 질서를 지키는 일이 사업이 될 수 있다는 걸, 당신이 증명했다.`;
+            }
+            if (type.indexOf('civic_') === 0) {
+                return `상담소 문을 여는 아침, 줄 서 있는 시민들의 손에는 각자의 사연이 들려 있다. 억울한 과태료, 무시당한 신고, 혼자서는 버거운 소송. 당신의 조직은 그 사연들을 증거와 법령으로 바꿔주는 곳이 됐고, 그 중심에는 골목에서 단련된 당신의 눈이 있다.\n\n${record} 권력도 자본도 아닌 시민의 이름으로 남은 자리. 그 문은 다음 세대에게도 열려 있다.`;
+            }
+            if (type === 'normal_runnerup') {
+                return `대선 석패의 밤, 당신은 패배 선언문 대신 다음 법안 초안을 펼쳤다. 근소한 차이로 놓친 자리보다, 국회에서 통과시킬 공익신고 혁신법이 더 급했기 때문이다. 지지자들은 아쉬워했지만, 당신의 순찰은 다음 날 아침에도 어김없이 시작됐다.\n\n${record} 최고 자리에 닿지 못해도 이야기는 끝나지 않는다. 입법 거물로 남은 당신의 이름은 여전히 빌런들에게 가장 껄끄러운 이름이다.`;
+            }
+            if (type.indexOf('bad_') === 0 && type !== 'bad_bankrupt') {
+                return `정의구현을 외치던 이름이, 반칙의 대명사로 남았다. 빌런들은 잠시 안도했지만 그 안도는 오래가지 않았다. 당신이 남긴 도감과 기록을 물려받은 후배 신고러들이, 원칙을 지키는 방식으로 다시 골목을 채우기 시작했기 때문이다.\n\n${record} 증거와 절차를 버리는 순간 정의도 함께 무너진다. 그 교훈만큼은 후배들이 뼈저리게 새겼다.`;
+            }
+            if (type === 'bad_bankrupt') {
+                return `원룸 문이 닫히는 날, 당신은 빌런 도감과 스마트폰만 챙겨 나왔다. 생활비를 감당하지 못한 대가는 혹독했지만, 당신이 바로잡은 골목들은 여전히 깨끗했고, 후배 신고러들은 당신의 기록을 교본 삼아 순찰을 이어갔다.\n\n${record} 정의 구현도 내 한 몸 건사해야 가능하다는 교훈을 남긴 채, 재기의 순찰은 언젠가 다시 시작될 것이다.`;
+            }
+            return `은퇴를 선언한 날에도 당신은 마지막 순찰을 돌았다. 단골 분식집 사장님이 인사를 건넸고, 후배 신고러 한 명이 도감에 사인을 받아 갔다. 반평생 지켜온 골목은 처음보다 훨씬 깨끗해졌고, 그 변화의 중심에는 늘 당신의 스마트폰이 있었다.\n\n${record} 화려한 자리보다 오래 남는 건, 동네가 기억하는 이름이다. 전설의 골목 파수꾼이라는 칭호가 그 증거다.`;
+        }
+
+        // 엔딩 화면이 뜬 뒤 에필로그 팝업을 큐에 넣는다 (이미 본 엔딩은 다시 띄우지 않는다)
+        function queueEndingStory(type, ending) {
+            if (!ending) return;
+            queueStory('ending:' + type, '🏁 에필로그 · ' + ending.badge, ending.title, storyEndingText(type), '엔딩 기록 보기');
+        }
+
         function triggerEnding(type, finalVal = 0) {
             state.election = null;
             state.screen = null;
@@ -6781,6 +6955,7 @@
                     <button onclick="startNewGame()" class="btn-game w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl text-sm shadow-lg">🔄 새 게임 시작하기</button>
                 </div>
             `;
+            queueEndingStory(type, e);
         }
 
 
@@ -6936,7 +7111,8 @@
                 profDone: raw.profDone === true,
                 advisorServed: raw.advisorServed === true,
                 advisorDone: raw.advisorDone === true,
-                bizEvent: normalizeBizEvent(raw.bizEvent)
+                bizEvent: normalizeBizEvent(raw.bizEvent),
+                storySeen: []
             };
             // 2026-12-10 도감 마일스톤 기준 상향(6·12 → 8·13): 이미 받은 단계는 새 기준에서도 수령 완료로 옮긴다
             if (s.claimedMilestones.indexOf(6) >= 0 && s.claimedMilestones.indexOf(8) < 0) s.claimedMilestones.push(8);
@@ -6961,6 +7137,12 @@
                 const done = bd ? Math.floor(numOr(bd[k], 0)) : (s.usedBroadcastIdx[k].length > 0 ? 1 : 0);
                 s.broadcastDone[k] = Math.max(0, Math.min(999, done));
             });
+            if (Array.isArray(raw.storySeen)) {
+                s.storySeen = raw.storySeen.filter(function (x) { return typeof x === 'string'; }).slice(0, 50);
+            } else {
+                // 스토리 팝업 도입 전 저장본: 프롤로그와 이미 지난 마일스톤은 본 것으로 처리한다
+                s.storySeen = ['prologue'].concat(storyAchievedIds(s));
+            }
             syncAging(s);      // 저장 당시 나이까지의 노화를 따라잡는다
             if (s.ministerDone) s.ministerServed = true;
             s.election = normalizeElectionFlow(raw.election);
@@ -7225,6 +7407,7 @@
             overlayHide(document.getElementById('reset-modal'));
             pendingSave = null;
             clearSavedGame();
+            resetStoryQueue();
             ministerRollPending = false;
             closeMinisterOfferModal();
             closeAdvisorOfferModal();
@@ -7245,6 +7428,7 @@
             if (lastSavedSig === null) lastSavedSig = stateSignature();
             addLog("📱 <b><프로신고러 키우기: 정의구현 백수생활></b> 시작! 통장 잔고 30,000원으로 살아남으세요.", "text-amber-300 font-bold");
             renderIdleScreen();
+            queuePrologueStory();
         }
 
         // 앱 시작 시: 저장본이 있으면 선택 화면, 없으면 바로 새 게임

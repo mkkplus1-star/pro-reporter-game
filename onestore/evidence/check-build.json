@@ -39,7 +39,7 @@
     }
   },
   "played": {
-    "stage": "🏫 스쿨존 불법주정차 안전신문고\n\n안전신문고 6대 불법주정차(어린이보호구역) 과태료 부과 요건으로 옳은 것은?\n\n📸 신호 대기 중 정차한 차",
+    "stage": "🛴 전동킥보드 2인 탑승·인도 주행\n\n대여 전동킥보드 한 대에 성인 두 명이 함께 타고 인도로 질주합니다. 가장 정확한 신고·채증 방법은?\n\n",
     "buttons": 3,
     "before": {
       "day": 1,
@@ -52,37 +52,41 @@
       "day1": false,
       "day2": false,
       "day4": false,
-      "day5": false,
+      "day6": false,
+      "day9": false,
       "beforeAny": 0,
-      "day3": true,
-      "afterDay3": 1,
+      "day5": true,
+      "afterDay5": 1,
       "first": {
         "placementId": "xARTL-6PYZ-4XEC-NPL7",
-        "tag": "day3"
+        "tag": "day5"
       },
       "again": false,
-      "day6": false,
+      "day10": false,
       "afterCooldown": 1,
-      "day6b": true,
+      "beforeGap": false,
+      "day10b": true,
       "afterElapsed": 2,
+      "thirdOk": true,
+      "afterThird": 3,
       "capped": false,
-      "afterCap": 2,
+      "afterCap": 3,
       "noPlacement": false,
       "unsupported": false,
       "failRequested": true,
       "throwRequested": false,
       "webMode": false,
       "afterNextDay": {
-        "day": 3,
+        "day": 5,
         "calls": 1,
         "last": {
           "placementId": "xARTL-6PYZ-4XEC-NPL7",
-          "tag": "day3"
+          "tag": "day5"
         },
         "stage": "📱 안전신문고 단말기 Lv.1\n•\n남은 체력: 100 / 100\n🕵️"
       }
     },
-    "calls": 5
+    "calls": 6
   },
   "results": [
     {
@@ -181,24 +185,25 @@
     {
       "name": "게임 진행(순찰 진입)",
       "ok": true,
-      "detail": "🏫 스쿨존 불법주정차 안전신문고\n\n안전신문고 6대 불법주정차(어린이보호구역) 과태료 부과 요건으로 옳은 것은?\n\n📸 신호 대기 중 정차한 차"
+      "detail": "🛴 전동킥보드 2인 탑승·인도 주행\n\n대여 전동킥보드 한 대에 성인 두 명이 함께 타고 인도로 질주합니다. 가장 정확한 신고·채증 방법은?\n\n"
     },
     {
-      "name": "전면: 초반 2일·비3일은 호출 안 함",
+      "name": "전면: 초반 4일·비5일은 호출 안 함",
       "ok": true,
       "detail": {
         "day1": false,
         "day2": false,
         "day4": false,
-        "day5": false,
+        "day6": false,
+        "day9": false,
         "calls": 0
       }
     },
     {
-      "name": "전면: DAY 3에 1회 호출",
+      "name": "전면: DAY 5에 1회 호출",
       "ok": true,
       "detail": {
-        "day3": true,
+        "day5": true,
         "n": 1
       }
     },
@@ -207,29 +212,32 @@
       "ok": true,
       "detail": {
         "placementId": "xARTL-6PYZ-4XEC-NPL7",
-        "tag": "day3"
+        "tag": "day5"
       }
     },
     {
-      "name": "전면: 90초 쿨다운 차단",
+      "name": "전면: 180초 쿨다운 차단",
       "ok": true,
       "detail": {
         "again": false,
-        "day6": false,
+        "day10": false,
+        "beforeGap": false,
         "n": 1
       }
     },
     {
-      "name": "전면: 쿨다운 경과 후 DAY 6 노출",
+      "name": "전면: 쿨다운 경과 후 DAY 10 노출",
       "ok": true,
       "detail": 2
     },
     {
-      "name": "전면: 하루 4회 상한",
+      "name": "전면: 하루 3회 상한(3번째 허용·4번째 차단)",
       "ok": true,
       "detail": {
+        "thirdOk": true,
+        "n3": 3,
         "capped": false,
-        "n": 2
+        "n4": 3
       }
     },
     {
@@ -256,14 +264,14 @@
       "detail": false
     },
     {
-      "name": "전면: 하루마감(DAY 3) 배선 1회",
+      "name": "전면: 하루마감(DAY 5) 배선 1회",
       "ok": true,
       "detail": {
-        "day": 3,
+        "day": 5,
         "calls": 1,
         "last": {
           "placementId": "xARTL-6PYZ-4XEC-NPL7",
-          "tag": "day3"
+          "tag": "day5"
         },
         "stage": "📱 안전신문고 단말기 Lv.1\n•\n남은 체력: 100 / 100\n🕵️"
       }

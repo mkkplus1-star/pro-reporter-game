@@ -32,19 +32,57 @@
       "ok": true,
       "reason": "rewarded"
     },
+    "ms": 6,
     "dismissed": {
       "ok": false,
       "reason": "dismissed"
     }
   },
   "played": {
-    "stage": "🚒 소방시설 주변 불법주정차\n\n소화전 주변 불법주정차 가중 과태료(8만 원) 신고 대상으로 정확한 상황은?\n\n🚑 화재 진압을 위해 소화전에 ",
+    "stage": "🏫 스쿨존 불법주정차 안전신문고\n\n안전신문고 6대 불법주정차(어린이보호구역) 과태료 부과 요건으로 옳은 것은?\n\n📸 신호 대기 중 정차한 차",
     "buttons": 3,
     "before": {
       "day": 1,
       "stamina": 100,
       "level": 1
     }
+  },
+  "interstitial": {
+    "phase": {
+      "day1": false,
+      "day2": false,
+      "day4": false,
+      "day5": false,
+      "beforeAny": 0,
+      "day3": true,
+      "afterDay3": 1,
+      "first": {
+        "placementId": "xARTL-6PYZ-4XEC-NPL7",
+        "tag": "day3"
+      },
+      "again": false,
+      "day6": false,
+      "afterCooldown": 1,
+      "day6b": true,
+      "afterElapsed": 2,
+      "capped": false,
+      "afterCap": 2,
+      "noPlacement": false,
+      "unsupported": false,
+      "failRequested": true,
+      "throwRequested": false,
+      "webMode": false,
+      "afterNextDay": {
+        "day": 3,
+        "calls": 1,
+        "last": {
+          "placementId": "xARTL-6PYZ-4XEC-NPL7",
+          "tag": "day3"
+        },
+        "stage": "📱 안전신문고 단말기 Lv.1\n•\n남은 체력: 100 / 100\n🕵️"
+      }
+    },
+    "calls": 5
   },
   "results": [
     {
@@ -125,6 +163,14 @@
       }
     },
     {
+      "name": "가짜 브리지: SSV 없이 지연 없이 지급(<3s)",
+      "ok": true,
+      "detail": {
+        "reason": "rewarded",
+        "ms": 6
+      }
+    },
+    {
       "name": "가짜 브리지: 중도 이탈 → 보상 거부",
       "ok": true,
       "detail": {
@@ -135,7 +181,92 @@
     {
       "name": "게임 진행(순찰 진입)",
       "ok": true,
-      "detail": "🚒 소방시설 주변 불법주정차\n\n소화전 주변 불법주정차 가중 과태료(8만 원) 신고 대상으로 정확한 상황은?\n\n🚑 화재 진압을 위해 소화전에 "
+      "detail": "🏫 스쿨존 불법주정차 안전신문고\n\n안전신문고 6대 불법주정차(어린이보호구역) 과태료 부과 요건으로 옳은 것은?\n\n📸 신호 대기 중 정차한 차"
+    },
+    {
+      "name": "전면: 초반 2일·비3일은 호출 안 함",
+      "ok": true,
+      "detail": {
+        "day1": false,
+        "day2": false,
+        "day4": false,
+        "day5": false,
+        "calls": 0
+      }
+    },
+    {
+      "name": "전면: DAY 3에 1회 호출",
+      "ok": true,
+      "detail": {
+        "day3": true,
+        "n": 1
+      }
+    },
+    {
+      "name": "전면: 지면 ID = xARTL-6PYZ-4XEC-NPL7",
+      "ok": true,
+      "detail": {
+        "placementId": "xARTL-6PYZ-4XEC-NPL7",
+        "tag": "day3"
+      }
+    },
+    {
+      "name": "전면: 90초 쿨다운 차단",
+      "ok": true,
+      "detail": {
+        "again": false,
+        "day6": false,
+        "n": 1
+      }
+    },
+    {
+      "name": "전면: 쿨다운 경과 후 DAY 6 노출",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "전면: 하루 4회 상한",
+      "ok": true,
+      "detail": {
+        "capped": false,
+        "n": 2
+      }
+    },
+    {
+      "name": "전면: 지면 ID 없으면 요청 안 함",
+      "ok": true,
+      "detail": false
+    },
+    {
+      "name": "전면: SDK 미지원이면 요청 안 함",
+      "ok": true,
+      "detail": false
+    },
+    {
+      "name": "전면: SDK 거부·예외에도 게임 진행",
+      "ok": true,
+      "detail": {
+        "reject": true,
+        "throw": false
+      }
+    },
+    {
+      "name": "전면: 웹·토스 모드 미노출",
+      "ok": true,
+      "detail": false
+    },
+    {
+      "name": "전면: 하루마감(DAY 3) 배선 1회",
+      "ok": true,
+      "detail": {
+        "day": 3,
+        "calls": 1,
+        "last": {
+          "placementId": "xARTL-6PYZ-4XEC-NPL7",
+          "tag": "day3"
+        },
+        "stage": "📱 안전신문고 단말기 Lv.1\n•\n남은 체력: 100 / 100\n🕵️"
+      }
     },
     {
       "name": "외부 광고 요청 0건",

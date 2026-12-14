@@ -124,6 +124,111 @@ with sync_playwright() as p:
         played = {"error": str(e)}
     rec("게임 진행(순찰 진입)", bool(played.get("buttons")) or "stage" in played, played.get("stage") or played.get("error"))
 
+    # ---------- 원스토어 전면(인터스티셜) 광고 노출 타이밍 ----------
+    # 가짜 브리지(호출 기록)로 3일 주기·초반 보호·90초 쿨다운·일 4회 상한·실패 무영향을 확인한다.
+    ad = pg.evaluate("""(() => {
+      const real = window.__ONESTORE_ADS__;
+      const KEY = 'proReporter.int.v1';
+      const calls = [];
+      const today = (() => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); })();
+      const setSt = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} };
+      const clearSt = () => { try { localStorage.removeItem(KEY); } catch (e) {} };
+      const mk = (opt) => {
+        opt = opt || {};
+        return {
+          placements: Object.assign({}, real.placements, opt.placements || {}),
+          isSupported: () => opt.supported === false ? false : true,
+          showRewarded: async () => ({ status: 'rewarded' }),
+          getRewardStatus: async () => ({ status: 'received' }),
+          showInterstitial: (o) => {
+            calls.push(o);
+            if (opt.fail) return Promise.reject(new Error('sdk fail'));
+            if (opt.throw) throw new Error('sdk throw');
+            return Promise.resolve({ status: 'shown' });
+          }
+        };
+      };
+      const out = { phase: {} };
+      try {
+        // A) 초반 보호 + 하루마감 3일 주기
+        window.__ONESTORE_ADS__ = mk();
+        clearSt();
+        out.phase.day1 = AdBridge.interstitialOnDayEnd(1);
+        out.phase.day2 = AdBridge.interstitialOnDayEnd(2);
+        out.phase.day4 = AdBridge.interstitialOnDayEnd(4);
+        out.phase.day5 = AdBridge.interstitialOnDayEnd(5);
+        out.phase.beforeAny = calls.length;
+        out.phase.day3 = AdBridge.interstitialOnDayEnd(3);
+        out.phase.afterDay3 = calls.length;
+        out.phase.first = calls[0] ? { placementId: calls[0].placementId, tag: calls[0].tag } : null;
+        // B) 90초 쿨다운 — 연속 요청·연달은 하루마감은 막힌다
+        out.phase.again = AdBridge.interstitialShow('again');
+        out.phase.day6 = AdBridge.interstitialOnDayEnd(6);
+        out.phase.afterCooldown = calls.length;
+        // C) 쿨다운 91초 경과 → DAY 6 노출
+        setSt({ date: today, count: 1, last: Date.now() - 91000 });
+        out.phase.day6b = AdBridge.interstitialOnDayEnd(6);
+        out.phase.afterElapsed = calls.length;
+        // D) 로컬 날짜 하루 4회 상한
+        setSt({ date: today, count: 4, last: Date.now() - 200000 });
+        out.phase.capped = AdBridge.interstitialShow('capped');
+        out.phase.afterCap = calls.length;
+        // E) 전면 지면 ID 없음 / F) SDK 미지원 → 요청하지 않는다
+        clearSt();
+        window.__ONESTORE_ADS__ = mk({ placements: { interstitial: '' } });
+        out.phase.noPlacement = AdBridge.interstitialShow('noplace');
+        window.__ONESTORE_ADS__ = mk({ supported: false });
+        out.phase.unsupported = AdBridge.interstitialShow('unsupported');
+        // G) SDK 거부·예외 — 요청해도 게임 진행은 그대로
+        clearSt();
+        window.__ONESTORE_ADS__ = mk({ fail: true });
+        out.phase.failRequested = AdBridge.interstitialOnDayEnd(9);
+        clearSt();
+        window.__ONESTORE_ADS__ = mk({ throw: true });
+        out.phase.throwRequested = AdBridge.interstitialOnDayEnd(12);
+        // H) 웹·토스 모드에서는 요청 자체를 하지 않는다
+        clearSt();
+        window.__ONESTORE_ADS__ = mk();
+        const mode = AD_CONFIG.mode;
+        AD_CONFIG.mode = 'web';
+        out.phase.webMode = AdBridge.interstitialShow('web');
+        AD_CONFIG.mode = mode;
+        // I) 호출 지점 배선 — 하루마감으로 DAY 3 도달 시 1회
+        clearSt();
+        const before = calls.length;
+        state.money = 999999999;
+        state.day = 2;
+        state.gameEnded = false;
+        nextDay();
+        out.phase.afterNextDay = {
+          day: state.day,
+          calls: calls.length - before,
+          last: calls[calls.length - 1] || null,
+          stage: ((document.getElementById('game-stage') || {}).innerText || '').slice(0, 40)
+        };
+      } catch (e) { out.error = String(e); }
+      window.__ONESTORE_ADS__ = real;
+      out.calls = calls.length;
+      return out;
+    })()""")
+    ph = (ad or {}).get("phase", {}) or {}
+    rec("전면: 초반 2일·비3일은 호출 안 함", ph.get("beforeAny") == 0 and ph.get("day1") is False and ph.get("day2") is False
+        and ph.get("day4") is False and ph.get("day5") is False,
+        {"day1": ph.get("day1"), "day2": ph.get("day2"), "day4": ph.get("day4"), "day5": ph.get("day5"), "calls": ph.get("beforeAny")})
+    rec("전면: DAY 3에 1회 호출", ph.get("day3") is True and ph.get("afterDay3") == 1, {"day3": ph.get("day3"), "n": ph.get("afterDay3")})
+    rec("전면: 지면 ID = xARTL-6PYZ-4XEC-NPL7", (ph.get("first") or {}).get("placementId") == "xARTL-6PYZ-4XEC-NPL7", ph.get("first"))
+    rec("전면: 90초 쿨다운 차단", ph.get("again") is False and ph.get("day6") is False and ph.get("afterCooldown") == 1,
+        {"again": ph.get("again"), "day6": ph.get("day6"), "n": ph.get("afterCooldown")})
+    rec("전면: 쿨다운 경과 후 DAY 6 노출", ph.get("day6b") is True and ph.get("afterElapsed") == 2, ph.get("afterElapsed"))
+    rec("전면: 하루 4회 상한", ph.get("capped") is False and ph.get("afterCap") == 2, {"capped": ph.get("capped"), "n": ph.get("afterCap")})
+    rec("전면: 지면 ID 없으면 요청 안 함", ph.get("noPlacement") is False, ph.get("noPlacement"))
+    rec("전면: SDK 미지원이면 요청 안 함", ph.get("unsupported") is False, ph.get("unsupported"))
+    rec("전면: SDK 거부·예외에도 게임 진행", ph.get("failRequested") is True and ph.get("throwRequested") is False,
+        {"reject": ph.get("failRequested"), "throw": ph.get("throwRequested")})
+    rec("전면: 웹·토스 모드 미노출", ph.get("webMode") is False, ph.get("webMode"))
+    nd = ph.get("afterNextDay") or {}
+    rec("전면: 하루마감(DAY 3) 배선 1회", nd.get("day") == 3 and nd.get("calls") == 1, nd)
+
     bad_hosts = sorted(h for h in hosts if "doubleclick" in h or "googlesyndication" in h or "adservice" in h or "daumcdn" in h)
     rec("외부 광고 요청 0건", len(bad_hosts) == 0, bad_hosts)
     rec("콘솔 에러 0건", len(errs) == 0, errs[:3])
@@ -137,5 +242,5 @@ ok = sum(1 for r in rows if r["ok"])
 print("\n결과: %d / %d 통과" % (ok, len(rows)))
 out_dir = SHOT.rsplit("/", 1)[0]
 open(out_dir + "/check-build.json", "w", encoding="utf-8").write(
-    json.dumps({"url": URL, "info": info, "flow": flow, "played": played, "results": rows}, ensure_ascii=False, indent=2))
+    json.dumps({"url": URL, "info": info, "flow": flow, "played": played, "interstitial": ad, "results": rows}, ensure_ascii=False, indent=2))
 sys.exit(0 if ok == len(rows) else 1)

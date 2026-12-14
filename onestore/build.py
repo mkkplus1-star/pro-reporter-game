@@ -155,6 +155,8 @@ checks = [
     ("광고 모드 고정", "mode: 'onestore'" in html),
     ("onestore 분기", "onestoreRewarded" in html),
     ("원스토어 지면 배선", "onestorePlacement" in html),
+    ("전면광고 가드", "function interstitialOnDayEnd(day)" in html and "INT_GATE" in html),
+    ("전면광고 호출 지점(하루마감)", "AdBridge.interstitialOnDayEnd(state.day)" in html),
     ("보상 바 숨김 정책", "function markLimited()" in html and 'id="ad-reward-section"' in html),
     ("애드센스 제거", "adsbygoogle" not in html and "pagead2.googlesyndication" not in html),
     ("애드핏 제거", "daumcdn" not in html and "kakao_ad_area" not in html),

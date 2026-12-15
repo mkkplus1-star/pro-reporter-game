@@ -11,6 +11,8 @@
   4. 원스토어 브리지(one-bridge.js) 태그를 본문 끝에 넣는다.
   5. canonical 을 실행 URL 로 바꾸고 assets/tailwind.js 를 함께 배치한다.
 - 실행 URL: https://mkkplus1-star.github.io/pro-reporter-game/onestore/
+- 전면광고: 웹판 원문은 건드리지 않고, 이 빌드에서만 노출 시점을 후반부 마일스톤
+  (DAY 70·90, 전체 97일의 72%·93%)으로 덮어쓴다. 초반·중반에는 요청하지 않는다.
 """
 import os
 import shutil
@@ -23,6 +25,29 @@ FLAG = "<script>\n        window.__ONESTORE_BUILD__ = true;\n    </script>\n"
 BRIDGE = (
     "    <!-- 원스토어 Web 상품 전용 브리지 (원스토어 빌드에서만 로드) -->\n"
     '    <script type="module" src="./one-bridge.js"></script>\n'
+)
+
+# 전면광고 노출 시점 오버레이 — 웹판 원문(index.html)은 그대로 두고 원스토어 빌드에서만 덮어쓴다.
+# 2026-12-15 사용자 결정: 전면광고가 길고 닫기 불편해 초반에 뜨면 이탈이 크다 →
+#   초반·중반에는 절대 띄우지 않고 게임 후반부 마일스톤 2곳에서만 요청한다.
+#   만 32세 시작 → 2일에 1살 → 만 80세 은퇴 엔딩 = DAY 97.  DAY 70(72%) · DAY 90(93%).
+#   쿨다운(180초)·하루 3회 상한·지면 ID 확인은 기존 AdBridge.interstitialShow 가 그대로 지킨다.
+INT_OVERLAY = (
+    "    <!-- 원스토어 전면광고: 후반부 마일스톤에서만 (빌드 전용 오버레이 · 웹 원문 무수정) -->\n"
+    "    <script>\n"
+    "      (function () {\n"
+    "        var AD = (typeof AdBridge !== 'undefined') ? AdBridge : null;\n"
+    "        if (!AD || typeof AD.interstitialOnDayEnd !== 'function' || typeof AD.interstitialShow !== 'function') return;\n"
+    "        var INT_MILESTONES = [70, 90];   // 전체 97일 중 DAY 70(72%) · DAY 90(93%) — 이 두 날에만\n"
+    "        AD.interstitialOnDayEnd = function (day) {\n"
+    "          try {\n"
+    "            var d = Math.floor(Number(day));\n"
+    "            if (!isFinite(d) || INT_MILESTONES.indexOf(d) < 0) return false;\n"
+    "            return AD.interstitialShow('day' + d);\n"
+    "          } catch (e) { return false; }\n"
+    "        };\n"
+    "      })();\n"
+    "    </script>\n"
 )
 
 # 웹 외부 광고 설정 블록(원본 그대로) — 원스토어 빌드에서는 빈 객체로 대체한다.
@@ -129,12 +154,12 @@ for name, note in EXTERNAL_AD_FUNCS.items():
         sys.exit("%s 함수를 찾지 못했습니다" % name)
     html = out
 
-# 5) 원스토어 브리지 태그 (본문 끝)
+# 5) 원스토어 브리지 태그 + 전면광고 후반부 마일스톤 오버레이 (본문 끝)
 if 'src="./one-bridge.js"' in html:
     sys.exit("one-bridge 태그가 이미 있습니다")
 if html.count("</body>") != 1:
     sys.exit("</body> 앵커를 찾지 못했습니다")
-html = html.replace("</body>", BRIDGE + "</body>", 1)
+html = html.replace("</body>", BRIDGE + INT_OVERLAY + "</body>", 1)
 
 # 6) canonical 은 실행 URL 로
 html = html.replace(
@@ -157,6 +182,8 @@ checks = [
     ("원스토어 지면 배선", "onestorePlacement" in html),
     ("전면광고 가드", "function interstitialOnDayEnd(day)" in html and "INT_GATE" in html),
     ("전면광고 호출 지점(하루마감)", "AdBridge.interstitialOnDayEnd(state.day)" in html),
+    ("전면광고 후반부 오버레이", "var INT_MILESTONES = [70, 90];" in html and "AD.interstitialOnDayEnd = function (day)" in html),
+    ("웹판 원문 무수정(5일 주기 가드 그대로)", "const INT_GATE = { earlyDay: 5, stepDay: 5" in html),
     ("보상 즉시 지급(SSV 폴링 없음)", "getRewardStatus(requestId)" not in html),
     ("보상 바 숨김 정책", "function markLimited()" in html and 'id="ad-reward-section"' in html),
     ("애드센스 제거", "adsbygoogle" not in html and "pagead2.googlesyndication" not in html),

@@ -8388,5 +8388,20 @@
     </script>
     <!-- 원스토어 Web 상품 전용 브리지 (원스토어 빌드에서만 로드) -->
     <script type="module" src="./one-bridge.js"></script>
+    <!-- 원스토어 전면광고: 후반부 마일스톤에서만 (빌드 전용 오버레이 · 웹 원문 무수정) -->
+    <script>
+      (function () {
+        var AD = (typeof AdBridge !== 'undefined') ? AdBridge : null;
+        if (!AD || typeof AD.interstitialOnDayEnd !== 'function' || typeof AD.interstitialShow !== 'function') return;
+        var INT_MILESTONES = [70, 90];   // 전체 97일 중 DAY 70(72%) · DAY 90(93%) — 이 두 날에만
+        AD.interstitialOnDayEnd = function (day) {
+          try {
+            var d = Math.floor(Number(day));
+            if (!isFinite(d) || INT_MILESTONES.indexOf(d) < 0) return false;
+            return AD.interstitialShow('day' + d);
+          } catch (e) { return false; }
+        };
+      })();
+    </script>
 </body>
 </html>

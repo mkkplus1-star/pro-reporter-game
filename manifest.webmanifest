@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "프로신고러 키우기: 정의구현 백수생활",
+  "short_name": "프로신고러",
+  "description": "동네 파파라치에서 국회의원·대통령까지, 신고와 방송·소송으로 명성을 쌓는 육성 시뮬레이션 게임.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#020617",
+  "theme_color": "#0f172a",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "./icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./og-image.png", "sizes": "1200x630", "type": "image/png", "purpose": "any" }
+  ],
+  "prefer_related_applications": false
+}
